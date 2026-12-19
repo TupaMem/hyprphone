@@ -1,0 +1,2 @@
+-- User persistence hooks for hyprphone.
+-- Add local overrides here; install.sh never overwrites this file on upgrade.

@@ -1,0 +1,41 @@
+{
+  "appearance": {
+    "autoScale": true,
+    "background": {
+      "showCava": false,
+      "showGrid": false,
+      "showSnapLines": false
+    },
+    "screenCorners": {
+      "mode": 0,
+      "radius": 0
+    },
+    "clock": {
+      "showOnDesktop": false
+    }
+  },
+  "statusBar": {
+    "moduleStyle": "base",
+    "height": 32,
+    "layoutStyle": "standard",
+    "centerModule": "clock",
+    "leftModules": ["statusIconsGroup"],
+    "rightModules": ["battery"],
+    "backgroundStyle": 3,
+    "useGradient": true,
+    "roundedCorners": false,
+    "autoHide": false,
+    "showVolumeIndicator": false
+  },
+  "dock": {
+    "enable": false
+  },
+  "quickSettings": {
+    "showPerformanceStats": false,
+    "quickActionsPosition": "top"
+  },
+  "system": {
+    "onboardingCompleted": true,
+    "unloadInactivePanels": false
+  }
+}

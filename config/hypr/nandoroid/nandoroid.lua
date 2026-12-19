@@ -1,0 +1,51 @@
+-- ─────────────────────────────────────────────────────────────────────────────
+--  Hyprphone: Nandoroid shell autostart, physical-key binds, layer rules
+-- ─────────────────────────────────────────────────────────────────────────────
+
+local nandoroid = "quickshell -c nandoroid ipc call"
+local scripts = os.getenv("HOME") .. "/.config/quickshell/nandoroid/scripts"
+
+-- Start the shell and load Hyprland plugins (hyprgrass) at session start
+hl.on("hyprland.start", function()
+    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE")
+    hl.exec_cmd("command -v hyprpm >/dev/null 2>&1 && hyprpm reload -n || true")
+    hl.exec_cmd("quickshell -c nandoroid")
+end)
+
+-- ─────────────────────────────────────────────────────────────────────────────
+--  Physical keyboard / hardware key binds
+-- ─────────────────────────────────────────────────────────────────────────────
+hl.bind("SUPER + Q", hl.dsp.window.close())
+hl.bind("SUPER + Return", hl.dsp.exec_cmd(scripts .. "/launch_first_available.sh kitty foot alacritty"))
+hl.bind("SUPER + Space", hl.dsp.exec_cmd(nandoroid .. " launcher toggle"))
+hl.bind("SUPER + N", hl.dsp.exec_cmd(nandoroid .. " quicksettings toggle"))
+hl.bind("SUPER + A", hl.dsp.exec_cmd(nandoroid .. " notifications toggle"))
+hl.bind("SUPER + Tab", hl.dsp.exec_cmd(nandoroid .. " overview toggle"))
+hl.bind("SUPER + I", hl.dsp.exec_cmd(nandoroid .. " settings toggle"))
+hl.bind("SUPER + P", hl.dsp.exec_cmd(nandoroid .. " session toggle"))
+hl.bind("SUPER + SHIFT + S", hl.dsp.global("quickshell:regionScreenshot"))
+hl.bind("SUPER + F", hl.dsp.window.fullscreen("fullscreen"))
+
+-- Hardware keys on phones (volume rocker, power)
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { locked = true, repeating = true })
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true })
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl set 5%+"), { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl set 5%-"), { locked = true, repeating = true })
+hl.bind("XF86PowerOff", hl.dsp.exec_cmd(nandoroid .. " session toggle"), { locked = true })
+
+-- ─────────────────────────────────────────────────────────────────────────────
+--  Layer rules (Nandoroid panels)
+-- ─────────────────────────────────────────────────────────────────────────────
+hl.layer_rule({ match = { namespace = "quickshell:.*" }, blur = 0 })
+hl.layer_rule({ match = { namespace = "nandoroid:.*" }, blur = 0 })
+hl.layer_rule({ match = { namespace = "overview" }, no_anim = 1 })
+hl.layer_rule({ match = { namespace = "quickshell:regionSelector" }, no_anim = 1 })
+hl.layer_rule({ match = { namespace = "quickshell:recordingMarker" }, no_anim = 1 })
+hl.layer_rule({ match = { namespace = "quickshell:background" }, blur = 0 })
+hl.layer_rule({ match = { namespace = "quickshell:desktop-widgets" }, blur = 0 })
+
+-- Phone-style floating panels from the shell
+hl.window_rule({ match = { title = "^(Settings)$" }, float = 1, center = 1, border_size = 0 })
+hl.window_rule({ match = { title = "^(System Monitor)$" }, float = 1, center = 1, border_size = 0 })
+hl.window_rule({ match = { title = "^(Welcome to NAnDoroid)$" }, float = 1, center = 1, border_size = 0 })

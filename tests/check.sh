@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Static self-check for hyprphone (no phone hardware needed).
+set -euo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+fail=0
+check() { if "$@"; then echo "ok:   $*"; else echo "FAIL: $*"; fail=1; fi; }
+
+bash -n "$REPO/install.sh"
+sh -n "$REPO/scripts/hyprphone-keyboard.sh"
+echo "ok:   shell syntax"
+
+python3 - "$REPO/config/nandoroid/config.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+assert d["statusBar"]["leftModules"] == ["statusIconsGroup"]
+assert d["statusBar"]["rightModules"] == ["battery"]
+assert d["dock"]["enable"] is False
+assert d["system"]["onboardingCompleted"] is True
+PY
+echo "ok:   phone preset JSON"
+
+for f in \
+    config/shell/core/PhoneConfig.qml \
+    config/shell/panels/Gestures/EdgeStrip.qml \
+    config/shell/panels/Gestures/EdgeGestures.qml \
+    config/hypr/hyprland.lua \
+    config/hypr/nandoroid/phone.lua \
+    config/hypr/nandoroid/gestures.lua \
+    config/hypr/nandoroid/nandoroid.lua; do
+    [ -f "$REPO/$f" ] || { echo "FAIL: missing $f"; fail=1; }
+done
+echo "ok:   required files"
+
+grep -q 'PhoneConfig' "$REPO/config/shell/core/Appearance.qml"
+grep -q 'PhoneConfig.launcherColumns' "$REPO/config/shell/panels/Launcher/LauncherContent.qml"
+grep -q 'EdgeGestures' "$REPO/config/shell/shell.qml"
+grep -q 'singleton PhoneConfig' "$REPO/config/shell/core/qmldir"
+echo "ok:   phone patches wired"
+
+# Syntax-parse QML files whose imports are not needed (qmlformat ignores imports).
+# qmllint exits 255 on unresolved Quickshell imports, so use qmlformat.
+if command -v qmlformat >/dev/null 2>&1; then
+    for f in panels/Gestures/EdgeStrip.qml panels/Gestures/EdgeGestures.qml \
+             panels/Launcher/Launcher.qml panels/Launcher/LauncherContent.qml \
+             panels/QuickSettings/QuickSettingsPanel.qml \
+             panels/NotificationCenter/NotificationCenterPanel.qml shell.qml; do
+        qmlformat "$REPO/config/shell/$f" >/dev/null
+    done
+    # qmlformat chokes on pragma Singleton/ComponentBehavior; strip pragmas to parse.
+    TMPQ="$(mktemp)"
+    grep -v '^pragma ' "$REPO/config/shell/core/PhoneConfig.qml" > "$TMPQ"
+    qmlformat "$TMPQ" >/dev/null
+    rm -f "$TMPQ"
+    echo "ok:   qml parse (qmlformat)"
+fi
+
+# Dry-run must not create anything under HOME
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+HOME="$TMP" "$REPO/install.sh" --dry-run --yes --no-packages --no-autologin >/dev/null
+if [ -n "$(find "$TMP" -mindepth 1 -print -quit)" ]; then
+    echo "FAIL: dry-run wrote files"; fail=1
+else
+    echo "ok:   dry-run leaves HOME untouched"
+fi
+
+# Real (file-only) install + uninstall in a throwaway HOME
+HOME="$TMP" "$REPO/install.sh" --yes --no-packages --no-autologin --scale 2.25 >/dev/null
+[ -x "$TMP/.local/bin/hyprphone-keyboard" ]
+[ -f "$TMP/.config/quickshell/nandoroid/core/PhoneConfig.qml" ]
+grep -q 'scale = "2.25"' "$TMP/.config/hypr/nandoroid/phone.lua"
+grep -q '# >>> hyprphone >>>' "$TMP/.bash_profile"
+echo "ok:   fake-HOME install"
+HOME="$TMP" "$REPO/install.sh" --uninstall --no-autologin >/dev/null
+[ ! -e "$TMP/.config/quickshell/nandoroid" ]
+[ ! -e "$TMP/.config/hypr/nandoroid" ]
+! grep -q 'hyprphone' "$TMP/.bash_profile"
+echo "ok:   fake-HOME uninstall"
+
+exit "$fail"

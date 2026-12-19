@@ -1,0 +1,558 @@
+#!/usr/bin/env bash
+# hyprphone installer — Hyprland phone shell (nandoroid adaptation) for Arch Linux ARM.
+# Non-interactive friendly: safe defaults, timestamped backups, --dry-run, --uninstall.
+set -euo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+STATE_DIR="$HOME/.local/state/hyprphone"
+BACKUP_DIR="$STATE_DIR/backups/$(date +%Y%m%d-%H%M%S)"
+STATE_FILE="$STATE_DIR/install-state"
+
+DRY_RUN=0
+ASSUME_YES=0
+UNINSTALL=0
+PURGE=0
+SHELL_ONLY=0
+NO_PACKAGES=0
+NO_AUTOLOGIN=0
+FORCE_ARCH=0
+MODE="minimal"
+SCALE_OVERRIDE=""
+KEYBOARD_PKG=""
+KEYBOARD_SET=0
+
+# ── CLI ──────────────────────────────────────────────────────────────────────
+usage() {
+    cat <<'EOF'
+Usage: ./install.sh [options]
+
+  -y, --yes            Do not ask for confirmation
+  -n, --dry-run        Show what would change; touch nothing
+      --scale N        Hyprland monitor scale (default: auto from panel mode)
+      --keyboard PKG   On-screen keyboard package or "none" (default: wvkbd)
+      --minimal        Core shell + compositor only (default)
+      --full           Also install utilities, extra fonts and Google Sans Flex
+      --no-packages    Skip package installation
+      --shell-only     Deploy only the shell, matugen config and phone preset
+      --no-autologin   Skip the system-wide getty tty1 autologin drop-in
+      --force-arch     Continue on a non-Arch system (no package install)
+      --uninstall      Remove installed files and config hooks
+      --purge          With --uninstall: also delete ~/.config/nandoroid
+  -h, --help           Show this help
+EOF
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -y|--yes) ASSUME_YES=1 ;;
+        -n|--dry-run) DRY_RUN=1 ;;
+        --uninstall) UNINSTALL=1 ;;
+        --purge) PURGE=1 ;;
+        --shell-only) SHELL_ONLY=1 ;;
+        --no-autologin) NO_AUTOLOGIN=1 ;;
+        --no-packages) NO_PACKAGES=1 ;;
+        --force-arch) FORCE_ARCH=1 ;;
+        --minimal) MODE="minimal" ;;
+        --full) MODE="full" ;;
+        --scale)
+            shift
+            [ $# -gt 0 ] || { echo "--scale needs a value" >&2; exit 2; }
+            SCALE_OVERRIDE="$1"
+            ;;
+        --scale=*) SCALE_OVERRIDE="${1#*=}" ;;
+        --keyboard)
+            shift
+            [ $# -gt 0 ] || { echo "--keyboard needs a value" >&2; exit 2; }
+            KEYBOARD_PKG="$1"; KEYBOARD_SET=1
+            ;;
+        --keyboard=*) KEYBOARD_PKG="${1#*=}"; KEYBOARD_SET=1 ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+    esac
+    shift
+done
+
+# ── UI helpers ───────────────────────────────────────────────────────────────
+if [ -t 1 ]; then
+    C_BLUE=$'\033[1;34m'; C_GREEN=$'\033[1;32m'; C_YELLOW=$'\033[1;33m'
+    C_RED=$'\033[1;31m'; C_DIM=$'\033[2m'; C_RST=$'\033[0m'
+else
+    C_BLUE=""; C_GREEN=""; C_YELLOW=""; C_RED=""; C_DIM=""; C_RST=""
+fi
+
+info()  { echo "${C_BLUE}==>${C_RST} $*"; }
+ok()    { echo "${C_GREEN}  +${C_RST} $*"; }
+warn()  { echo "${C_YELLOW}  !${C_RST} $*"; }
+die()   { echo "${C_RED}  x${C_RST} $*" >&2; exit 1; }
+
+# Run a command (or print it in --dry-run mode).
+run() {
+    if [ "$DRY_RUN" = "1" ]; then
+        echo "${C_DIM}  [dry-run] $*${C_RST}"
+    else
+        "$@"
+    fi
+}
+
+SUDO=""
+if [ "$(id -u)" -ne 0 ]; then
+    if command -v sudo >/dev/null 2>&1; then SUDO="sudo"; fi
+fi
+
+# ── System checks ────────────────────────────────────────────────────────────
+is_arch() {
+    [ -f /etc/os-release ] || return 1
+    # shellcheck disable=SC1091
+    . /etc/os-release
+    [ "${ID:-}" = "arch" ] || [ "${ID_LIKE:-}" = "arch" ] || command -v pacman >/dev/null 2>&1
+}
+
+detect_scale() {
+    if [ -n "$SCALE_OVERRIDE" ]; then
+        awk -v s="$SCALE_OVERRIDE" 'BEGIN {
+            if (s !~ /^[0-9]+([.][0-9]+)?$/ || s < 1 || s > 3) exit 1
+        }' || die "--scale must be a number between 1 and 3"
+        printf '%s\n' "$SCALE_OVERRIDE"
+        return
+    fi
+    local f line width=""
+    for f in /sys/class/drm/card*-*/modes; do
+        [ -r "$f" ] || continue
+        line="$(head -n1 "$f" 2>/dev/null || true)"
+        case "$line" in
+            [0-9]*x[0-9]*) width="${line%%x*}"; break ;;
+        esac
+    done
+    if [ -z "$width" ]; then
+        echo "2.25"
+        return
+    fi
+    awk -v w="$width" 'BEGIN {
+        s = w / 480.0
+        s = int(s * 4 + 0.5) / 4
+        if (s < 1) s = 1
+        if (s > 3) s = 3
+        printf "%g\n", s
+    }'
+}
+
+# ── Package installation ─────────────────────────────────────────────────────
+FAILED_PKGS=()
+SKIPPED_AUR=0
+
+pkg_installed() {
+    command -v pacman >/dev/null 2>&1 && pacman -Q "$1" >/dev/null 2>&1
+}
+
+install_one_pkg() {
+    local pkg="$1"
+    [ -n "$pkg" ] || return 0
+    if [ "$DRY_RUN" != "1" ] && pkg_installed "$pkg"; then
+        ok "$pkg already installed"
+        return 0
+    fi
+    if [ "$DRY_RUN" = "1" ]; then
+        echo "${C_DIM}  [dry-run] pacman -S --needed --noconfirm $pkg${C_RST}"
+        return 0
+    fi
+    if command -v pacman >/dev/null 2>&1 && $SUDO pacman -S --needed --noconfirm "$pkg" >/dev/null 2>&1; then
+        ok "installed $pkg"
+        return 0
+    fi
+    local helper
+    for helper in paru yay; do
+        if command -v "$helper" >/dev/null 2>&1; then
+            info "$pkg not in sync repos, trying $helper..."
+            if "$helper" -S --needed --noconfirm "$pkg" >/dev/null 2>&1; then
+                ok "installed $pkg ($helper)"
+                return 0
+            fi
+        fi
+    done
+    warn "could not install $pkg (install manually: pacman/paru -S $pkg)"
+    FAILED_PKGS+=("$pkg")
+    return 1
+}
+
+install_pkgs() {
+    local pkg
+    for pkg in "$@"; do
+        install_one_pkg "$pkg" || true
+    done
+}
+
+# ── Configuration lists ──────────────────────────────────────────────────────
+CORE_PKGS=(
+    hyprland
+    quickshell-git
+    qt6-declarative qt6-svg qt6-wayland
+    python jq
+    wtype brightnessctl
+    pipewire wireplumber networkmanager bluez bluez-utils
+    libnotify polkit playerctl
+    xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
+    wl-clipboard cliphist
+    matugen-bin
+    ttf-material-symbols-variable-git noto-fonts-emoji
+)
+
+FULL_PKGS=(
+    ttf-jetbrains-mono-nerd noto-fonts-cjk
+    grim slurp wf-recorder imagemagick ffmpeg
+    cava hyprpicker hyprlock hyprsunset
+    zenity translate-shell
+    nwg-look qt5ct qt6ct adw-gtk-theme breeze breeze-icons
+    kitty fish starship
+)
+
+# ── File deployment helpers ──────────────────────────────────────────────────
+backup_existing() {
+    local path="$1" rel dest
+    [ -e "$path" ] || return 0
+    rel="${path#"$HOME"/}"
+    dest="$BACKUP_DIR/$rel"
+    run mkdir -p "$(dirname "$dest")"
+    run cp -a "$path" "$dest"
+    ok "backed up ~/$rel -> ${dest#"$HOME"/}"
+}
+
+install_google_sans() {
+    if [ "$DRY_RUN" != "1" ] && fc-list 2>/dev/null | grep -qi "Google Sans Flex"; then
+        ok "Google Sans Flex already installed"
+        return 0
+    fi
+    local src="$BACKUP_DIR/google-sans-flex-src"
+    local target="$HOME/.local/share/fonts/hyprphone-google-sans-flex"
+    if [ "$DRY_RUN" = "1" ]; then
+        echo "${C_DIM}  [dry-run] git clone --depth 1 https://github.com/end-4/google-sans-flex.git && copy fonts to $target && fc-cache${C_RST}"
+        return 0
+    fi
+    if git clone --depth 1 https://github.com/end-4/google-sans-flex.git "$src" >/dev/null 2>&1; then
+        mkdir -p "$target"
+        cp -r "$src"/* "$target"/
+        rm -rf "$src"
+        fc-cache -f >/dev/null 2>&1 || true
+        ok "Google Sans Flex installed to $target"
+    else
+        warn "could not download Google Sans Flex (shell falls back to system font)"
+    fi
+}
+
+install_hyprgrass() {
+    if [ "$DRY_RUN" != "1" ] && ! command -v hyprpm >/dev/null 2>&1; then
+        warn "hyprpm not found; skipping hyprgrass (edge/3-finger gestures fall back to QML strips + native workspace swipe)"
+        return 0
+    fi
+    install_pkgs glm meson ninja || true
+    if [ "$DRY_RUN" = "1" ]; then
+        echo "${C_DIM}  [dry-run] hyprpm add https://github.com/horriblename/hyprgrass && hyprpm enable hyprgrass && hyprpm reload -n${C_RST}"
+        return 0
+    fi
+    if ! hyprpm list 2>/dev/null | grep -q hyprgrass; then
+        hyprpm add https://github.com/horriblename/hyprgrass >/dev/null 2>&1 \
+            || { warn "hyprpm add hyprgrass failed (build deps or network); install manually later"; return 0; }
+    fi
+    hyprpm enable hyprgrass >/dev/null 2>&1 || true
+    hyprpm reload -n >/dev/null 2>&1 || warn "hyprpm reload failed; run 'hyprpm reload -n' inside Hyprland"
+    ok "hyprgrass enabled via hyprpm"
+}
+
+# ── Uninstall ────────────────────────────────────────────────────────────────
+do_uninstall() {
+    [ -f "$STATE_FILE" ] && . "$STATE_FILE" || true
+
+    info "Removing hyprphone files..."
+    for path in \
+        "$HOME/.config/quickshell/nandoroid" \
+        "$HOME/.config/hypr/nandoroid" \
+        "$HOME/.local/bin/hyprphone-keyboard" \
+        "$HOME/.local/share/fonts/hyprphone-google-sans-flex"; do
+        if [ -e "$path" ]; then
+            run rm -rf "$path"
+            ok "removed ${path#"$HOME"/}"
+        fi
+    done
+
+    # Remove require block we injected into an existing hyprland.lua
+    if [ -f "$HOME/.config/hypr/hyprland.lua" ]; then
+        if grep -q '^-- >>> hyprphone >>>$' "$HOME/.config/hypr/hyprland.lua" 2>/dev/null; then
+            if [ "$DRY_RUN" = "1" ]; then
+                echo "${C_DIM}  [dry-run] strip hyprphone block from ~/.config/hypr/hyprland.lua${C_RST}"
+            else
+                sed -i '/^-- >>> hyprphone >>>$/,/^-- <<< hyprphone <<<$/d' "$HOME/.config/hypr/hyprland.lua"
+                ok "removed hyprphone block from hyprland.lua"
+            fi
+        elif grep -q '^--  Hyprphone: main Hyprland configuration' "$HOME/.config/hypr/hyprland.lua" 2>/dev/null; then
+            run rm -f "$HOME/.config/hypr/hyprland.lua"
+            ok "removed hyprphone hyprland.lua"
+        fi
+    fi
+
+    if [ -f "$HOME/.bash_profile" ] && grep -q '^# >>> hyprphone >>>$' "$HOME/.bash_profile" 2>/dev/null; then
+        if [ "$DRY_RUN" = "1" ]; then
+            echo "${C_DIM}  [dry-run] strip hyprphone block from ~/.bash_profile${C_RST}"
+        else
+            sed -i '/^# >>> hyprphone >>>$/,/^# <<< hyprphone <<<$/d' "$HOME/.bash_profile"
+            ok "removed tty1 autostart block from ~/.bash_profile"
+        fi
+    fi
+
+    local autologin="/etc/systemd/system/getty@tty1.service.d/autologin.conf"
+    if [ "$NO_AUTOLOGIN" != "1" ] && [ -f "$autologin" ] && grep -q 'hyprphone' "$autologin" 2>/dev/null; then
+        run $SUDO rm -f "$autologin"
+        run $SUDO systemctl daemon-reload || true
+        ok "removed tty1 autologin drop-in"
+    fi
+
+    if [ "$PURGE" = "1" ] && [ -e "$HOME/.config/nandoroid" ]; then
+        run rm -rf "$HOME/.config/nandoroid"
+        ok "removed ~/.config/nandoroid"
+    fi
+
+    if [ "$DRY_RUN" != "1" ]; then
+        rm -f "$STATE_FILE"
+    fi
+    info "Uninstall complete. Backups remain in ${BACKUP_DIR%/*} (and earlier timestamped dirs)."
+}
+
+if [ "$UNINSTALL" = "1" ]; then
+    do_uninstall
+    exit 0
+fi
+
+# ── Main ─────────────────────────────────────────────────────────────────────
+[ -d "$REPO_DIR/config/shell" ] || die "config/shell missing; run install.sh from the hyprphone repo"
+[ -d "$REPO_DIR/config/hypr" ] || die "config/hypr missing; run install.sh from the hyprphone repo"
+
+if ! is_arch; then
+    if [ "$FORCE_ARCH" = "1" ]; then
+        warn "non-Arch system detected; continuing because --force-arch was given (package install will fail)"
+        NO_PACKAGES=1
+    else
+        die "this installer targets Arch Linux (ARM). Re-run with --force-arch to deploy files anyway"
+    fi
+fi
+
+if [ "$DRY_RUN" = "1" ]; then
+    info "DRY-RUN: no files or packages will be changed"
+fi
+
+SCALE="$(detect_scale)"
+info "Hyprland monitor scale: ${C_GREEN}$SCALE${C_RST}"
+
+if [ "$ASSUME_YES" != "1" ] && [ -t 0 ] && [ "$DRY_RUN" != "1" ]; then
+    read -rp "Install hyprphone into $HOME (shell + phone configs, with backups)? [Y/n] " ans
+    case "${ans:-y}" in
+        [Yy]*) ;;
+        *) echo "Aborted."; exit 0 ;;
+    esac
+fi
+
+if [ "$DRY_RUN" != "1" ]; then
+    mkdir -p "$STATE_DIR" "$HOME/.local/bin" "$HOME/.config/hypr" "$HOME/.config/nandoroid"
+else
+    echo "${C_DIM}  [dry-run] mkdir -p $STATE_DIR $HOME/.local/bin $HOME/.config/hypr $HOME/.config/nandoroid${C_RST}"
+fi
+
+# 1. Packages ────────────────────────────────────────────────────────────────
+if [ "$SHELL_ONLY" = "1" ] || [ "$NO_PACKAGES" = "1" ]; then
+    info "Skipping package installation"
+else
+    info "Installing packages ($MODE mode)"
+    install_pkgs "${CORE_PKGS[@]}"
+
+    if [ "$KEYBOARD_SET" = "1" ]; then
+        if [ "$KEYBOARD_PKG" != "none" ] && [ -n "$KEYBOARD_PKG" ]; then
+            install_one_pkg "$KEYBOARD_PKG" || true
+        fi
+    else
+        install_one_pkg "wvkbd" || install_one_pkg "wvkbd-mobintl" || true
+    fi
+
+    if [ "$MODE" = "full" ]; then
+        install_pkgs "${FULL_PKGS[@]}"
+        install_google_sans
+    fi
+
+    info "Installing hyprgrass (touchscreen gestures for Hyprland)"
+    install_hyprgrass
+fi
+
+# 2. Shell ────────────────────────────────────────────────────────────────────
+info "Deploying nandoroid shell (phone-adapted)"
+SHELL_DST="$HOME/.config/quickshell/nandoroid"
+backup_existing "$SHELL_DST"
+run rm -rf "$SHELL_DST"
+run mkdir -p "$HOME/.config/quickshell"
+run cp -a "$REPO_DIR/config/shell" "$SHELL_DST"
+run chmod +x "$SHELL_DST/scripts"/*.sh 2>/dev/null || true
+ok "shell -> ~/.config/quickshell/nandoroid"
+
+# 3. Matugen config ──────────────────────────────────────────────────────────
+info "Deploying matugen theme templates"
+if [ -d "$REPO_DIR/config/matugen" ]; then
+    MATUGEN_DST="$HOME/.config/matugen"
+    backup_existing "$MATUGEN_DST"
+    run mkdir -p "$MATUGEN_DST"
+    run cp -a "$REPO_DIR/config/matugen/." "$MATUGEN_DST/"
+    ok "matugen -> ~/.config/matugen"
+fi
+
+# 4. Phone preset for shell config (never overwrite user's) ──────────────────
+NANDO_CFG="$HOME/.config/nandoroid/config.json"
+if [ -e "$NANDO_CFG" ]; then
+    ok "keeping existing ~/.config/nandoroid/config.json"
+else
+    run cp "$REPO_DIR/config/nandoroid/config.json" "$NANDO_CFG"
+    ok "phone preset -> ~/.config/nandoroid/config.json"
+fi
+
+# 5. Keyboard toggle script ──────────────────────────────────────────────────
+info "Installing hyprphone-keyboard helper"
+run install -Dm755 "$REPO_DIR/scripts/hyprphone-keyboard.sh" "$HOME/.local/bin/hyprphone-keyboard"
+ok "hyprphone-keyboard -> ~/.local/bin/hyprphone-keyboard"
+
+# 6. Hyprland config ─────────────────────────────────────────────────────────
+INSTALLED_MAIN_HYPR=0
+ADDED_BASH_PROFILE=0
+ADDED_AUTOLOGIN=0
+KEYBOARD_PKG_EFFECTIVE="none"
+
+if [ "$SHELL_ONLY" = "1" ]; then
+    info "Shell-only mode: skipping Hyprland config and session autostart"
+else
+    info "Deploying Hyprland phone config"
+    HYPR_DST="$HOME/.config/hypr/nandoroid"
+    # Preserve user's local overrides across upgrades
+    USER_PERSIST=""
+    if [ -f "$HYPR_DST/user_persistence.lua" ]; then
+        USER_PERSIST="$(cat "$HYPR_DST/user_persistence.lua")"
+    fi
+    backup_existing "$HYPR_DST"
+    run rm -rf "$HYPR_DST"
+    run mkdir -p "$HYPR_DST"
+    run cp -a "$REPO_DIR/config/hypr/nandoroid/." "$HYPR_DST/"
+    if [ -n "$USER_PERSIST" ] && [ "$DRY_RUN" != "1" ]; then
+        printf '%s\n' "$USER_PERSIST" > "$HYPR_DST/user_persistence.lua"
+    fi
+    # Write detected monitor scale into the installed phone.lua
+    if [ "$DRY_RUN" = "1" ]; then
+        echo "${C_DIM}  [dry-run] set monitor scale = \"$SCALE\" in ~/.config/hypr/nandoroid/phone.lua${C_RST}"
+    else
+        sed -i "s/scale = \"[0-9.]*\"/scale = \"$SCALE\"/" "$HYPR_DST/phone.lua"
+    fi
+    ok "hyprland phone module -> ~/.config/hypr/nandoroid"
+
+    HYPR_MAIN="$HOME/.config/hypr/hyprland.lua"
+    HYPR_CONF="$HOME/.config/hypr/hyprland.conf"
+    if [ -f "$HYPR_MAIN" ]; then
+        if grep -q 'require("nandoroid/phone")' "$HYPR_MAIN" 2>/dev/null; then
+            ok "hyprland.lua already loads the nandoroid module"
+        else
+            backup_existing "$HYPR_MAIN"
+            if [ "$DRY_RUN" = "1" ]; then
+                echo "${C_DIM}  [dry-run] append hyprphone require block to ~/.config/hypr/hyprland.lua${C_RST}"
+            else
+                cat >> "$HYPR_MAIN" <<'EOF'
+
+-- >>> hyprphone >>>
+require("nandoroid/phone")
+require("nandoroid/nandoroid")
+require("nandoroid/gestures")
+require("nandoroid/user_persistence")
+-- <<< hyprphone <<<
+EOF
+            fi
+            ok "injected hyprphone module into existing hyprland.lua"
+        fi
+    elif [ -f "$HYPR_CONF" ]; then
+        warn "found ~/.config/hypr/hyprland.conf (not Lua); hyprphone's Hyprland module is Lua-only."
+        warn "hyprphone gestures/autostart were installed to ~/.config/hypr/nandoroid/ but were NOT activated."
+        warn "Add the same settings to your .conf, or migrate to hyprland.lua and require the module."
+    else
+        run cp "$REPO_DIR/config/hypr/hyprland.lua" "$HYPR_MAIN"
+        INSTALLED_MAIN_HYPR=1
+        ok "fresh Hyprland config -> ~/.config/hypr/hyprland.lua"
+    fi
+
+    # tty1 autostart via login shell profile
+    info "Configuring tty1 session autostart"
+    BASH_PROFILE="$HOME/.bash_profile"
+    if [ -f "$BASH_PROFILE" ] && grep -q '^# >>> hyprphone >>>$' "$BASH_PROFILE" 2>/dev/null; then
+        ok "tty1 autostart already present in ~/.bash_profile"
+    else
+        backup_existing "$BASH_PROFILE"
+        if [ "$DRY_RUN" = "1" ]; then
+            echo "${C_DIM}  [dry-run] append tty1 Hyprland autostart block to ~/.bash_profile${C_RST}"
+        else
+            [ -f "$BASH_PROFILE" ] || touch "$BASH_PROFILE"
+            cat >> "$BASH_PROFILE" <<'EOF'
+
+# >>> hyprphone >>>
+if [ -z "${WAYLAND_DISPLAY:-}" ] && [ "$(tty 2>/dev/null || true)" = "/dev/tty1" ] && [ -z "${DISPLAY:-}" ]; then
+    if command -v Hyprland >/dev/null 2>&1; then
+        exec Hyprland
+    elif command -v start-hyprland >/dev/null 2>&1; then
+        exec start-hyprland
+    fi
+fi
+# <<< hyprphone <<<
+EOF
+        fi
+        ADDED_BASH_PROFILE=1
+        ok "tty1 autostart block -> ~/.bash_profile"
+    fi
+
+    # getty autologin on tty1 (needed for the profile block above to run)
+    AUTOLOGIN_DIR="/etc/systemd/system/getty@tty1.service.d"
+    AUTOLOGIN_FILE="$AUTOLOGIN_DIR/autologin.conf"
+    if [ "$NO_AUTOLOGIN" = "1" ]; then
+        ok "skipping getty tty1 autologin (--no-autologin); tty1 profile hook still installed"
+    elif [ -f "$AUTOLOGIN_FILE" ] && grep -q "hyprphone: autologin" "$AUTOLOGIN_FILE" 2>/dev/null; then
+        ok "getty tty1 autologin already configured"
+    elif [ "$DRY_RUN" = "1" ]; then
+        echo "${C_DIM}  [dry-run] write $AUTOLOGIN_FILE (--autologin ${USER:-$LOGNAME}) and systemctl daemon-reload${C_RST}"
+    else
+        if $SUDO mkdir -p "$AUTOLOGIN_DIR" 2>/dev/null \
+            && printf '# hyprphone: autologin\n[Service]\nExecStart=\nExecStart=-/sbin/agetty -o "-p -f --" --autologin %s --noclear %%I $TERM\n' "${USER:-$(id -un)}" \
+                | $SUDO tee "$AUTOLOGIN_FILE" >/dev/null 2>&1; then
+            $SUDO systemctl daemon-reload >/dev/null 2>&1 || true
+            ADDED_AUTOLOGIN=1
+            ok "getty tty1 autologin enabled for ${USER:-$(id -un)}"
+        else
+            warn "could not enable tty1 autologin (no sudo?); log in on tty1 manually or enable autologin yourself"
+        fi
+    fi
+fi
+
+# 7. State ───────────────────────────────────────────────────────────────────
+if [ "$DRY_RUN" = "1" ]; then
+    echo "${C_DIM}  [dry-run] write $STATE_FILE${C_RST}"
+else
+    cat > "$STATE_FILE" <<EOF
+SCALE=$SCALE
+MODE=$MODE
+INSTALLED_MAIN_HYPR=$INSTALLED_MAIN_HYPR
+ADDED_BASH_PROFILE=$ADDED_BASH_PROFILE
+ADDED_AUTOLOGIN=$ADDED_AUTOLOGIN
+EOF
+fi
+
+# 8. Summary ─────────────────────────────────────────────────────────────────
+echo
+info "hyprphone installed"
+echo "  shell:     ~/.config/quickshell/nandoroid (start: quickshell -c nandoroid)"
+if [ "$SHELL_ONLY" != "1" ]; then
+    echo "  hyprland:  ~/.config/hypr/nandoroid (+ hyprland.lua)"
+    echo "  monitor:   scale $SCALE (edit scale in ~/.config/hypr/nandoroid/phone.lua if needed)"
+    echo "  gestures:  edge left/right = Back, bottom-up = keyboard, 3-finger swipe down/up = quick settings/launcher, 3-finger horizontal = workspaces"
+fi
+if [ "${#FAILED_PKGS[@]}" -gt 0 ]; then
+    warn "packages need manual install: ${FAILED_PKGS[*]}"
+fi
+if [ "$DRY_RUN" != "1" ]; then
+    echo "  backups:   $BACKUP_DIR"
+    echo "  logs/state: $STATE_FILE"
+fi
+echo
+echo "Next: reboot, or from an existing Hyprland session run: quickshell -c nandoroid"

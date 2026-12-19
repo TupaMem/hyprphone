@@ -1,0 +1,27 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+
+/**
+ * Hyprphone: portrait, touch-first layout tokens.
+ * Raw logical pixels; multiply by Appearance.effectiveScale when used for sizes.
+ */
+Singleton {
+    id: root
+
+    readonly property bool enabled: true
+    readonly property var screen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    readonly property real screenWidth: screen ? screen.width : 480
+    readonly property real screenHeight: screen ? screen.height : 960
+    readonly property bool portrait: screenHeight >= screenWidth
+
+    // Touch-first dimensions (logical px)
+    readonly property real edgeWidth: 20
+    readonly property int launcherColumns: 4
+    readonly property real sheetCornerRadius: 28
+
+    // Extra class scope: panels are full-bleed sheets instead of sidebars
+    readonly property bool fullBleedSheets: true
+}
