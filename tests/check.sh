@@ -27,7 +27,8 @@ for f in \
     config/hypr/hyprland.lua \
     config/hypr/nandoroid/phone.lua \
     config/hypr/nandoroid/gestures.lua \
-    config/hypr/nandoroid/nandoroid.lua; do
+    config/hypr/nandoroid/nandoroid.lua \
+    touch/Cargo.toml; do
     [ -f "$REPO/$f" ] || { echo "FAIL: missing $f"; fail=1; }
 done
 echo "ok:   required files"

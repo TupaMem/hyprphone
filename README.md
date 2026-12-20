@@ -22,13 +22,25 @@ After install: reboot, or run `quickshell -c nandoroid` in an existing Hyprland 
 | Gesture | Action | Source |
 |---|---|---|
 | Swipe from left/right edge inward | Back (`wtype -k Escape`) | QML edge strips + hyprgrass |
-| Swipe up from bottom edge | Toggle on-screen keyboard (`wvkbd`) | QML edge strip + hyprgrass |
+| Swipe up from bottom edge, window focused | Minimize to `special:minimized` | touch-shell |
+| Swipe up from bottom edge, desktop empty | App launcher | touch-shell |
+| Swipe down from top edge | Notification center | touch-shell |
+| Swipe from a bottom corner, diagonal inward | Overview (Recents) | touch-shell |
+| 1 finger rests, 2nd finger swipes left/right | Next / previous workspace | touch-shell |
+| 3 fingers rest, then drag | Window floats and follows the fingers; drag to a side edge moves it to the neighbouring workspace | touch-shell |
 | 3-finger horizontal swipe | Workspace switch | Native Hyprland (`workspace_swipe_touch`) |
 | 3-finger swipe down | Quick Settings | hyprgrass |
 | 3-finger swipe up | App launcher | hyprgrass |
-| Swipe down from top edge | Notification center | hyprgrass |
 
-The QML edge strips live in `config/shell/panels/Gestures/` and work without plugins; 3-finger and top-edge gestures need hyprgrass (`install.sh` adds it via `hyprpm` when available). hyprgrass's Lua hook (`hl.plugin.hyprgrass`) is only registered if the plugin is loaded while Hyprland parses the config; if 3-finger gestures do nothing, run `hyprpm reload -n` inside Hyprland and log out/in.
+touch-shell (`touch/`, Rust) reads the raw multitouch device with evdev and sends Hyprland
+dispatchers over its IPC socket. Its edge and corner actions call the shell through
+`quickshell -c nandoroid ipc call`; the commands are set in `config/hypr/nandoroid/nandoroid.lua`
+(`touch_env`). It is built by `install.sh` (needs `cargo`: `pacman -S rust`) and started at session start.
+Keyboard toggle: `SUPER + K`. The bottom on-screen keyboard swipe is gone: a bottom swipe now belongs to touch-shell.
+
+The QML edge strips (`config/shell/panels/Gestures/`) handle Back and need no plugins; 3-finger gestures
+need hyprgrass (`install.sh` adds it via `hyprpm` when available). If 3-finger gestures do nothing, run
+`hyprpm reload -n` inside Hyprland and log out/in.
 
 ## What was adapted from nandoroid
 
