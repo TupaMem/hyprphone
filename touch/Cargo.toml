@@ -3,6 +3,16 @@ name = "touch-shell"
 version = "0.1.0"
 edition = "2024"
 
+[[bin]]
+name = "touch-shell"
+path = "src/main.rs"
+
+[[bin]]
+name = "hyprphone-ime"
+path = "src/bin/hyprphone_ime.rs"
+
 [dependencies]
 evdev = "0.13.2"
 serde_json = "1.0.157"
+wayland-client = "0.31.15"
+wayland-protocols-misc = { version = "0.3.12", features = ["client"] }

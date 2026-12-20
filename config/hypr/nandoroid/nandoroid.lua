@@ -20,6 +20,8 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("quickshell -c nandoroid")
     -- touch-shell: edge/corner swipes, anchor swipe, magnet (touch/README.md)
     hl.exec_cmd("command -v touch-shell >/dev/null 2>&1 && env " .. touch_env .. " touch-shell")
+    -- keyboard opens when a text field gets focus, closes when focus leaves
+    hl.exec_cmd("command -v hyprphone-ime >/dev/null 2>&1 && hyprphone-ime")
 end)
 
 -- ─────────────────────────────────────────────────────────────────────────────

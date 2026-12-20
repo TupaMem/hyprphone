@@ -22,6 +22,7 @@ After install: reboot, or run `quickshell -c nandoroid` in an existing Hyprland 
 | Gesture | Action | Source |
 |---|---|---|
 | Swipe from left/right edge inward | Back (`wtype -k Escape`) | QML edge strips + hyprgrass |
+| Text field gets focus | Keyboard opens; leaving the field closes it | hyprphone-ime |
 | Swipe up from bottom edge, window focused | Minimize to `special:minimized` | touch-shell |
 | Swipe up from bottom edge, desktop empty | App launcher | touch-shell |
 | Swipe down from top edge | Notification center | touch-shell |
@@ -36,7 +37,8 @@ touch-shell (`touch/`, Rust) reads the raw multitouch device with evdev and send
 dispatchers over its IPC socket. Its edge and corner actions call the shell through
 `quickshell -c nandoroid ipc call`; the commands are set in `config/hypr/nandoroid/nandoroid.lua`
 (`touch_env`). It is built by `install.sh` (needs `cargo`: `pacman -S rust`) and started at session start.
-Keyboard toggle: `SUPER + K`. The bottom on-screen keyboard swipe is gone: a bottom swipe now belongs to touch-shell.
+Keyboard: opens when a text field gets focus and closes when focus leaves (`hyprphone-ime`, an input
+method client, so it works like Android's IME). `SUPER + K` toggles it by hand. The bottom keyboard swipe is gone.
 
 The QML edge strips (`config/shell/panels/Gestures/`) handle Back and need no plugins; 3-finger gestures
 need hyprgrass (`install.sh` adds it via `hyprpm` when available). If 3-finger gestures do nothing, run

@@ -267,6 +267,7 @@ do_uninstall() {
         "$HOME/.config/hypr/nandoroid" \
         "$HOME/.local/bin/hyprphone-keyboard" \
         "$HOME/.local/bin/touch-shell" \
+        "$HOME/.local/bin/hyprphone-ime" \
         "$HOME/.local/share/fonts/hyprphone-google-sans-flex"; do
         if [ -e "$path" ]; then
             run rm -rf "$path"
@@ -420,7 +421,8 @@ if [ "$SHELL_ONLY" = "1" ] || [ "$NO_PACKAGES" = "1" ]; then
 elif command -v cargo >/dev/null 2>&1 || [ "$DRY_RUN" = "1" ]; then
     run cargo build --release --manifest-path "$REPO_DIR/touch/Cargo.toml"
     run install -Dm755 "$REPO_DIR/touch/target/release/touch-shell" "$HOME/.local/bin/touch-shell"
-    ok "touch-shell -> ~/.local/bin/touch-shell"
+    run install -Dm755 "$REPO_DIR/touch/target/release/hyprphone-ime" "$HOME/.local/bin/hyprphone-ime"
+    ok "touch-shell, hyprphone-ime -> ~/.local/bin"
 else
     warn "cargo not found: install rust (pacman -S rust) and re-run to get touch-shell"
 fi
