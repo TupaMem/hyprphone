@@ -4,12 +4,6 @@
 --  need hyprgrass (install.sh installs it via hyprpm when available).
 -- ─────────────────────────────────────────────────────────────────────────────
 
-hl.config({
-    gestures = {
-        workspace_swipe_touch = true
-    }
-})
-
 if hl.gesture then
     hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 end

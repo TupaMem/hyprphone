@@ -45,20 +45,9 @@ hl.config({
             disable_while_typing = true
         }
     },
-    gestures = {
-        workspace_swipe = true,
-        workspace_swipe_touch = true,
-        workspace_swipe_distance = 500,
-        workspace_swipe_cancel_ratio = 0.2,
-        workspace_swipe_min_speed_to_force = 5,
-        workspace_swipe_direction_lock = true,
-        workspace_swipe_direction_lock_threshold = 10,
-        workspace_swipe_create_new = false
-    },
     misc = {
         disable_hyprland_logo = true,
         disable_splash_rendering = true,
-        vfr = true,
         focus_on_activate = true,
         enable_swallow = false
     },

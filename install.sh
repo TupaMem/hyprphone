@@ -489,7 +489,7 @@ EOF
             cat >> "$BASH_PROFILE" <<'EOF'
 
 # >>> hyprphone >>>
-if [ -z "${WAYLAND_DISPLAY:-}" ] && [ "$(tty 2>/dev/null || true)" = "/dev/tty1" ] && [ -z "${DISPLAY:-}" ]; then
+if [ -z "${WAYLAND_DISPLAY:-}" ] && [ "$(tty 2>/dev/null || true)" = "/dev/tty1" ] && [ -z "${DISPLAY:-}" ] && ! pgrep -x Hyprland >/dev/null 2>&1; then
     if command -v Hyprland >/dev/null 2>&1; then
         exec Hyprland
     elif command -v start-hyprland >/dev/null 2>&1; then

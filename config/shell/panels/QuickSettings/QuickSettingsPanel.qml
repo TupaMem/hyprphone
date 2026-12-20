@@ -20,6 +20,7 @@ Variants {
     visible: isOpen || closeTimer.running
 
     exclusiveZone: 0
+    exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "nandoroid:quick-settings"
     WlrLayershell.layer: isOpen || closeTimer.running ? WlrLayer.Overlay : WlrLayer.Background
     WlrLayershell.keyboardFocus: isOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None

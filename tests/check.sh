@@ -38,6 +38,12 @@ grep -q 'EdgeGestures' "$REPO/config/shell/shell.qml"
 grep -q 'singleton PhoneConfig' "$REPO/config/shell/core/qmldir"
 echo "ok:   phone patches wired"
 
+# Hyprland 0.55+ removed these; keep them from creeping back in.
+! grep -rq 'workspace_swipe' "$REPO/config/hypr"
+! grep -rq 'vfr' "$REPO/config/hypr"
+grep -q 'bottom: edge !== "bottom"' "$REPO/config/shell/panels/Gestures/EdgeStrip.qml"
+echo "ok:   no removed Hyprland options"
+
 # Syntax-parse QML files whose imports are not needed (qmlformat ignores imports).
 # qmllint exits 255 on unresolved Quickshell imports, so use qmlformat.
 if command -v qmlformat >/dev/null 2>&1; then

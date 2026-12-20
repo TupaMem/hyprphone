@@ -21,16 +21,17 @@ PanelWindow {
     screen: modelData
     color: "transparent"
     exclusiveZone: 0
+    exclusionMode: ExclusionMode.Ignore
     visible: !GlobalStates.screenLocked
     WlrLayershell.namespace: "hyprphone:gesture-" + edge
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     anchors {
-        top: true
+        top: edge !== "bottom"
         bottom: edge !== "bottom"
         left: edge !== "right"
-        right: true
+        right: edge !== "left"
     }
 
     implicitHeight: edge === "bottom" ? thickness : modelData.height
