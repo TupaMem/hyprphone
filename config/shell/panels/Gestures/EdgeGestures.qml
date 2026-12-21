@@ -21,8 +21,4 @@ Scope {
         delegate: EdgeStrip { edge: "right" }
     }
 
-    Variants {
-        model: PhoneConfig.enabled ? Quickshell.screens : []
-        delegate: EdgeStrip { edge: "bottom" }
-    }
 }

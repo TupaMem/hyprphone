@@ -10,7 +10,6 @@ end
 
 if hl.plugin and hl.plugin.hyprgrass then
     local qs = "quickshell -c nandoroid ipc call"
-    local kb = os.getenv("HOME") .. "/.local/bin/hyprphone-keyboard"
 
     hl.config({
         plugin = {
@@ -40,7 +39,7 @@ if hl.plugin and hl.plugin.hyprgrass then
         action = hl.dsp.exec_cmd(qs .. " launcher toggle")
     })
 
-    -- Edge swipes: left/right inward = Back, bottom up = keyboard, top down = notifications
+    -- Edge swipes: left/right inward = Back. Bottom up and top down belong to touch-shell.
     hl.plugin.hyprgrass.bind({
         pattern = { kind = "edge", origin = "left", direction = "right" },
         action = hl.dsp.exec_cmd("wtype -k Escape")
@@ -48,13 +47,5 @@ if hl.plugin and hl.plugin.hyprgrass then
     hl.plugin.hyprgrass.bind({
         pattern = { kind = "edge", origin = "right", direction = "left" },
         action = hl.dsp.exec_cmd("wtype -k Escape")
-    })
-    hl.plugin.hyprgrass.bind({
-        pattern = { kind = "edge", origin = "down", direction = "up" },
-        action = hl.dsp.exec_cmd(kb .. " toggle")
-    })
-    hl.plugin.hyprgrass.bind({
-        pattern = { kind = "edge", origin = "up", direction = "down" },
-        action = hl.dsp.exec_cmd(qs .. " notifications toggle")
     })
 end

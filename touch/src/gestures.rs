@@ -1,0 +1,307 @@
+//! Touch gesture recognizer: pointer events in, gestures out.
+//!
+//! Zones and distances are fractions of the shorter input side, so any
+//! coordinate unit works (raw digitizer units or pixels).
+//! Input that belongs to the app (taps, 1-finger drags, 2-finger scroll and
+//! pinch in the centre) produces no gesture.
+use std::collections::BTreeMap;
+
+pub const EDGE: f64 = 0.05; // edge zone
+pub const CORNER: f64 = 0.15; // bottom corner square
+pub const SWIPE: f64 = 0.12; // minimal swipe length
+pub const SLOP: f64 = 0.02; // movement below this counts as "finger at rest"
+pub const HOLD: f64 = 0.3; // seconds a finger rests before it becomes an anchor or magnet
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    EdgeUpBottom,
+    EdgeDownTop,
+    CornerLeft,
+    CornerRight,
+    AnchorNext,
+    AnchorPrev,
+    MagnetStart,
+    MagnetDrag,
+    MagnetRelease,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Edge {
+    Left,
+    Right,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Gesture {
+    pub kind: Kind,
+    pub t: f64,
+    pub dx: f64,
+    pub dy: f64,
+    /// Set while a magnet (held window) touches a side.
+    pub edge: Option<Edge>,
+}
+
+impl Gesture {
+    fn at(kind: Kind, t: f64) -> Self {
+        Gesture { kind, t, dx: 0.0, dy: 0.0, edge: None }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Contact {
+    x0: f64,
+    y0: f64,
+    t0: f64, // touch down
+    x: f64,
+    y: f64,
+    t: f64, // last event, or lift time once up
+    ax: f64, // rest anchor: where the finger last moved beyond SLOP
+    ay: f64,
+    at: f64, // ... and when
+    up: bool,
+}
+
+impl Contact {
+    fn new(x: f64, y: f64, t: f64) -> Self {
+        Contact { x0: x, y0: y, t0: t, x, y, t, ax: x, ay: y, at: t, up: false }
+    }
+}
+
+fn centroid(points: &[(f64, f64)]) -> (f64, f64) {
+    let n = points.len() as f64;
+    let (sx, sy) = points.iter().fold((0.0, 0.0), |(ax, ay), (x, y)| (ax + x, ay + y));
+    (sx / n, sy / n)
+}
+
+pub struct Recognizer {
+    w: f64,
+    h: f64,
+    s: f64,
+    contacts: BTreeMap<usize, Contact>, // all contacts of the current session
+    magnet: bool,
+}
+
+impl Recognizer {
+    pub fn new(width: f64, height: f64) -> Self {
+        Recognizer { w: width, h: height, s: width.min(height), contacts: BTreeMap::new(), magnet: false }
+    }
+
+    pub fn down(&mut self, id: usize, x: f64, y: f64, t: f64) -> Vec<Gesture> {
+        if self.contacts.values().all(|c| c.up) {
+            // first finger of a new session
+            self.contacts.clear();
+            self.magnet = false;
+        }
+        self.contacts.insert(id, Contact::new(x, y, t));
+        Vec::new()
+    }
+
+    pub fn motion(&mut self, id: usize, x: f64, y: f64, t: f64) -> Vec<Gesture> {
+        match self.contacts.get(&id) {
+            Some(c) if !c.up => {}
+            _ => return Vec::new(),
+        }
+        let active: Vec<Contact> = self.contacts.values().filter(|c| !c.up).copied().collect();
+        let entering = !self.magnet && active.len() == 3 && active.iter().all(|k| t - k.at >= HOLD);
+        if entering {
+            self.magnet = true;
+        }
+        let before = centroid(&self.points(false));
+        let s = self.s;
+        if let Some(c) = self.contacts.get_mut(&id) {
+            c.x = x;
+            c.y = y;
+            c.t = t;
+            if (x - c.ax).hypot(y - c.ay) > SLOP * s {
+                c.ax = x;
+                c.ay = y;
+                c.at = t;
+            }
+        }
+        if !self.magnet {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        if entering {
+            out.push(Gesture::at(Kind::MagnetStart, t));
+        }
+        let after = centroid(&self.points(false));
+        let xs = self.points(false).iter().map(|p| p.0).collect::<Vec<f64>>();
+        let min_x = xs.iter().cloned().fold(f64::INFINITY, f64::min);
+        let max_x = xs.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+        let edge = if min_x <= EDGE * self.s {
+            Some(Edge::Left)
+        } else if max_x >= self.w - EDGE * self.s {
+            Some(Edge::Right)
+        } else {
+            None
+        };
+        out.push(Gesture { kind: Kind::MagnetDrag, t, dx: after.0 - before.0, dy: after.1 - before.1, edge });
+        out
+    }
+
+    pub fn up(&mut self, id: usize, t: f64) -> Vec<Gesture> {
+        match self.contacts.get_mut(&id) {
+            Some(c) => {
+                c.up = true;
+                c.t = t;
+            }
+            None => return Vec::new(),
+        }
+        if self.contacts.values().any(|c| !c.up) {
+            return Vec::new();
+        }
+        if self.magnet {
+            return vec![Gesture::at(Kind::MagnetRelease, t)];
+        }
+        let cs: Vec<Contact> = self.contacts.values().copied().collect();
+        self.classify(&cs)
+    }
+
+    /// Positions of the active contacts (or of all contacts when `all` is set).
+    fn points(&self, all: bool) -> Vec<(f64, f64)> {
+        self.contacts.values().filter(|c| all || !c.up).map(|c| (c.x, c.y)).collect()
+    }
+
+    fn classify(&self, cs: &[Contact]) -> Vec<Gesture> {
+        match cs.len() {
+            1 => self.one(&cs[0]),
+            2 => self.two(cs),
+            _ => Vec::new(),
+        }
+    }
+
+    fn one(&self, c: &Contact) -> Vec<Gesture> {
+        let (s, w, h) = (self.s, self.w, self.h);
+        let (dx, dy) = (c.x - c.x0, c.y - c.y0);
+        let up = -dy;
+        let mut out = Vec::new();
+        if dx.hypot(dy) < SWIPE * s {
+            return out; // tap: app input
+        }
+        let corner = CORNER * s;
+        if c.y0 >= h - corner && up >= SWIPE * s {
+            if c.x0 <= corner && dx >= 0.5 * up {
+                out.push(Gesture::at(Kind::CornerLeft, c.t));
+            }
+            if c.x0 >= w - corner && -dx >= 0.5 * up {
+                out.push(Gesture::at(Kind::CornerRight, c.t));
+            }
+        }
+        if c.y0 >= h - EDGE * s && up >= SWIPE * s && dx.abs() < 0.5 * up {
+            out.push(Gesture::at(Kind::EdgeUpBottom, c.t));
+        }
+        if c.y0 <= EDGE * s && dy >= SWIPE * s && dy.abs() >= dx.abs() {
+            out.push(Gesture::at(Kind::EdgeDownTop, c.t));
+        }
+        out
+    }
+
+    fn two(&self, cs: &[Contact]) -> Vec<Gesture> {
+        for (holder, mover) in [(&cs[0], &cs[1]), (&cs[1], &cs[0])] {
+            let still = (holder.x - holder.x0).hypot(holder.y - holder.y0) < SLOP * self.s;
+            if !(still && holder.t - holder.t0 >= HOLD) {
+                continue;
+            }
+            let (dx, dy) = (mover.x - mover.x0, mover.y - mover.y0);
+            if dx.abs() >= SWIPE * self.s && dx.abs() >= 2.0 * dy.abs() {
+                let kind = if dx < 0.0 { Kind::AnchorNext } else { Kind::AnchorPrev };
+                return vec![Gesture::at(kind, mover.t)];
+            }
+        }
+        Vec::new() // both fingers move: scroll or pinch inside the app
+    }
+
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const W: f64 = 1080.0;
+    const H: f64 = 2400.0;
+
+    /// (time, is_down, is_up, x, y) for one finger; `id` is assigned by `run`.
+    type Step = (f64, u8, f64, f64);
+
+    /// One finger: touches at `from`, rests `hold` s, moves to `to` in `dur` s, lifts.
+    fn finger(from: (f64, f64), to: (f64, f64), start: f64, hold: f64, dur: f64, steps: usize) -> Vec<Step> {
+        let mut out = vec![(start, 0, from.0, from.1)];
+        for i in 1..=steps {
+            let f = i as f64 / steps as f64;
+            out.push((start + hold + dur * f, 1, from.0 + (to.0 - from.0) * f, from.1 + (to.1 - from.1) * f));
+        }
+        out.push((start + hold + dur, 2, to.0, to.1));
+        out
+    }
+
+    fn quick(from: (f64, f64), to: (f64, f64)) -> Vec<Step> {
+        finger(from, to, 0.0, 0.0, 0.3, 6)
+    }
+
+    /// Feeds all fingers through one recognizer, ordered by time.
+    fn run(fingers: Vec<Vec<Step>>) -> Vec<Gesture> {
+        let mut events: Vec<(f64, usize, u8, f64, f64)> = Vec::new();
+        for (id, f) in fingers.into_iter().enumerate() {
+            events.extend(f.into_iter().map(|(t, k, x, y)| (t, id, k, x, y)));
+        }
+        events.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut rec = Recognizer::new(W, H);
+        let mut out = Vec::new();
+        for (t, id, kind, x, y) in events {
+            out.extend(match kind {
+                0 => rec.down(id, x, y, t),
+                1 => rec.motion(id, x, y, t),
+                _ => rec.up(id, t),
+            });
+        }
+        out
+    }
+
+    fn kinds(gs: &[Gesture]) -> Vec<Kind> {
+        gs.iter().map(|g| g.kind).collect()
+    }
+
+    #[test]
+    fn bottom_edge_swipe_up() {
+        assert_eq!(kinds(&run(vec![quick((540.0, 2390.0), (540.0, 2000.0))])), [Kind::EdgeUpBottom]);
+    }
+
+    #[test]
+    fn bottom_corner_diagonal() {
+        assert_eq!(kinds(&run(vec![quick((20.0, 2390.0), (300.0, 2100.0))])), [Kind::CornerLeft]);
+        assert_eq!(kinds(&run(vec![quick((1060.0, 2390.0), (780.0, 2100.0))])), [Kind::CornerRight]);
+    }
+
+    #[test]
+    fn top_edge_swipe_down() {
+        assert_eq!(kinds(&run(vec![quick((540.0, 10.0), (540.0, 400.0))])), [Kind::EdgeDownTop]);
+    }
+
+    #[test]
+    fn tap_and_two_finger_scroll_stay_in_app() {
+        assert!(run(vec![quick((540.0, 1200.0), (541.0, 1201.0))]).is_empty());
+        assert!(run(vec![quick((400.0, 1200.0), (400.0, 900.0)), quick((700.0, 1200.0), (700.0, 900.0))]).is_empty());
+    }
+
+    #[test]
+    fn resting_finger_plus_swipe_is_anchor() {
+        let holder = finger((300.0, 1200.0), (300.0, 1200.0), 0.0, 0.0, 3.0, 1);
+        let mover = quick((900.0, 1400.0), (300.0, 1400.0));
+        assert_eq!(kinds(&run(vec![holder.clone(), mover])), [Kind::AnchorNext]);
+        let mover = quick((300.0, 1400.0), (900.0, 1400.0));
+        assert_eq!(kinds(&run(vec![holder, mover])), [Kind::AnchorPrev]);
+    }
+
+    #[test]
+    fn held_three_fingers_drag_to_edge() {
+        let drag: Vec<_> = [200.0, 300.0, 400.0]
+            .iter()
+            .map(|&x| finger((x, 1200.0), (x + 650.0, 1200.0), 0.0, 0.4, 0.5, 10))
+            .collect();
+        let gs = run(drag);
+        assert_eq!(gs.first().unwrap().kind, Kind::MagnetStart);
+        assert_eq!(gs.last().unwrap().kind, Kind::MagnetRelease);
+        assert!(gs.iter().any(|g| g.kind == Kind::MagnetDrag && g.edge == Some(Edge::Right)));
+    }
+}

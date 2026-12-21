@@ -4,12 +4,24 @@
 
 local nandoroid = "quickshell -c nandoroid ipc call"
 local scripts = os.getenv("HOME") .. "/.config/quickshell/nandoroid/scripts"
+local keyboard = os.getenv("HOME") .. "/.local/bin/hyprphone-keyboard"
+
+-- Commands the touch-shell daemon runs for its edge and corner gestures
+local touch_env = table.concat({
+    "TS_SHADE='" .. nandoroid .. " notifications toggle'",
+    "TS_DRAWER='" .. nandoroid .. " launcher toggle'",
+    "TS_RECENTS='" .. nandoroid .. " overview toggle'",
+}, " ")
 
 -- Start the shell and load Hyprland plugins (hyprgrass) at session start
 hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE")
     hl.exec_cmd("command -v hyprpm >/dev/null 2>&1 && hyprpm reload -n || true")
     hl.exec_cmd("quickshell -c nandoroid")
+    -- touch-shell: edge/corner swipes, anchor swipe, magnet (touch/README.md)
+    hl.exec_cmd("command -v touch-shell >/dev/null 2>&1 && env " .. touch_env .. " touch-shell")
+    -- keyboard opens when a text field gets focus, closes when focus leaves
+    hl.exec_cmd("command -v hyprphone-ime >/dev/null 2>&1 && hyprphone-ime")
 end)
 
 -- ─────────────────────────────────────────────────────────────────────────────
@@ -25,6 +37,7 @@ hl.bind("SUPER + I", hl.dsp.exec_cmd(nandoroid .. " settings toggle"))
 hl.bind("SUPER + P", hl.dsp.exec_cmd(nandoroid .. " session toggle"))
 hl.bind("SUPER + SHIFT + S", hl.dsp.global("quickshell:regionScreenshot"))
 hl.bind("SUPER + F", hl.dsp.window.fullscreen("fullscreen"))
+hl.bind("SUPER + K", hl.dsp.exec_cmd(keyboard .. " toggle"))
 
 -- Hardware keys on phones (volume rocker, power)
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
