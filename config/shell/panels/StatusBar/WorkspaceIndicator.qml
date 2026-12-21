@@ -364,7 +364,8 @@ Item {
                         width: root._phoneDot
                         height: width
                         radius: width / 2
-                        color: root._activeColor
+                        // the theme's accent, not the muted notch tone
+                        color: Appearance.m3colors.m3primary
                         scale: slot.isActive ? 1 : 0.4
                         opacity: slot.isActive ? 1 : 0
                         Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutBack } }
@@ -385,7 +386,7 @@ Item {
                         width: (slot.isActive || slot.isOccupied ? 6 : 5) * Appearance.effectiveScale
                         height: width
                         radius: width / 2
-                        color: slot.isActive ? root._onActiveColor : (slot.isOccupied || slot.isHovered ? root._fgColor : root._fgSubtle)
+                        color: slot.isActive ? Appearance.m3colors.m3onPrimary : (slot.isOccupied || slot.isHovered ? root._fgColor : root._fgSubtle)
                     }
                 }
 
