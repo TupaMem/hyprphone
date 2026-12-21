@@ -9,6 +9,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Widgets
 
 /**
  * Workspace indicator with two modes:
@@ -63,6 +64,31 @@ Item {
     readonly property real _phoneDot: PhoneConfig.workspaceDotSize * Appearance.effectiveScale
     readonly property real _pillSpacing: (cameraGapActive ? PhoneConfig.workspaceDotSpacing : 4) * Appearance.effectiveScale
     readonly property real _touchPad: cameraGapActive ? 12 * Appearance.effectiveScale : 0
+
+    // Hyprphone: workspaces that exist (have windows, or are shown on another
+    // monitor) sit on one shared tinted pill; occupied ones show the app icon of
+    // their first window, the focused one is an accent circle, empty ones a small dot.
+    function _windowOn(wsId) {
+        const ws = HyprlandData.windowList.find(w => w.workspace && w.workspace.id === wsId);
+        return ws || null;
+    }
+    // x of slot i's dot inside pillRow (phone mode: all dots have the same width)
+    function _phoneDotX(i) {
+        return i * (root._phoneDot + root._pillSpacing) + (i >= root.cameraGapIndex ? root.cameraGap : 0);
+    }
+    // contiguous existing workspaces, split at the camera so the hole stays on black
+    readonly property var _phoneGroups: {
+        const groups = [];
+        for (const g of root._occGroups) {
+            if (g[0] < root.cameraGapIndex && g[1] >= root.cameraGapIndex) {
+                groups.push([g[0], root.cameraGapIndex - 1]);
+                groups.push([root.cameraGapIndex, g[1]]);
+            } else {
+                groups.push(g);
+            }
+        }
+        return groups;
+    }
     readonly property string _barModuleStyle: Config.options.statusBar?.moduleStyle ?? "base"
     readonly property string _barLayout: Config.options.statusBar?.layoutStyle ?? "standard"
     readonly property int _barBgStyle: Config.options.statusBar?.backgroundStyle ?? 0
@@ -259,6 +285,29 @@ Item {
         }
     }
 
+    // Hyprphone: shared tint behind existing workspaces
+    Item {
+        visible: root.cameraGapActive && !root.isSpecialActive
+        anchors.fill: pillRow
+        z: 1
+        Repeater {
+            model: root.cameraGapActive ? root._phoneGroups.length : 0
+            delegate: Rectangle {
+                required property int index
+                readonly property var range: root._phoneGroups[index] ?? [0, 0]
+                readonly property real pad: 4 * Appearance.effectiveScale
+                x: root._phoneDotX(range[0]) - pad
+                width: root._phoneDotX(range[1]) + root._phoneDot - root._phoneDotX(range[0]) + 2 * pad
+                anchors.verticalCenter: parent.verticalCenter
+                height: root._phoneDot + 2 * pad
+                radius: height / 2
+                color: Qt.alpha(root._fgColor, 0.16)
+                Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutSine } }
+                Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutSine } }
+            }
+        }
+    }
+
     // ====================================================================
     // BASE ROW — click targets + sizing for both styles
     // ====================================================================
@@ -303,9 +352,46 @@ Item {
 
                 anchors.verticalCenter: parent.verticalCenter
 
+                // ----- Hyprphone visual: icon / accent circle / small dot -----
+                readonly property var phoneWindow: root.cameraGapActive ? root._windowOn(wsId) : null
+                Item {
+                    visible: root.cameraGapActive
+                    anchors.fill: parent
+                    anchors.leftMargin: slot.gapBefore
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: root._phoneDot
+                        height: width
+                        radius: width / 2
+                        color: root._activeColor
+                        scale: slot.isActive ? 1 : 0.4
+                        opacity: slot.isActive ? 1 : 0
+                        Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutBack } }
+                        Behavior on opacity { NumberAnimation { duration: 150 } }
+                    }
+                    IconImage {
+                        anchors.centerIn: parent
+                        visible: slot.phoneWindow !== null
+                        implicitSize: root._phoneDot * (slot.isActive ? 0.66 : 0.9)
+                        source: slot.phoneWindow
+                            ? Quickshell.iconPath(AppSearch.guessIcon(slot.phoneWindow.class ?? "", slot.phoneWindow.initialClass ?? "", slot.phoneWindow.title ?? ""), "application-x-executable")
+                            : ""
+                    }
+                    Rectangle {
+                        // no window: a small dot, brighter when the workspace is shown somewhere
+                        anchors.centerIn: parent
+                        visible: slot.phoneWindow === null
+                        width: (slot.isActive || slot.isOccupied ? 6 : 5) * Appearance.effectiveScale
+                        height: width
+                        radius: width / 2
+                        color: slot.isActive ? root._onActiveColor : (slot.isOccupied || slot.isHovered ? root._fgColor : root._fgSubtle)
+                    }
+                }
+
                 // ----- Pill style visual -----
                 Rectangle {
-                    visible: isPill
+                    visible: isPill && !root.cameraGapActive
                     anchors.fill: parent
                     anchors.leftMargin: slot.gapBefore
                     radius: height / 2
@@ -324,7 +410,7 @@ Item {
                     anchors.fill: parent
                     anchors.leftMargin: slot.gapBefore
                     clip: true
-                    visible: showLabel
+                    visible: showLabel && !root.cameraGapActive
 
                     StyledText {
                         anchors.centerIn: parent
