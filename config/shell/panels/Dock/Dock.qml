@@ -61,6 +61,9 @@ Scope {
                     // If 'Show Only In Desktop' is ON, only show if no active windows on this monitor
                     if (Config.options.dock.showOnlyInDesktop) {
                         if (GlobalStates.launcherOpen || GlobalStates.dockMenuOpen || root.pinned) return true;
+                        // Hyprphone: the shell's own Settings / System Monitor are floating but
+                        // fill the screen, so they count as an occupied workspace.
+                        if (PhoneConfig.enabled && (GlobalStates.settingsOpen || GlobalStates.systemMonitorOpen)) return false;
                         return !hasActiveWindows;
                     }
                     

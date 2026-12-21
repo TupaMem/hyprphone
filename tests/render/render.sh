@@ -29,7 +29,7 @@ OUT="${OUT:-$PWD/render-shots}"
 SUITE="${SUITE:-resolute}"   # Ubuntu 26.04: Qt 6.10
 MIRROR="${MIRROR:-http://archive.ubuntu.com/ubuntu}"
 QS_REPO="${QS_REPO:-https://github.com/quickshell-mirror/quickshell}"
-BAR=31   # status bar height in logical px (32 * effectiveScale)
+BAR=53   # status bar height in logical px (54 * effectiveScale)
 
 in_root() { chroot "$R" runuser -u phone -- env LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/user/1000 HOME=/home/phone \
     WAYLAND_DISPLAY=wayland-1 QT_QPA_PLATFORM=wayland LIBGL_ALWAYS_SOFTWARE=1 "$@"; }
