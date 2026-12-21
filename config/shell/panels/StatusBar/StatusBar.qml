@@ -70,9 +70,22 @@ Scope {
                 return swState[mon.name] !== undefined && swState[mon.name] !== "";
             }
 
+            // Hyprphone: while a top sheet (quick settings, notifications, dashboard)
+            // is open or sliding, the bar goes one layer up so the sheet moves
+            // behind it and shows through its transparent parts. Kept a little
+            // past the close so the exit animation (300-400 ms) finishes first.
+            readonly property bool topSheetOpen: PhoneConfig.enabled && !HyprlandData.fullscreenActive
+                && (GlobalStates.quickSettingsOpen || GlobalStates.notificationCenterOpen || GlobalStates.dashboardOpen)
+            property bool raisedForSheet: false
+            onTopSheetOpenChanged: {
+                if (topSheetOpen) { sheetLowerTimer.stop(); raisedForSheet = true; }
+                else sheetLowerTimer.restart();
+            }
+            Timer { id: sheetLowerTimer; interval: 500; onTriggered: barWindow.raisedForSheet = false }
+
             exclusiveZone: (autoHide && !mustShow) ? 0 : actualStatusBarHeight
             WlrLayershell.namespace: "nandoroid:statusbar"
-            WlrLayershell.layer: specialWorkspaceActive ? WlrLayer.Overlay : WlrLayer.Top
+            WlrLayershell.layer: (specialWorkspaceActive || raisedForSheet) ? WlrLayer.Overlay : WlrLayer.Top
 
             anchors {
                 left: true

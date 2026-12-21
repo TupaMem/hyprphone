@@ -19,9 +19,15 @@ Variants {
 
     visible: isOpen || closeTimer.running
 
-    exclusiveZone: 0
+    // Hyprphone: ignore the bar's exclusive zone and sit below the bar's layer,
+    // so the slide runs behind the transparent status bar (see QuickSettingsPanel).
+    readonly property bool phoneBehindBar: PhoneConfig.enabled
+    readonly property bool behindBar: phoneBehindBar && !HyprlandData.fullscreenActive
+    exclusionMode: phoneBehindBar ? ExclusionMode.Ignore : ExclusionMode.Normal
     WlrLayershell.namespace: "nandoroid:dashboard"
-    WlrLayershell.layer: isOpen || closeTimer.running ? WlrLayer.Overlay : WlrLayer.Background
+    WlrLayershell.layer: isOpen || closeTimer.running
+      ? (behindBar ? WlrLayer.Top : WlrLayer.Overlay)
+      : WlrLayer.Background
     WlrLayershell.keyboardFocus: isOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     color: "transparent"
 
@@ -38,10 +44,10 @@ Variants {
     // shoulder ditampilkan (bar base solid, bukan M3 — lih. showShoulders
     // di DashboardContent). Selain itu floating 4px seperti QS/NC.
     // Bind langsung ke showShoulders agar tidak pernah drift lagi.
-    margins.top: dashContent.showShoulders ? 0 : 4 * Appearance.effectiveScale
+    margins.top: (dashContent.showShoulders || phoneBehindBar) ? 0 : 4 * Appearance.effectiveScale
     margins.left: panelWindow.centeredX
     implicitWidth: panelWindow.dashWidth
-    implicitHeight: panelWindow.dashHeight
+    implicitHeight: panelWindow.dashHeight + dashContent.topInset
 
     Timer { id: closeTimer; interval: 400 }
 
@@ -63,6 +69,7 @@ Variants {
 
     DashboardContent {
       id: dashContent
+      topInset: panelWindow.phoneBehindBar ? Appearance.sizes.statusBarHeightCurrent + 4 * Appearance.effectiveScale : 0
       onClosed: GlobalStates.dashboardOpen = false
     }
   }

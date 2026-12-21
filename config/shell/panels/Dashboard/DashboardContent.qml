@@ -61,9 +61,13 @@ Item {
     readonly property int shoulderRadius: (Config.ready && Config.options.statusBar && (Config.options.statusBar.roundedCorners ?? true))
         ? Appearance.rounding.screenRounding : 0
 
+    // Hyprphone: space above the resting panel (the status bar), so the window
+    // can start at the top of the screen and the slide runs behind the bar.
+    property real topInset: 0
+
     // Window is sized exactly for the panel plus shoulder pieces
     implicitWidth: panelWidth + (shoulderRadius * 2)
-    implicitHeight: panelHeight
+    implicitHeight: panelHeight + topInset
 
     // ── Animation state (State / Transition pattern) ──
     property real panelOpacity: panelBg.opacity
@@ -79,7 +83,7 @@ Item {
             }
             PropertyChanges {
                 target: panelBg
-                y: 0
+                y: root.topInset
                 opacity: 1
             }
             PropertyChanges {
@@ -222,7 +226,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             y: 0
             width: root.panelWidth
-            height: root.panelHeight
+            height: root.panelHeight + root.topInset
             clip: true
             color: "transparent"
 

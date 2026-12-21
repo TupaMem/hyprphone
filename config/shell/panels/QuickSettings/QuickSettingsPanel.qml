@@ -19,10 +19,18 @@ Variants {
 
     visible: isOpen || closeTimer.running
 
-    exclusiveZone: 0
+    // No exclusiveZone here: setting it switches Quickshell back to
+    // ExclusionMode.Normal, which pushed the sheet below the status bar and
+    // cut the slide animation off at the bar's edge.
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "nandoroid:quick-settings"
-    WlrLayershell.layer: isOpen || closeTimer.running ? WlrLayer.Overlay : WlrLayer.Background
+    // Hyprphone: below the status bar (which goes to Overlay meanwhile), so the
+    // sheet slides behind the transparent bar instead of over it. Top layers sit
+    // under fullscreen windows, so keep Overlay there.
+    readonly property bool behindBar: PhoneConfig.enabled && !HyprlandData.fullscreenActive
+    WlrLayershell.layer: isOpen || closeTimer.running
+      ? (behindBar ? WlrLayer.Top : WlrLayer.Overlay)
+      : WlrLayer.Background
     WlrLayershell.keyboardFocus: isOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     color: "transparent"
 
@@ -79,10 +87,14 @@ Variants {
       id: qsContent
       height: implicitHeight
 
+      // Hyprphone: the window starts at the top of the screen; the sheet rests
+      // below the status bar and slides out through it.
+      y: PhoneConfig.enabled ? Appearance.sizes.statusBarHeightCurrent : 0
+
       transform: Translate {
         id: qsSlide
         x: 0
-        y: panelWindow.isOpen ? 0 : -qsContent.height - 40 * Appearance.effectiveScale
+        y: panelWindow.isOpen ? 0 : -qsContent.height - qsContent.y - 40 * Appearance.effectiveScale
         Behavior on y {
           NumberAnimation { duration: 280; easing.bezierCurve: Appearance.animationCurves.standard }
         }
