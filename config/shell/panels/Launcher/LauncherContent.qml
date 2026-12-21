@@ -148,12 +148,59 @@ Rectangle {
         target: GlobalStates
     }
 
+    // hyprphone: swipe down to close, like Android's app drawer. It starts only from
+    // the top of the list: pulling the app grid or the results past their top edge (or
+    // dragging the handle / margins) moves the whole drawer with the finger, and letting
+    // go past closeThreshold closes it; anything less springs back.
+    readonly property real closeThreshold: 110 * Appearance.effectiveScale
+    // A list past its edge moves only about a third as far as the finger (Qt's drag
+    // resistance); pullGain scales that back so the drawer keeps up with the finger.
+    readonly property real pullGain: 2.2
+    // only a drag that starts with the list already at its top pulls the drawer;
+    // one that scrolls up to the top just stops there
+    property bool _gridFromTop: false
+    property bool _listFromTop: false
+    readonly property real _gridOver: (PhoneConfig.enabled && _gridFromTop && appGrid.visible && appGrid.dragging && appGrid.verticalOvershoot < 0) ? -appGrid.verticalOvershoot : 0
+    readonly property real _listOver: (PhoneConfig.enabled && _listFromTop && pluginList.visible && pluginList.dragging && pluginList.verticalOvershoot < 0) ? -pluginList.verticalOvershoot : 0
+    readonly property real _gridPull: _gridOver * pullGain
+    readonly property real _listPull: _listOver * pullGain
+    property real _areaPull: 0
+    readonly property bool pulling: appGrid.dragging || pluginList.dragging || sheetDrag.pressed
+    readonly property real _pull: Math.max(_gridPull, _listPull, _areaPull)
+    // what the drawer is moved down by; eases back when a pull is let go short
+    property real pullOffset: _pull
+    Behavior on pullOffset {
+        enabled: !root.pulling
+        NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+    }
+    function finishPull(amount) {
+        if (PhoneConfig.enabled && amount > root.closeThreshold)
+            GlobalStates.launcherOpen = false;
+    }
+    // the list's own overshoot already moves its icons down; cancel it so they
+    // move once, with the drawer
+    Translate { id: gridPullCounter; y: -root._gridOver }
+    Translate { id: listPullCounter; y: -root._listOver }
+
     // hyprphone: a tap anywhere on the drawer that no control takes (the padding around
     // the search field, the gaps in the grid) must not reach the close-on-outside-tap area
-    // behind it, which closed the drawer when the search pill was tapped off its text line
+    // behind it, which closed the drawer when the search pill was tapped off its text line.
+    // The same area takes the swipe down from the handle and the margins.
     MouseArea {
+        id: sheetDrag
         anchors.fill: parent
         z: -1
+        property real startY: 0
+        onPressed: (mouse) => { startY = mapToItem(null, mouse.x, mouse.y).y; }
+        onPositionChanged: (mouse) => {
+            if (PhoneConfig.enabled)
+                root._areaPull = Math.max(0, mapToItem(null, mouse.x, mouse.y).y - startY);
+        }
+        onReleased: {
+            root.finishPull(root._areaPull);
+            root._areaPull = 0;
+        }
+        onCanceled: root._areaPull = 0
         onClicked: {}
     }
 
@@ -283,6 +330,13 @@ Rectangle {
                 visible: !root.hasQuery
                 interactive: true
                 clip: true
+                // hyprphone: a pull past the top drags the drawer (see pullOffset)
+                boundsBehavior: PhoneConfig.enabled ? Flickable.DragOverBounds : Flickable.DragAndOvershootBounds
+                onDraggingChanged: {
+                    if (dragging) root._gridFromTop = contentY <= originY + 1;
+                    else if (root._gridFromTop && verticalOvershoot < 0) root.finishPull(-verticalOvershoot * root.pullGain);
+                }
+                Component.onCompleted: contentItem.transform = [gridPullCounter]
                 onVisibleChanged: {
                     if (visible) {
                         contentY = 0;
@@ -325,6 +379,14 @@ Rectangle {
 
                 ListView {
                     id: pluginList
+
+                    // hyprphone: a pull past the top drags the drawer (see pullOffset)
+                    boundsBehavior: PhoneConfig.enabled ? Flickable.DragOverBounds : Flickable.DragAndOvershootBounds
+                    onDraggingChanged: {
+                        if (dragging) root._listFromTop = contentY <= originY + 1;
+                        else if (root._listFromTop && verticalOvershoot < 0) root.finishPull(-verticalOvershoot * root.pullGain);
+                    }
+                    Component.onCompleted: contentItem.transform = [listPullCounter]
 
                     property real _savedY: -1
                     property real _stableY: 0

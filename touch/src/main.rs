@@ -105,7 +105,16 @@ fn open_touchscreen() -> io::Result<Device> {
             dev.supported_absolute_axes()
                 .is_some_and(|axes| axes.contains(AbsoluteAxisCode::ABS_MT_POSITION_X))
         })
-        .ok_or_else(|| io::Error::other("no multitouch device found; set TS_DEVICE"))
+        .ok_or_else(|| {
+            // evdev::enumerate skips devices it may not open, so a missing permission looks
+            // like no device at all
+            let readable = std::fs::read_dir("/dev/input").map(|d| d.flatten().any(|e| std::fs::File::open(e.path()).is_ok())).unwrap_or(false);
+            io::Error::other(if readable {
+                "no multitouch device found; set TS_DEVICE"
+            } else {
+                "cannot open /dev/input/event*: add your user to the input group (sudo usermod -aG input $USER) and reboot"
+            })
+        })
 }
 
 /// Size of one absolute axis in raw device units (the recognizer works in these).

@@ -22,8 +22,12 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE")
     hl.exec_cmd("command -v hyprpm >/dev/null 2>&1 && hyprpm reload -n || true")
     hl.exec_cmd("quickshell -c nandoroid")
-    -- touch-shell: edge/corner swipes, anchor swipe, magnet (touch/README.md)
-    hl.exec_cmd("command -v touch-shell >/dev/null 2>&1 && env " .. touch_env .. " touch-shell")
+    -- touch-shell: edge/corner swipes, anchor swipe, magnet, rescue hold. Run as a user
+    -- service (its gesture commands are in hyprphone-touch.service) by full path, since
+    -- ~/.local/bin is often not on Hyprland's PATH; a restart loop when systemd is absent.
+    hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR HYPRLAND_INSTANCE_SIGNATURE; "
+        .. "systemctl --user restart hyprphone-touch.service || "
+        .. "env " .. touch_env .. " sh -c \"while pgrep -x Hyprland >/dev/null; do ~/.local/bin/touch-shell; sleep 2; done\"")
     -- on-screen keyboard: opens when a text field gets focus, closes when focus leaves.
     -- A program of its own (not part of Quickshell), run as a user service that restarts it.
     hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR HYPRLAND_INSTANCE_SIGNATURE; "

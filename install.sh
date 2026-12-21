@@ -20,6 +20,7 @@ MODE="minimal"
 SCALE_OVERRIDE=""
 KEYBOARD_PKG=""
 KEYBOARD_SET=0
+NO_BUILD=0
 
 # ── CLI ──────────────────────────────────────────────────────────────────────
 usage() {
@@ -33,7 +34,8 @@ Usage: ./install.sh [options]
                        missing, or "none" (default: none; hyprphone-kbd is built in)
       --minimal        Core shell + compositor only (default)
       --full           Also install utilities, extra fonts and Google Sans Flex
-      --no-packages    Skip package installation
+      --no-packages    Skip package installation (the Rust parts are still built if cargo exists)
+      --no-build       Skip building the keyboard, gestures and rescue picker (tests)
       --shell-only     Deploy only the shell, matugen config and phone preset
       --no-autologin   Skip the system-wide getty tty1 autologin drop-in
       --force-arch     Continue on a non-Arch system (no package install)
@@ -52,6 +54,7 @@ while [ $# -gt 0 ]; do
         --shell-only) SHELL_ONLY=1 ;;
         --no-autologin) NO_AUTOLOGIN=1 ;;
         --no-packages) NO_PACKAGES=1 ;;
+        --no-build) NO_BUILD=1 ;;
         --force-arch) FORCE_ARCH=1 ;;
         --minimal) MODE="minimal" ;;
         --full) MODE="full" ;;
@@ -273,6 +276,7 @@ do_uninstall() {
         "$HOME/.local/bin/hyprphone-kbd" \
         "$HOME/.local/bin/hyprphone-rescue" \
         "$HOME/.config/systemd/user/hyprphone-kbd.service" \
+        "$HOME/.config/systemd/user/hyprphone-touch.service" \
         "$HOME/.local/share/fonts/hyprphone-google-sans-flex"; do
         if [ -e "$path" ]; then
             run rm -rf "$path"
@@ -418,8 +422,11 @@ ok "hyprphone-keyboard -> ~/.local/bin/hyprphone-keyboard"
 
 # 5b. Rust parts: touch daemon, on-screen keyboard, rescue app picker ─────────
 info "Building touch-shell, hyprphone-kbd and hyprphone-rescue"
-if [ "$SHELL_ONLY" = "1" ] || [ "$NO_PACKAGES" = "1" ]; then
-    warn "touch-shell not built (--shell-only or --no-packages)"
+# --no-packages only skips pacman: these are built whenever cargo is there, because
+# without them the phone has no on-screen keyboard, gestures or rescue picker
+# (Eidolon's desktop setup runs this installer with --no-packages).
+if [ "$SHELL_ONLY" = "1" ] || [ "$NO_BUILD" = "1" ]; then
+    warn "touch-shell, hyprphone-kbd, hyprphone-rescue not built (--shell-only or --no-build)"
 elif command -v cargo >/dev/null 2>&1 || [ "$DRY_RUN" = "1" ]; then
     run cargo build --release --manifest-path "$REPO_DIR/touch/Cargo.toml"
     run install -Dm755 "$REPO_DIR/touch/target/release/touch-shell" "$HOME/.local/bin/touch-shell"
@@ -428,10 +435,23 @@ elif command -v cargo >/dev/null 2>&1 || [ "$DRY_RUN" = "1" ]; then
     # hyprphone-kbd replaces the older hyprphone-ime helper
     [ -e "$HOME/.local/bin/hyprphone-ime" ] && run rm -f "$HOME/.local/bin/hyprphone-ime"
     run install -Dm644 "$REPO_DIR/config/systemd/hyprphone-kbd.service" "$HOME/.config/systemd/user/hyprphone-kbd.service"
+    run install -Dm644 "$REPO_DIR/config/systemd/hyprphone-touch.service" "$HOME/.config/systemd/user/hyprphone-touch.service"
     run systemctl --user daemon-reload || true
+    # touch-shell reads the touchscreen through evdev (/dev/input/event*, group input)
+    if id -nG "$USER" 2>/dev/null | tr ' ' '\n' | grep -qx input; then
+        ok "$USER is in the input group (touch gestures can read the touchscreen)"
+    elif [ "$(id -u)" = 0 ] && run usermod -aG input "$USER"; then
+        ok "added $USER to the input group for touch gestures; takes effect after a reboot or new login"
+    elif [ -n "$SUDO" ] && run sudo -n usermod -aG input "$USER" 2>/dev/null; then
+        ok "added $USER to the input group for touch gestures; takes effect after a reboot or new login"
+    else
+        warn "could not add $USER to the input group: run 'sudo usermod -aG input $USER' and reboot, or touch gestures stay off"
+    fi
     ok "touch-shell, hyprphone-kbd, hyprphone-rescue -> ~/.local/bin (keyboard: hyprphone-kbd.service)"
 else
-    warn "cargo not found: install rust (pacman -S rust) and re-run to get touch-shell and the keyboard"
+    warn "cargo not found, so the on-screen keyboard (hyprphone-kbd), touch gestures (touch-shell) and the rescue picker were NOT installed"
+    warn "install rust (sudo pacman -S rust) and run ./install.sh again"
+    FAILED_PKGS+=("rust (for hyprphone-kbd, touch-shell, hyprphone-rescue)")
 fi
 
 # 6. Hyprland config ─────────────────────────────────────────────────────────
@@ -567,7 +587,7 @@ echo "  shell:     ~/.config/quickshell/nandoroid (start: quickshell -c nandoroi
 if [ "$SHELL_ONLY" != "1" ]; then
     echo "  hyprland:  ~/.config/hypr/nandoroid (+ hyprland.lua)"
     echo "  monitor:   scale $SCALE (edit scale in ~/.config/hypr/nandoroid/phone.lua if needed)"
-    echo "  gestures:  edge left/right = Back, bottom-up = keyboard, 3-finger swipe down/up = quick settings/launcher, 3-finger horizontal = workspaces"
+    echo "  gestures:  edge left/right = Back, up from the bottom = app drawer, down from the top = notifications, bottom corner diagonal = recents (touch-shell)"
     echo "  rescue:    hold both bottom corners for a second (or SUPER+Escape) for the app picker that works without the shell"
 fi
 if [ "${#FAILED_PKGS[@]}" -gt 0 ]; then

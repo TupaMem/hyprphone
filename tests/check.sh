@@ -66,6 +66,13 @@ echo "ok:   phone window layouts wired"
 grep -q 'hyprphone-kbd.service' "$REPO/config/hypr/nandoroid/nandoroid.lua"
 grep -q 'SUPER + Escape' "$REPO/config/hypr/nandoroid/nandoroid.lua"
 grep -q 'TS_RESCUE' "$REPO/config/hypr/nandoroid/nandoroid.lua"
+grep -q 'hyprphone-touch.service' "$REPO/config/hypr/nandoroid/nandoroid.lua"
+grep -q 'TS_RESCUE=' "$REPO/config/systemd/hyprphone-touch.service"
+grep -q 'usermod -aG input' "$REPO/install.sh"
+# --no-packages (how Eidolon runs it) must still build the keyboard and gestures
+! sed -n '/^# 5b/,/^# 6\./p' "$REPO/install.sh" | grep -q 'NO_PACKAGES'
+grep -q 'install -Dm755 "$REPO_DIR/touch/target/release/hyprphone-kbd"' "$REPO/install.sh"
+grep -q 'boundsBehavior: PhoneConfig.enabled' "$REPO/config/shell/panels/Launcher/LauncherContent.qml"
 ! grep -q 'hyprphone-ime' "$REPO/config/hypr/nandoroid/nandoroid.lua"
 grep -q 'hyprphone-kbd' "$REPO/scripts/hyprphone-keyboard.sh"
 grep -q 'singleton OnScreenKeyboard' "$REPO/config/shell/services/qmldir"
@@ -119,7 +126,7 @@ fi
 # Dry-run must not create anything under HOME
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-HOME="$TMP" "$REPO/install.sh" --dry-run --yes --no-packages --no-autologin $FORCE >/dev/null
+HOME="$TMP" "$REPO/install.sh" --dry-run --yes --no-packages --no-build --no-autologin $FORCE >/dev/null
 if [ -n "$(find "$TMP" -mindepth 1 -print -quit)" ]; then
     echo "FAIL: dry-run wrote files"; fail=1
 else
@@ -127,7 +134,7 @@ else
 fi
 
 # Real (file-only) install + uninstall in a throwaway HOME
-HOME="$TMP" "$REPO/install.sh" --yes --no-packages --no-autologin --scale 2.25 $FORCE >/dev/null
+HOME="$TMP" "$REPO/install.sh" --yes --no-packages --no-build --no-autologin --scale 2.25 $FORCE >/dev/null
 [ -x "$TMP/.local/bin/hyprphone-keyboard" ]
 [ -f "$TMP/.config/quickshell/nandoroid/core/PhoneConfig.qml" ]
 grep -q 'scale = "2.25"' "$TMP/.config/hypr/nandoroid/phone.lua"

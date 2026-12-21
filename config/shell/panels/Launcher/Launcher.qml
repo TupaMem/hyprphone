@@ -80,7 +80,7 @@ PanelWindow {
                 PropertyChanges {
                     target: content
                     // Pushed 2px below screen to hide the border and avoid gaps
-                    y: screen.height - height - root.keyboardInset + 2 * Appearance.effectiveScale
+                    y: screen.height - height - root.keyboardInset + content.pullOffset + 2 * Appearance.effectiveScale
                     opacity: 1
                 }
             }

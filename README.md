@@ -37,7 +37,10 @@ After install: reboot, or run `quickshell -c nandoroid` in an existing Hyprland 
 touch-shell (`touch/`, Rust) reads the raw multitouch device with evdev and sends Hyprland
 dispatchers over its IPC socket. Its edge and corner actions call the shell through
 `quickshell -c nandoroid ipc call`; the commands are set in `config/hypr/nandoroid/nandoroid.lua`
-(`touch_env`). It is built by `install.sh` (needs `cargo`: `pacman -S rust`) and started at session start.
+(`touch_env`). It is built by `install.sh` (needs `cargo`: `pacman -S rust`) and runs as the user service
+`hyprphone-touch.service`, started with Hyprland and restarted if it stops. It reads the touchscreen
+through evdev, so the user must be in the `input` group (`install.sh` adds it; reboot once after).
+Check it with `systemctl --user status hyprphone-touch` or `journalctl --user -u hyprphone-touch`.
 ## Keyboard and rescue picker (no Quickshell needed)
 
 Both are small Rust programs in `touch/` that draw their own Wayland layer surfaces, so they keep
