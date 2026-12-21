@@ -21,6 +21,27 @@ pub struct Commands {
     pub rescue: Option<String>,
 }
 
+/// The same dispatcher in Hyprland's Lua syntax (0.55+, `configProvider: lua`), where
+/// `dispatch` means `hl.dispatch(...)` and the old hyprlang words are a syntax error.
+pub fn to_lua(cmd: &str) -> String {
+    let (name, arg) = cmd.split_once(' ').unwrap_or((cmd, ""));
+    let arg = arg.trim();
+    match name {
+        "workspace" => format!("hl.dsp.focus({{ workspace = \"{arg}\" }})"),
+        "movetoworkspace" => format!("hl.dsp.window.move({{ workspace = \"{arg}\" }})"),
+        "movetoworkspacesilent" => format!("hl.dsp.window.move({{ workspace = \"{arg}\", follow = false }})"),
+        "setfloating" => "hl.dsp.window.float({ action = \"enable\" })".to_string(),
+        "movewindowpixel" => {
+            // "+6 -3,activewindow": a relative move of the focused window
+            let xy = arg.split(',').next().unwrap_or("");
+            let mut it = xy.split_whitespace().map(|v| v.parse::<i64>().unwrap_or(0));
+            let (x, y) = (it.next().unwrap_or(0), it.next().unwrap_or(0));
+            format!("hl.dsp.window.move({{ x = {x}, y = {y}, relative = true }})")
+        }
+        _ => cmd.to_string(),
+    }
+}
+
 pub struct Mapper {
     pub cmds: Commands,
     /// Raw digitizer units to window pixels.
@@ -86,6 +107,14 @@ mod tests {
         let g = gest(Kind::EdgeUpBottom, 0.0, None);
         assert_eq!(m.map(&g, true), vec![Action::Dispatch("movetoworkspacesilent special:minimized".into())]);
         assert_eq!(m.map(&g, false), vec![Action::Spawn("drawer".into())]);
+    }
+
+    #[test]
+    fn dispatchers_in_lua_syntax() {
+        assert_eq!(to_lua("workspace e+1"), "hl.dsp.focus({ workspace = \"e+1\" })");
+        assert_eq!(to_lua("movetoworkspacesilent special:minimized"), "hl.dsp.window.move({ workspace = \"special:minimized\", follow = false })");
+        assert_eq!(to_lua("movewindowpixel +6 -3,activewindow"), "hl.dsp.window.move({ x = 6, y = -3, relative = true })");
+        assert_eq!(to_lua("setfloating"), "hl.dsp.window.float({ action = \"enable\" })");
     }
 
     #[test]

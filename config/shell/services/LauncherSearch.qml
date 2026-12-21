@@ -581,6 +581,31 @@ Singleton {
         }
     }
 
+    // hyprphone: start apps through Hyprland's exec, so they run as the compositor's
+    // children with its environment and window rules, not as children of the shell.
+    // Quickshell's own launch stays as the fallback off Hyprland. Apps marked
+    // Terminal=true open in the first terminal found (the shell's launch skips that).
+    function _shQuote(a) {
+        return "'" + String(a).replace(/'/g, "'\\''") + "'";
+    }
+    function launchApp(entry) {
+        const onHyprland = !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE");
+        const args = entry && entry.command ? Array.from(entry.command) : [];
+        if (!PhoneConfig.enabled || !onHyprland || args.length === 0) {
+            entry.execute();
+            return;
+        }
+        let cmd = args.map(root._shQuote).join(" ");
+        if (entry.runInTerminal)
+            cmd = "if command -v kitty >/dev/null; then exec kitty " + cmd
+                + "; elif command -v foot >/dev/null; then exec foot " + cmd
+                + "; else exec alacritty -e " + cmd + "; fi";
+        if (entry.workingDirectory)
+            cmd = "cd " + root._shQuote(entry.workingDirectory) + " && " + cmd;
+        const lua = cmd.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        Hyprland.dispatch(HyprlandCompat.isLua ? `hl.dsp.exec_cmd("${lua}")` : `exec ${cmd}`);
+    }
+
     function recordExecution(appId) {
         if (!appId || !Config.options.search.enableUsageTracking) return;
         
@@ -749,7 +774,7 @@ Singleton {
                 name: app.name,
                 icon: app.icon || "application-x-executable",
                 id: app.id,
-                execute: () => { recordExecution(app.id); app.execute(); },
+                execute: () => { recordExecution(app.id); root.launchApp(app); },
                 isPlugin: false,
                 subtitle: app.id,
                 category: category,

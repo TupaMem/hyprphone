@@ -11,7 +11,7 @@ use std::thread;
 use std::time::Instant;
 
 use evdev::{AbsoluteAxisCode, Device, EventType};
-use touch_shell::actions::{Action, Commands, Mapper};
+use touch_shell::actions::{Action, Commands, Mapper, to_lua};
 use touch_shell::gestures::{Gesture, Kind, Recognizer};
 
 const SLOTS: usize = 10;
@@ -55,9 +55,17 @@ fn has_window() -> bool {
         .unwrap_or(false)
 }
 
-fn execute(action: &Action) {
+/// Hyprland 0.55+ with a Lua config takes dispatchers in Lua syntax only.
+fn uses_lua() -> bool {
+    hypr_request("j/status")
+        .ok()
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+        .is_some_and(|v| v["configProvider"] == "lua")
+}
+
+fn execute(action: &Action, lua: bool) {
     match action {
-        Action::Dispatch(cmd) => match hypr_request(&format!("dispatch {cmd}")) {
+        Action::Dispatch(cmd) => match hypr_request(&format!("dispatch {}", if lua { to_lua(cmd) } else { cmd.clone() })) {
             Ok(reply) if reply.trim() == "ok" => {}
             Ok(reply) => eprintln!("dispatch {cmd}: {}", reply.trim()),
             Err(e) => eprintln!("dispatch {cmd}: {e}"),
@@ -72,12 +80,12 @@ fn execute(action: &Action) {
     }
 }
 
-fn react(mapper: &mut Mapper, gestures: Vec<Gesture>) {
+fn react(mapper: &mut Mapper, gestures: Vec<Gesture>, lua: bool) {
     for g in gestures {
         // the focus query is an IPC round trip: only the bottom edge needs it
         let focused = g.kind == Kind::EdgeUpBottom && has_window();
         for action in mapper.map(&g, focused) {
-            execute(&action);
+            execute(&action, lua);
         }
     }
 }
@@ -117,6 +125,8 @@ fn main() -> io::Result<()> {
     let mut rec = Recognizer::new(w, h);
     let scale = env::var("TS_SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(1.0);
     let mut mapper = Mapper::new(commands_from_env(), scale);
+    let lua = uses_lua();
+    eprintln!("touch-shell: Hyprland dispatch syntax: {}", if lua { "lua" } else { "hyprlang" });
     let start = Instant::now();
     let mut slots: Vec<Slot> = (0..SLOTS).map(|_| Slot::new()).collect();
     let mut cur = 0usize;
@@ -154,7 +164,7 @@ fn main() -> io::Result<()> {
                             }
                             _ => Vec::new(),
                         };
-                        react(&mut mapper, gestures);
+                        react(&mut mapper, gestures, lua);
                     }
                 }
                 _ => {}
