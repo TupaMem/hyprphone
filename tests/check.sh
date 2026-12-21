@@ -15,8 +15,8 @@ echo "ok:   shell syntax"
 python3 - "$REPO/config/nandoroid/config.json" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
-assert d["statusBar"]["leftModules"] == ["statusIconsGroup"]
-assert d["statusBar"]["rightModules"] == ["battery"]
+assert d["statusBar"]["leftModules"] == ["clock"]
+assert d["statusBar"]["rightModules"] == ["statusIconsGroup", "battery"]
 assert d["dock"]["enable"] is True and d["dock"]["showOnlyInDesktop"] is True
 assert d["system"]["onboardingCompleted"] is True
 PY
@@ -57,6 +57,9 @@ grep -q 'btnSize' "$REPO/config/shell/panels/QuickActions/QuickActionsContent.qm
 grep -q 'phoneLayout' "$REPO/config/shell/panels/WallpaperSelector/WallpaperSelectorContent.qml"
 grep -q 'cameraGap' "$REPO/config/shell/panels/StatusBar/WorkspaceIndicator.qml"
 grep -q 'cameraCutoutWidth' "$REPO/config/shell/core/PhoneConfig.qml"
+grep -q 'workspaceDotSize' "$REPO/config/shell/core/PhoneConfig.qml"
+grep -q 'singleton MobileNetwork' "$REPO/config/shell/services/qmldir"
+grep -q 'MobileNetwork.materialSymbol' "$REPO/config/shell/panels/StatusBar/StatusBarContent.qml"
 echo "ok:   phone window layouts wired"
 
 # Keyboard and rescue picker run outside Quickshell (touch/), started by Hyprland.
@@ -93,13 +96,13 @@ if command -v qmlformat >/dev/null 2>&1; then
              panels/WallpaperSelector/WallSelHeader.qml panels/WallpaperSelector/WallSelGridIsland.qml \
              panels/Settings/pages/Audio/AudioSettings.qml panels/Settings/pages/Audio/SysSounds.qml \
              panels/Settings/pages/System/SysDateTime.qml panels/Settings/pages/System/SysScreenshot.qml \
-             panels/StatusBar/StatusBar.qml panels/StatusBar/DynamicIsland.qml panels/StatusBar/WorkspaceIndicator.qml \
+             panels/StatusBar/StatusBar.qml panels/StatusBar/StatusBarContent.qml panels/StatusBar/DynamicIsland.qml panels/StatusBar/WorkspaceIndicator.qml \
              panels/Launcher/AppIcon.qml panels/Launcher/LauncherSearchField.qml; do
         qmlformat "$REPO/config/shell/$f" >/dev/null
     done
     # qmlformat chokes on pragma Singleton/ComponentBehavior; strip pragmas to parse.
     TMPQ="$(mktemp --suffix=.qml)"
-    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml; do
+    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml; do
         grep -v '^pragma ' "$REPO/config/shell/$f" > "$TMPQ"
         qmlformat "$TMPQ" >/dev/null
     done

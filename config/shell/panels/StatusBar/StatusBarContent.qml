@@ -171,14 +171,6 @@ Item {
             color: root.contentColor
         }
 
-        NetworkIcon {
-            overrideBackground: Network.materialSymbolBackground
-            overrideForeground: Network.materialSymbol
-            iconSize: 16 * Appearance.effectiveScale
-            color: root.contentColor
-            Layout.alignment: Qt.AlignVCenter
-        }
-
         RowLayout {
             visible: BluetoothStatus.available
             spacing: 2 * Appearance.effectiveScale
@@ -207,15 +199,44 @@ Item {
                 }
             }
         }
+
+        NetworkIcon {
+            overrideBackground: Network.materialSymbolBackground
+            overrideForeground: Network.materialSymbol
+            iconSize: 16 * Appearance.effectiveScale
+            color: root.contentColor
+            Layout.alignment: Qt.AlignVCenter
+        }
+
+        // hyprphone: mobile network after Wi-Fi, like Android (ModemManager)
+        RowLayout {
+            visible: PhoneConfig.enabled && MobileNetwork.available
+            spacing: 1 * Appearance.effectiveScale
+            Layout.alignment: Qt.AlignVCenter
+            StyledText {
+                visible: MobileNetwork.registered && MobileNetwork.tech !== ""
+                text: MobileNetwork.tech
+                font.pixelSize: Appearance.font.pixelSize.smallest
+                font.weight: Font.Medium
+                color: root.contentColor
+            }
+            MaterialSymbol {
+                text: MobileNetwork.materialSymbol
+                iconSize: 16 * Appearance.effectiveScale
+                fill: 1
+                color: root.contentColor
+            }
+        }
     }}
 
     Component { id: clockComponent; RowLayout {
         spacing: 6 * Appearance.effectiveScale
         Layout.alignment: Qt.AlignVCenter
-        visible: (Config.ready && Config.options.statusBar) ? Config.options.statusBar.centerModule !== "clock" : false
+        // hyprphone: Android-style clock at the left edge, time only (the date sits left of the island)
+        visible: PhoneConfig.enabled || ((Config.ready && Config.options.statusBar) ? Config.options.statusBar.centerModule !== "clock" : false)
 
         StyledText {
-            text: DateTime.currentDate + " • " + DateTime.currentTime
+            text: PhoneConfig.enabled ? DateTime.currentTime : DateTime.currentDate + " • " + DateTime.currentTime
             font.family: Appearance.font.family.numbers
             font.pixelSize: Appearance.font.pixelSize.small
             font.weight: Font.Medium
@@ -491,6 +512,8 @@ Item {
 
                 Repeater {
                     model: {
+                        // hyprphone: Android layout, clock at the left edge (also for configs saved before it)
+                        if (PhoneConfig.enabled) return ["clock"];
                         let mods = (Config.ready && Config.options.statusBar && Config.options.statusBar.leftModules) ? Array.from(Config.options.statusBar.leftModules) : ["distroIcon", "activeWindow", "systemMonitor"];
                         return root.getVisibleClusterModules(mods).filter(m => root.isModuleVisible(m));
                     }
@@ -573,7 +596,8 @@ Item {
         horizontalAlignment: Text.AlignRight
         x: dynamicIsland.x + dynamicIsland.pill.x - width - 16 * Appearance.effectiveScale
         font.family: Appearance.font.family.numbers
-        text: DateTime.currentTime
+        // hyprphone: the date left of the island; the time moved to the left edge
+        text: PhoneConfig.enabled ? DateTime.currentDate : DateTime.currentTime
         font.pixelSize: Appearance.font.pixelSize.small
         font.weight: Font.Normal
         color: centerHugBg.visible ? Appearance.colors.colNotchText : root.centerContentColor
@@ -582,7 +606,7 @@ Item {
     // Date (Right of Notch)
     StyledText {
         id: centerDateText
-        visible: !root.isPcIsland && Config.ready && Config.options.statusBar && Config.options.statusBar.centerModule === "clock"
+        visible: !PhoneConfig.enabled && !root.isPcIsland && Config.ready && Config.options.statusBar && Config.options.statusBar.centerModule === "clock"
         anchors.verticalCenter: parent.verticalCenter
         width: root.centerSideTextWidth
         horizontalAlignment: Text.AlignLeft
@@ -625,6 +649,8 @@ Item {
 
             Repeater {
                 model: {
+                    // hyprphone: Android layout, Wi-Fi, mobile network and battery on the right
+                    if (PhoneConfig.enabled) return ["statusIconsGroup", "battery"];
                     let mods = (Config.ready && Config.options.statusBar && Config.options.statusBar.rightModules) ? Array.from(Config.options.statusBar.rightModules) : ["networkSpeed", "sysTray", "statusIconsGroup", "battery"];
                     return root.getVisibleClusterModules(mods).filter(m => root.isModuleVisible(m));
                 }

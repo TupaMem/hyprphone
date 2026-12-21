@@ -20,9 +20,10 @@
         "layoutStyle": "standard",
         "centerModule": "clock",
         "leftModules": [
-            "statusIconsGroup"
+            "clock"
         ],
         "rightModules": [
+            "statusIconsGroup",
             "battery"
         ],
         "backgroundStyle": 3,

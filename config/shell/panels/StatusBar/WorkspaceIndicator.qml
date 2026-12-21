@@ -64,6 +64,15 @@ Item {
     readonly property real _phoneDot: PhoneConfig.workspaceDotSize * Appearance.effectiveScale
     readonly property real _pillSpacing: (cameraGapActive ? PhoneConfig.workspaceDotSpacing : 4) * Appearance.effectiveScale
     readonly property real _touchPad: cameraGapActive ? 12 * Appearance.effectiveScale : 0
+    // Concentric rounding: the island (DynamicIsland phone pill), the tint and the
+    // dots share one centre line, so the gap from a dot to the tint (_tintPad) and
+    // from the tint to the island edge is the same at the ends as above and below.
+    readonly property real _islandHeight: Math.max(PhoneConfig.cameraCutoutBottom + 4, 34 * Appearance.effectiveScale)
+    readonly property real _tintPad: 5 * Appearance.effectiveScale
+    // extra room on each side so the island's 8 px margin grows to the vertical gap
+    readonly property real _phoneSidePad: cameraGapActive
+        ? Math.max(0, (_islandHeight - _phoneDot) / 2 - 8 * Appearance.effectiveScale)
+        : 0
 
     // Hyprphone: workspaces that exist (have windows, or are shown on another
     // monitor) sit on one shared tinted pill; occupied ones show the app icon of
@@ -214,7 +223,7 @@ Item {
     readonly property color _activeColor: Appearance.m3colors.darkmode ? Appearance.colors.colNotchPrimary : Appearance.colors.colPrimary
     readonly property color _onActiveColor: Appearance.m3colors.darkmode ? Appearance.colors.colOnPrimary : Appearance.colors.colOnPrimary
 
-    implicitWidth: (root.isSpecialActive ? specialOverlay.implicitWidth : pillRow.implicitWidth) + _hitHPad * 2
+    implicitWidth: (root.isSpecialActive ? specialOverlay.implicitWidth : pillRow.implicitWidth) + _hitHPad * 2 + _phoneSidePad * 2
     implicitHeight: fullHeightMode ? Appearance.sizes.statusBarHeightCurrent : pillRow.implicitHeight
 
     Component.onCompleted: {
@@ -295,7 +304,7 @@ Item {
             delegate: Rectangle {
                 required property int index
                 readonly property var range: root._phoneGroups[index] ?? [0, 0]
-                readonly property real pad: 4 * Appearance.effectiveScale
+                readonly property real pad: root._tintPad
                 x: root._phoneDotX(range[0]) - pad
                 width: root._phoneDotX(range[1]) + root._phoneDot - root._phoneDotX(range[0]) + 2 * pad
                 anchors.verticalCenter: parent.verticalCenter
