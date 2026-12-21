@@ -59,6 +59,10 @@ Item {
     readonly property real cameraGap: cameraGapActive
         ? Math.max(0, PhoneConfig.cameraCutoutWidth + 2 * PhoneConfig.cameraCutoutPadding - 4 * Appearance.effectiveScale)
         : 0
+    // Hyprphone: dots sized like the camera hole, and a tap target as tall as the pill
+    readonly property real _phoneDot: PhoneConfig.workspaceDotSize * Appearance.effectiveScale
+    readonly property real _pillSpacing: (cameraGapActive ? PhoneConfig.workspaceDotSpacing : 4) * Appearance.effectiveScale
+    readonly property real _touchPad: cameraGapActive ? 12 * Appearance.effectiveScale : 0
     readonly property string _barModuleStyle: Config.options.statusBar?.moduleStyle ?? "base"
     readonly property string _barLayout: Config.options.statusBar?.layoutStyle ?? "standard"
     readonly property int _barBgStyle: Config.options.statusBar?.backgroundStyle ?? 0
@@ -262,7 +266,7 @@ Item {
         id: pillRow
         z: 2
         anchors.centerIn: parent
-        spacing: root.indicatorStyle === "unified" ? root._tabSpacing : 4 * Appearance.effectiveScale
+        spacing: root.indicatorStyle === "unified" ? root._tabSpacing : root._pillSpacing
         opacity: root.isSpecialActive ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutExpo } }
 
@@ -282,7 +286,7 @@ Item {
                 readonly property bool isHovered: root._hoveredIndex === index
                 // Empty space before this slot (camera hole), visuals sit to its right
                 readonly property real gapBefore: index === root.cameraGapIndex ? root.cameraGap : 0
-                readonly property real dotWidth: isPill
+                readonly property real dotWidth: root.cameraGapActive ? root._phoneDot : isPill
                     ? (showLabel
                         ? (isActive ? 28 : (isHovered ? 20 : 8))
                         : 8) * Appearance.effectiveScale
@@ -291,7 +295,7 @@ Item {
                 // Sizing (pill + no label: active stays an 8x8 dot like the
                 // rest, only its color switches to primary)
                 implicitWidth: gapBefore + dotWidth
-                implicitHeight: isPill
+                implicitHeight: root.cameraGapActive ? root._phoneDot : isPill
                     ? (showLabel
                         ? (isActive ? 18 : (isHovered ? 18 : 8))
                         : 8) * Appearance.effectiveScale
@@ -376,6 +380,7 @@ Item {
     MouseArea {
         id: hoverGrabber
         anchors.fill: pillRow
+        anchors.margins: -root._touchPad
         z: 5
         acceptedButtons: Qt.LeftButton
         hoverEnabled: true
@@ -387,10 +392,10 @@ Item {
                 root._hoveredIndex = idx
         }
         // entered() carries no coords; mouseX is already in pillRow coords.
-        onEntered: updateHover(mouseX)
-        onPositionChanged: (mouse) => updateHover(mouse.x)
+        onEntered: updateHover(mouseX - root._touchPad)
+        onPositionChanged: (mouse) => updateHover(mouse.x - root._touchPad)
         onClicked: (mouse) => {
-            const idx = root.hoveredIndexAt(mouse.x)
+            const idx = root.hoveredIndexAt(mouse.x - root._touchPad)
             if (idx !== -1)
                 Hyprland.dispatch(HyprlandCompat.dspWorkspace(root.startWsId + idx))
         }

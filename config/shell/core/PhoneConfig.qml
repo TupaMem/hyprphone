@@ -34,4 +34,8 @@ Singleton {
     readonly property real cameraCutoutBottom: 41
     // Free space kept on both sides of the hole between workspace dots
     readonly property real cameraCutoutPadding: 6
+    // Workspace dots in the island: close to the hole's size so they read as
+    // part of one row with it and are big enough to tap
+    readonly property real workspaceDotSize: 20
+    readonly property real workspaceDotSpacing: 8
 }
