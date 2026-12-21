@@ -18,16 +18,18 @@ ColumnLayout {
 
             spacing: 24 * Appearance.effectiveScale
 
-            // ── Top Branding & Distro Cards (50:50) ──
-            RowLayout {
+            // ── Top Branding & Distro Cards (50:50; stacked on a phone) ──
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: 12 * Appearance.effectiveScale
+                columns: PhoneConfig.enabled ? 1 : 2
+                rowSpacing: 12 * Appearance.effectiveScale
+                columnSpacing: 12 * Appearance.effectiveScale
 
                 BrandingCard {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     title: I18nService.tr("Shell")
-                    name: "NAnDoroid"
+                    name: PhoneConfig.enabled ? "hyprphone" : "NAnDoroid"
                     subText: I18nService.tr("Version ") + (version.startsWith("v") ? version.slice(1) : version)
                     accentColor: Appearance.colors.colPrimary
                     icon: "verified_user"
@@ -176,7 +178,7 @@ ColumnLayout {
                     InfoRow { label: I18nService.tr("Username"); value: SystemInfo.username }
                     InfoRow { label: I18nService.tr("Host"); value: SystemInfo.hostname }
                     InfoRow { label: I18nService.tr("Kernel"); value: SystemInfo.kernel }
-                    InfoRow { label: I18nService.tr("Shell"); value: "nandoroid-shell" }
+                    InfoRow { label: I18nService.tr("Shell"); value: PhoneConfig.enabled ? "hyprphone (nandoroid)" : "nandoroid-shell" }
                 }
             }
 
@@ -364,7 +366,7 @@ ColumnLayout {
                         RippleButton {
                             anchors.fill: parent
                             colBackground: "transparent"
-                            onClicked: Qt.openUrlExternally("https://github.com/na-ive/nandoroid-shell")
+                            onClicked: Qt.openUrlExternally(PhoneConfig.enabled ? "https://github.com/TupaMem/hyprphone" : "https://github.com/na-ive/nandoroid-shell")
 
                             // Explicitly inherit radii from SegmentedWrapper for hover alignment
                             topLeftRadius: sourceLinkWrapper.rTopLeft

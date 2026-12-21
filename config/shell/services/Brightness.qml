@@ -32,11 +32,17 @@ Singleton {
         return monitors.find(m => m.screen.name === name);
     }
 
+    // A phone has no "Dim" (gamma) range below the backlight, and a backlight at 0
+    // turns the panel off, so it stops a little above.
+    readonly property real minBrightness: PhoneConfig.enabled ? 0.02 : 0
+
     function increaseBrightness(): void {
         const focusedName = Hyprland.focusedMonitor.name;
         const monitor = monitors.find(m => focusedName === m.screen.name);
         // If gamma is not yet 100, first increase gamma
-        if (Hyprsunset.gamma !== 100) {
+        if (Hyprsunset.gamma !== 100 && PhoneConfig.enabled)
+            Hyprsunset.resetGamma();
+        else if (Hyprsunset.gamma !== 100) {
             Hyprsunset.setGamma(Hyprsunset.gamma + 0.05 * (100 - Hyprsunset.gammaLowerLimit));
             return;
         }
@@ -47,8 +53,10 @@ Singleton {
     function decreaseBrightness(): void {
         const focusedName = Hyprland.focusedMonitor.name;
         const monitor = monitors.find(m => focusedName === m.screen.name);
-        if (monitor && monitor.brightness > 0)
+        if (monitor && monitor.brightness > root.minBrightness)
             monitor.setBrightness(monitor.brightness - 0.05);
+        else if (PhoneConfig.enabled)
+            return;
         // If brightness is 0, then decrease gamma (dims further)
         else {
             Hyprsunset.setGamma(Hyprsunset.gamma - 0.05 * (100 - Hyprsunset.gammaLowerLimit));
@@ -233,7 +241,7 @@ Singleton {
         }
 
         function setBrightness(value: real): void {
-            value = Math.max(0, Math.min(1, value));
+            value = Math.max(root.minBrightness, Math.min(1, value));
             monitor.brightness = value;
         }
 

@@ -7,6 +7,8 @@ local scripts = os.getenv("HOME") .. "/.config/quickshell/nandoroid/scripts"
 local keyboard = os.getenv("HOME") .. "/.local/bin/hyprphone-keyboard"
 -- the app picker that works without the shell (touch/src/bin/hyprphone_rescue.rs)
 local rescue = os.getenv("HOME") .. "/.local/bin/hyprphone-rescue"
+-- power button: the power menu opens after a 2.5 s hold (scripts/hyprphone-power.sh)
+local power = os.getenv("HOME") .. "/.local/bin/hyprphone-power"
 
 -- Commands the touch-shell daemon runs for its edge and corner gestures
 local touch_env = table.concat({
@@ -57,7 +59,9 @@ hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true })
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl set 5%+"), { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl set 5%-"), { locked = true, repeating = true })
-hl.bind("XF86PowerOff", hl.dsp.exec_cmd(nandoroid .. " session toggle"), { locked = true })
+-- power: press starts a 2.5 s timer, release cancels it, so only a hold opens the menu
+hl.bind("XF86PowerOff", hl.dsp.exec_cmd(power .. " down"), { locked = true })
+hl.bind("XF86PowerOff", hl.dsp.exec_cmd(power .. " up"), { locked = true, release = true })
 
 -- ─────────────────────────────────────────────────────────────────────────────
 --  Layer rules (Nandoroid panels)

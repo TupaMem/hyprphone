@@ -17,6 +17,7 @@ import json, sys
 d = json.load(open(sys.argv[1]))
 assert d["statusBar"]["leftModules"] == ["clock"]
 assert d["statusBar"]["rightModules"] == ["statusIconsGroup", "battery"]
+assert d["statusBar"]["height"] == 48
 assert d["dock"]["enable"] is True and d["dock"]["showOnlyInDesktop"] is True
 assert d["system"]["onboardingCompleted"] is True
 PY
@@ -79,7 +80,19 @@ grep -q 'singleton OnScreenKeyboard' "$REPO/config/shell/services/qmldir"
 grep -q 'OnScreenKeyboard.show()' "$REPO/config/shell/panels/Launcher/LauncherSearchField.qml"
 grep -q 'OnScreenKeyboard.touchedRecently' "$REPO/config/shell/services/GlobalFocusGrab.qml"
 grep -q 'hyprphone-rescue' "$REPO/install.sh"
-echo "ok:   keyboard and rescue picker wired"
+grep -q 'release = true' "$REPO/config/hypr/nandoroid/nandoroid.lua"
+grep -q 'hyprphone-power' "$REPO/install.sh"
+echo "ok:   keyboard, rescue picker and power-button hold wired"
+
+# Updater and dependency check
+[ -x "$REPO/update.sh" ] && bash -n "$REPO/update.sh"
+grep -q 'TupaMem/hyprphone' "$REPO/update.sh"
+grep -q 'install_state.json' "$REPO/install.sh"
+sh -n "$REPO/scripts/hyprphone-power.sh"
+bash -n "$REPO/config/shell/scripts/install_deps.sh"
+jq -e '.phone | length > 0' "$REPO/config/shell/data/dependencies.json" >/dev/null
+grep -q '"phone"' "$REPO/config/shell/services/SysCheckService.qml"
+echo "ok:   updater, dependency check"
 
 # Hyprland 0.55+ removed these; keep them from creeping back in.
 ! grep -rq 'workspace_swipe' "$REPO/config/hypr"
@@ -104,12 +117,17 @@ if command -v qmlformat >/dev/null 2>&1; then
              panels/Settings/pages/Audio/AudioSettings.qml panels/Settings/pages/Audio/SysSounds.qml \
              panels/Settings/pages/System/SysDateTime.qml panels/Settings/pages/System/SysScreenshot.qml \
              panels/StatusBar/StatusBar.qml panels/StatusBar/StatusBarContent.qml panels/StatusBar/DynamicIsland.qml panels/StatusBar/WorkspaceIndicator.qml \
-             panels/Launcher/AppIcon.qml panels/Launcher/LauncherSearchField.qml; do
+             panels/Launcher/AppIcon.qml panels/Launcher/LauncherSearchField.qml \
+             widgets/RippleButton.qml panels/QuickSettings/ToggleDelegate.qml \
+             panels/Settings/pages/About/AboutMainView.qml panels/Settings/pages/About/AboutDependency.qml \
+             panels/Settings/pages/About/AboutUpdate.qml panels/Settings/pages/About/AboutCredits.qml \
+             panels/Settings/pages/About/AboutSettings.qml panels/QuickSettings/QuickSettingsContent.qml \
+             panels/OSD/indicators/BrightnessIndicator.qml; do
         qmlformat "$REPO/config/shell/$f" >/dev/null
     done
     # qmlformat chokes on pragma Singleton/ComponentBehavior; strip pragmas to parse.
     TMPQ="$(mktemp --suffix=.qml)"
-    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml; do
+    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml core/Appearance.qml; do
         grep -v '^pragma ' "$REPO/config/shell/$f" > "$TMPQ"
         qmlformat "$TMPQ" >/dev/null
     done
@@ -136,6 +154,9 @@ fi
 # Real (file-only) install + uninstall in a throwaway HOME
 HOME="$TMP" "$REPO/install.sh" --yes --no-packages --no-build --no-autologin --scale 2.25 $FORCE >/dev/null
 [ -x "$TMP/.local/bin/hyprphone-keyboard" ]
+[ -x "$TMP/.local/bin/hyprphone-power" ]
+[ -x "$TMP/.local/bin/hyprphone-update" ]
+jq -e '.install_dir != "" and .channel == "canary"' "$TMP/.config/nandoroid/install_state.json" >/dev/null
 [ -f "$TMP/.config/quickshell/nandoroid/core/PhoneConfig.qml" ]
 grep -q 'scale = "2.25"' "$TMP/.config/hypr/nandoroid/phone.lua"
 grep -q '# >>> hyprphone >>>' "$TMP/.bash_profile"

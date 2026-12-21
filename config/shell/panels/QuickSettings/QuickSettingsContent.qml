@@ -113,7 +113,7 @@ Item {
             if (target >= s.gammaBoundary) {
                 const b = (target - s.gammaBoundary) / (1 - s.gammaBoundary);
                 if (s.mon) s.mon.setBrightness(b);
-                if (s.dimming) Hyprsunset.resetGamma();
+                if (Hyprsunset.gamma !== 100) Hyprsunset.resetGamma();
             } else {
                 if (s.mon && s.mon.brightness !== 0) s.mon.setBrightness(0);
                 Hyprsunset.setGamma(target / s.gammaBoundary * (100 - Hyprsunset.gammaLowerLimit) + Hyprsunset.gammaLowerLimit);
@@ -1142,19 +1142,20 @@ Item {
                 anchors.margins: 10 * Appearance.effectiveScale
                 spacing: 8 * Appearance.effectiveScale
 
-                // Brightness (Full Width) with gamma dimming
+                // Brightness (Full Width) with gamma dimming; on a phone only the
+                // backlight (no "Dim" part below it)
                 QuickSlider {
                     id: brightnessSlider
                     Layout.fillWidth: true
                     configuration: StyledSlider.Configuration.M
                     showTrailingDot: false
                     visible: true
-                    readonly property real gammaBoundary: 0.3
-                    readonly property bool dimming: Hyprsunset.gamma !== 100
+                    readonly property real gammaBoundary: PhoneConfig.enabled ? 0 : 0.3
+                    readonly property bool dimming: gammaBoundary > 0 && Hyprsunset.gamma !== 100
                     materialSymbol: dimming ? "wb_twilight" : "brightness_6"
-                    secondaryMaterialSymbol: "wb_twilight"
-                    stopIndicatorValues: dimming ? [] : [gammaBoundary]
-                    dividerValues: [gammaBoundary]
+                    secondaryMaterialSymbol: PhoneConfig.enabled ? "" : "wb_twilight"
+                    stopIndicatorValues: dimming || gammaBoundary === 0 ? [] : [gammaBoundary]
+                    dividerValues: gammaBoundary > 0 ? [gammaBoundary] : []
                     property var mon: {
                         const screen = Hyprland.focusedMonitor;
                         if (!screen) return null;
@@ -1177,7 +1178,7 @@ Item {
                         if (value >= gammaBoundary) {
                             const b = (value - gammaBoundary) / (1 - gammaBoundary);
                             if (mon) mon.setBrightness(b);
-                            if (dimming) Hyprsunset.resetGamma();
+                            if (Hyprsunset.gamma !== 100) Hyprsunset.resetGamma();
                         } else {
                             if (mon && mon.brightness !== 0) mon.setBrightness(0);
                             Hyprsunset.setGamma(value / gammaBoundary * (100 - Hyprsunset.gammaLowerLimit) + Hyprsunset.gammaLowerLimit);

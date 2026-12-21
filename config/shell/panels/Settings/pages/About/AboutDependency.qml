@@ -24,6 +24,12 @@ ColumnLayout {
     readonly property int installedCount: SysCheckService.dependencyData.filter(d => d.installed).length
     readonly property int fullMissing: totalCount - installedCount
 
+    // Installs through scripts/install_deps.sh: paru/yay/pacman in a
+    // terminal, and @hyprphone rebuilds the parts built from this repo.
+    function installPackages(pkgs) {
+        Quickshell.execDetached(["bash", Quickshell.shellPath("scripts/install_deps.sh")].concat(pkgs));
+    }
+
     // Accordion state: core open by default, others collapsed. Mirrors AboutUpdate version accordions.
     property var expandedCats: ({ "core": true })
     function isExpanded(id) { return !!expandedCats[id]; }
@@ -38,6 +44,7 @@ ColumnLayout {
     // mirroring AboutUpdate's groupDefs/tagList pattern.
     property var categoryDefs: [
         { id: "core", name: I18nService.tr("Core Components (Required)"), icon: "widgets" },
+        { id: "phone", name: I18nService.tr("Phone (Required)"), icon: "smartphone" },
         { id: "services", name: I18nService.tr("System Services"), icon: "dns" },
         { id: "utilities", name: I18nService.tr("Utility Tools"), icon: "build" },
         { id: "theming", name: I18nService.tr("Theming & Appearance"), icon: "palette" },
@@ -112,16 +119,17 @@ ColumnLayout {
                 spacing: 20 * hero.s
 
                 MaterialShape {
-                    Layout.preferredWidth: 84 * hero.s
-                    Layout.preferredHeight: 84 * hero.s
+                    readonly property real side: (PhoneConfig.enabled ? 56 : 84) * hero.s
+                    Layout.preferredWidth: side
+                    Layout.preferredHeight: side
                     Layout.alignment: Qt.AlignVCenter
-                    implicitSize: 84 * hero.s
+                    implicitSize: side
                     shape: MaterialShape.Shape.Flower
                     color: Appearance.colors.colPrimaryContainer
                     MaterialSymbol {
                         anchors.centerIn: parent
                         text: "account_tree"
-                        iconSize: 42 * hero.s
+                        iconSize: (PhoneConfig.enabled ? 28 : 42) * hero.s
                         color: Appearance.colors.colOnPrimaryContainer
                     }
                 }
@@ -132,8 +140,10 @@ ColumnLayout {
                     spacing: 8 * hero.s
 
                     StyledText {
+                        Layout.fillWidth: true
                         text: I18nService.tr("Dependencies")
-                        font.pixelSize: 30 * hero.s
+                        font.pixelSize: (PhoneConfig.enabled ? 24 : 30) * hero.s
+                        elide: Text.ElideRight
                         font.family: Appearance.font.family.title
                         font.weight: Font.Bold
                         color: Appearance.colors.colOnLayer1
@@ -160,6 +170,8 @@ ColumnLayout {
                 }
 
                 Rectangle {
+                    // On a phone the subtitle already says what is missing.
+                    visible: !PhoneConfig.enabled
                     Layout.alignment: Qt.AlignTop
                     implicitWidth: statusPillRow.implicitWidth + 24 * hero.s
                     implicitHeight: 36 * hero.s
@@ -241,9 +253,10 @@ ColumnLayout {
                     buttonRadius: 22 * hero.s
                     colBackground: Appearance.colors.colSecondaryContainer
                     onClicked: {
-                        var missing = SysCheckService.dependencyData.filter(d => !d.installed).map(d => d.name);
+                        var missing = SysCheckService.dependencyData.filter(d => !d.installed).map(d => d.package || d.name);
+                        missing = missing.filter((p, i) => missing.indexOf(p) === i);
                         if (missing.length > 0)
-                            Quickshell.execDetached(["kitty", "--hold", "-e", "paru", "-S", "--needed"].concat(missing));
+                            dependencyRoot.installPackages(missing);
                     }
 
                     RowLayout {
@@ -422,7 +435,7 @@ ColumnLayout {
 
                         GridLayout {
                             Layout.fillWidth: true
-                            columns: 2
+                            columns: PhoneConfig.enabled ? 1 : 2
                             rowSpacing: 10 * Appearance.effectiveScale
                             columnSpacing: 10 * Appearance.effectiveScale
 
@@ -493,7 +506,7 @@ ColumnLayout {
                                             implicitHeight: 32 * Appearance.effectiveScale
                                             buttonRadius: 16 * Appearance.effectiveScale
                                             colBackground: Appearance.colors.colPrimary
-                                            onClicked: Quickshell.execDetached(["kitty", "--hold", "-e", "paru", "-S", "--needed", modelData.name]);
+                                            onClicked: dependencyRoot.installPackages([modelData.package || modelData.name])
 
                                             RowLayout {
                                                 id: installBtnRow

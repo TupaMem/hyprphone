@@ -96,7 +96,7 @@ Flickable {
                     if (GlobalStates.settingsAboutView === "main") return I18nService.tr("System information and shell details.")
                     if (GlobalStates.settingsAboutView === "update") return I18nService.tr("Manage shell update channels and fetch new versions.")
                     if (GlobalStates.settingsAboutView === "dependency") return I18nService.tr("Check and install missing system dependencies.")
-                    if (GlobalStates.settingsAboutView === "credits") return I18nService.tr("Contributors and projects that made Nandoroid possible.")
+                    if (GlobalStates.settingsAboutView === "credits") return PhoneConfig.enabled ? I18nService.tr("Projects that hyprphone is built on.") : I18nService.tr("Contributors and projects that made Nandoroid possible.")
                     return ""
                 }
                 font.pixelSize: Appearance.font.pixelSize.normal

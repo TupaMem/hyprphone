@@ -16,7 +16,7 @@
     },
     "statusBar": {
         "moduleStyle": "base",
-        "height": 54,
+        "height": 48,
         "layoutStyle": "standard",
         "centerModule": "clock",
         "leftModules": [

@@ -710,8 +710,8 @@ ColumnLayout {
                 spacing: 20 * hero.s
 
                 CustomIcon {
-                    Layout.preferredWidth: 84 * hero.s
-                    Layout.preferredHeight: 84 * hero.s
+                    Layout.preferredWidth: (PhoneConfig.enabled ? 56 : 84) * hero.s
+                    Layout.preferredHeight: (PhoneConfig.enabled ? 56 : 84) * hero.s
                     Layout.alignment: Qt.AlignVCenter
                     source: "nandoroid-symbolic"
                     colorize: true
@@ -724,8 +724,10 @@ ColumnLayout {
                     spacing: 8 * hero.s
 
                     StyledText {
-                        text: "NAnDoroid"
-                        font.pixelSize: 30 * hero.s
+                        Layout.fillWidth: true
+                        text: PhoneConfig.enabled ? "hyprphone" : "NAnDoroid"
+                        font.pixelSize: (PhoneConfig.enabled ? 24 : 30) * hero.s
+                        elide: Text.ElideRight
                         font.family: Appearance.font.family.title
                         font.weight: Font.Bold
                         color: Appearance.colors.colOnLayer1
@@ -767,6 +769,8 @@ ColumnLayout {
                 }
 
                 ColumnLayout {
+                    // On a phone the status line under the name says the same.
+                    visible: !PhoneConfig.enabled
                     Layout.alignment: Qt.AlignTop
                     spacing: 6 * hero.s
 
@@ -841,6 +845,7 @@ ColumnLayout {
                         color: Appearance.colors.colOnLayer1
                     }
                     StyledText {
+                        visible: !PhoneConfig.enabled
                         text: I18nService.tr("Choose between Release (Tags) and Latest (Commits).")
                         font.pixelSize: Appearance.font.pixelSize.small
                         color: Appearance.colors.colSubtext

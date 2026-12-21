@@ -66,6 +66,23 @@ The QML edge strips (`config/shell/panels/Gestures/`) handle Back and need no pl
 need hyprgrass (`install.sh` adds it via `hyprpm` when available). If 3-finger gestures do nothing, run
 `hyprpm reload -n` inside Hyprland and log out/in.
 
+## Updates, dependencies, buttons
+
+- **Updates**: `install.sh` keeps a git checkout of TupaMem/hyprphone (the repo you ran it from, or
+  `~/.local/share/hyprphone/source` when installed from a tarball, as Eidolon does) and writes
+  `~/.config/nandoroid/install_state.json`. Settings > About > Shell Update, or `hyprphone-update`,
+  then runs `update.sh`: it fetches main (Latest) or the newest tag (Release), re-runs the installer
+  without touching packages, rebuilds the keyboard, gestures and rescue picker, and restarts the shell.
+- **Dependency Check** (Settings > About) lists every package the installer puts in, with a Phone
+  section for the keyboard, gestures, rescue picker and what builds them. Install opens a terminal
+  with paru, yay or pacman; the hyprphone parts are rebuilt with `hyprphone-update`.
+- **Power button**: the power menu opens after holding it for 2.5 seconds (`hyprphone-power`,
+  `HYPRPHONE_POWER_HOLD` changes the time); a short press does nothing.
+- **Buttons**: a press is cancelled when the finger slides off the button before lifting.
+- **Battery**: `upower` is installed and its service enabled; the status bar battery icon reads it.
+- **Brightness**: on the phone the Quick Settings slider is the backlight only (no "Dim" range),
+  and it stops at 2% so the panel never goes black.
+
 ## What was adapted from nandoroid
 
 - `config/shell/core/PhoneConfig.qml` — portrait/touch layout tokens (new singleton).

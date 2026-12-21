@@ -355,7 +355,10 @@ RippleButton {
         }
 
         onReleased: (event) => {
-            if (event.button === Qt.LeftButton)
+            // hyprphone: sliding off before lifting cancels, like Android
+            const slop = 8 * Appearance.effectiveScale;
+            const inside = event.x >= -slop && event.y >= -slop && event.x <= width + slop && event.y <= height + slop;
+            if (event.button === Qt.LeftButton && inside)
                 toggleEnabled();
         }
         onPressed: (event) => {

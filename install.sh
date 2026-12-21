@@ -192,9 +192,9 @@ CORE_PKGS=(
     qt6-declarative qt6-svg qt6-wayland
     python jq
     wtype brightnessctl
-    rust fontconfig
+    rust fontconfig git modemmanager
     pipewire wireplumber networkmanager bluez bluez-utils
-    libnotify polkit playerctl
+    libnotify polkit playerctl upower
     xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
     wl-clipboard cliphist
     matugen-bin
@@ -270,6 +270,7 @@ do_uninstall() {
     for path in \
         "$HOME/.config/quickshell/nandoroid" \
         "$HOME/.config/hypr/nandoroid" \
+        "$HOME/.local/bin/hyprphone-power" \
         "$HOME/.local/bin/hyprphone-keyboard" \
         "$HOME/.local/bin/touch-shell" \
         "$HOME/.local/bin/hyprphone-ime" \
@@ -277,6 +278,8 @@ do_uninstall() {
         "$HOME/.local/bin/hyprphone-rescue" \
         "$HOME/.config/systemd/user/hyprphone-kbd.service" \
         "$HOME/.config/systemd/user/hyprphone-touch.service" \
+        "$HOME/.local/bin/hyprphone-update" \
+        "$HOME/.local/share/hyprphone/source" \
         "$HOME/.local/share/fonts/hyprphone-google-sans-flex"; do
         if [ -e "$path" ]; then
             run rm -rf "$path"
@@ -371,6 +374,15 @@ if [ "$SHELL_ONLY" = "1" ] || [ "$NO_PACKAGES" = "1" ]; then
 else
     info "Installing packages ($MODE mode)"
     install_pkgs "${CORE_PKGS[@]}"
+    # battery level and charging state in the status bar come from UPower
+    # (D-Bus starts it on demand too; enabling it has it ready at boot)
+    if [ "$DRY_RUN" = "1" ]; then
+        echo "${C_DIM}  [dry-run] systemctl enable --now upower.service${C_RST}"
+    elif command -v systemctl >/dev/null 2>&1 && $SUDO systemctl enable --now upower.service >/dev/null 2>&1; then
+        ok "upower.service enabled"
+    else
+        warn "could not enable upower.service; the battery icon may stay empty"
+    fi
 
     # the keyboard is hyprphone-kbd (built below); another one only on request
     if [ "$KEYBOARD_SET" = "1" ] && [ "$KEYBOARD_PKG" != "none" ] && [ -n "$KEYBOARD_PKG" ]; then
@@ -419,6 +431,8 @@ fi
 info "Installing hyprphone-keyboard helper"
 run install -Dm755 "$REPO_DIR/scripts/hyprphone-keyboard.sh" "$HOME/.local/bin/hyprphone-keyboard"
 ok "hyprphone-keyboard -> ~/.local/bin/hyprphone-keyboard"
+run install -Dm755 "$REPO_DIR/scripts/hyprphone-power.sh" "$HOME/.local/bin/hyprphone-power"
+ok "hyprphone-power -> ~/.local/bin/hyprphone-power (power menu after a 2.5 s hold)"
 
 # 5b. Rust parts: touch daemon, on-screen keyboard, rescue app picker ─────────
 info "Building touch-shell, hyprphone-kbd and hyprphone-rescue"
@@ -452,6 +466,54 @@ else
     warn "cargo not found, so the on-screen keyboard (hyprphone-kbd), touch gestures (touch-shell) and the rescue picker were NOT installed"
     warn "install rust (sudo pacman -S rust) and run ./install.sh again"
     FAILED_PKGS+=("rust (for hyprphone-kbd, touch-shell, hyprphone-rescue)")
+fi
+
+# 5c. Updater (Settings > About > Shell Update, or hyprphone-update) ─────────
+# It needs a git checkout of TupaMem/hyprphone. A checkout this installer runs from
+# is used as is; otherwise (Eidolon installs from an unpacked archive) a clone is
+# kept in ~/.local/share/hyprphone/source.
+HYPRPHONE_REPO_URL="${HYPRPHONE_REPO:-https://github.com/TupaMem/hyprphone}"
+UPDATE_SRC="$HOME/.local/share/hyprphone/source"
+UPDATE_DIR=""
+info "Setting up the updater"
+if [ "$SHELL_ONLY" = "1" ]; then
+    : # an update itself runs with --shell-only; it keeps what was set up before
+elif ! command -v git >/dev/null 2>&1 && [ "$DRY_RUN" != "1" ]; then
+    warn "git not found: updates from Settings will not work (sudo pacman -S git, then run ./install.sh again)"
+    FAILED_PKGS+=("git (for the updater)")
+else
+    origin="$(git -C "$REPO_DIR" remote get-url origin 2>/dev/null || true)"
+    case "$origin" in
+        *TupaMem/hyprphone*) UPDATE_DIR="$REPO_DIR" ;;
+        *)
+            UPDATE_DIR="$UPDATE_SRC"
+            if [ -d "$UPDATE_SRC/.git" ]; then
+                ok "updater checkout already in ${UPDATE_SRC#"$HOME"/}"
+            elif run git clone -q --filter=blob:none "$HYPRPHONE_REPO_URL" "$UPDATE_SRC"; then
+                ok "cloned $HYPRPHONE_REPO_URL -> ${UPDATE_SRC#"$HOME"/}"
+            else
+                warn "could not clone $HYPRPHONE_REPO_URL (no network?); updates from Settings stay off until ./install.sh runs again online"
+                UPDATE_DIR=""
+            fi
+            ;;
+    esac
+fi
+if [ -n "$UPDATE_DIR" ]; then
+    # the shell's update page and version label read this file
+    STATE_JSON="$HOME/.config/nandoroid/install_state.json"
+    channel="canary"
+    if [ -f "$STATE_JSON" ] && command -v python3 >/dev/null 2>&1; then
+        channel="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("channel","canary"))' "$STATE_JSON" 2>/dev/null || echo canary)"
+    fi
+    if [ "$DRY_RUN" = "1" ]; then
+        echo "${C_DIM}  [dry-run] write $STATE_JSON (install_dir $UPDATE_DIR) and ~/.local/bin/hyprphone-update${C_RST}"
+    else
+        mkdir -p "$(dirname "$STATE_JSON")" "$HOME/.local/bin"
+        printf '{\n    "inject": false,\n    "install_dir": "%s",\n    "channel": "%s"\n}\n' "$UPDATE_DIR" "$channel" > "$STATE_JSON"
+        printf '#!/bin/sh\n# hyprphone: update from %s (see update.sh)\nexec "%s/update.sh" "$@"\n' "$HYPRPHONE_REPO_URL" "$UPDATE_DIR" > "$HOME/.local/bin/hyprphone-update"
+        chmod 755 "$HOME/.local/bin/hyprphone-update"
+    fi
+    ok "updates from $HYPRPHONE_REPO_URL ($channel): Settings > About > Shell Update, or hyprphone-update"
 fi
 
 # 6. Hyprland config ─────────────────────────────────────────────────────────

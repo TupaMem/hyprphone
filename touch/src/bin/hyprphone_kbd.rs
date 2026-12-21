@@ -285,6 +285,12 @@ impl State {
     }
 
     fn motion(&mut self, x: f32, y: f32) {
+        // sliding off the hide key cancels it; on the keys, the key under the finger at
+        // lift is the one typed, and lifting outside every key types nothing
+        if self.hide_pressed && !self.on_hide_key(x, y) {
+            self.hide_pressed = false;
+            self.dirty = true;
+        }
         let now = self.key_at(x, y);
         if now != self.pressed {
             // sliding off the held backspace stops the repeat

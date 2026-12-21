@@ -34,6 +34,9 @@ Singleton {
     readonly property real cameraCutoutBottom: 41
     // Free space kept on both sides of the hole between workspace dots
     readonly property real cameraCutoutPadding: 6
+    // Status bar height: the island (cameraCutoutBottom + 4, from y = 1) plus a hair,
+    // thinner than Android's 53 px
+    readonly property real statusBarHeight: 48
     // Workspace dots in the island: close to the hole's size so they read as
     // part of one row with it and are big enough to tap
     readonly property real workspaceDotSize: 20

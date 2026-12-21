@@ -500,7 +500,8 @@ Singleton {
         readonly property var screen: Quickshell.screens[0]
         readonly property real scale: root.effectiveScale
 
-        property real statusBarHeight: (Config.ready ? (Config.options.statusBar?.height ?? 40) : 40) * scale
+        // hyprphone: fixed on the phone (just enough for the camera hole), also for configs saved earlier
+        property real statusBarHeight: (PhoneConfig.enabled ? PhoneConfig.statusBarHeight : (Config.ready ? (Config.options.statusBar?.height ?? 40) : 40)) * scale
         readonly property real statusBarHeightM3: Math.round(48 * scale)
         readonly property real statusBarHeightCurrent: (Config.ready && Config.options.statusBar?.moduleStyle === "m3")
             ? statusBarHeightM3

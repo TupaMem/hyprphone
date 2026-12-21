@@ -32,6 +32,16 @@ ColumnLayout {
         spacing: 12 * Appearance.effectiveScale
 
         ProjectCard {
+            // hyprphone is a phone fork of this shell
+            visible: PhoneConfig.enabled
+            title: "nandoroid-shell"
+            description: I18nService.tr("na-ive's Quickshell shell. hyprphone is its phone fork: everything here starts from it.")
+            iconSource: "../../../../assets/icons/nandoroid-symbolic.svg"
+            url: "https://github.com/na-ive/nandoroid-shell"
+            accentColor: "#a6e3a1"
+        }
+
+        ProjectCard {
             title: "illogical-impulse"
             description: I18nService.tr("End-4's Hyprland dotfiles. A lot of the architecture and shell logic here traces back to this.")
             iconSource: "../../../../assets/icons/illogical-impulse.svg"

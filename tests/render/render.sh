@@ -18,6 +18,7 @@
 #   sudo tests/render/render.sh ipc TARGET FN  # any `quickshell ipc call`
 #
 # Scenes: home, settings (category list), settingsN (page N, 0-9), monitorN,
+# about-main / about-update / about-dependency / about-credits,
 # wallpaper, and any IPC target with open/close (dashboard, session,
 # launcher, quicksettings, notifications, overview, quickactions, spotlight).
 # Shots land in $OUT (default ./render-shots).
@@ -29,7 +30,7 @@ OUT="${OUT:-$PWD/render-shots}"
 SUITE="${SUITE:-resolute}"   # Ubuntu 26.04: Qt 6.10
 MIRROR="${MIRROR:-http://archive.ubuntu.com/ubuntu}"
 QS_REPO="${QS_REPO:-https://github.com/quickshell-mirror/quickshell}"
-BAR=53   # status bar height in logical px (54 * effectiveScale)
+BAR=47   # status bar height in logical px (48 * effectiveScale)
 
 in_root() { chroot "$R" runuser -u phone -- env LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/user/1000 HOME=/home/phone \
     WAYLAND_DISPLAY=wayland-1 QT_QPA_PLATFORM=wayland LIBGL_ALWAYS_SOFTWARE=1 "$@"; }
@@ -79,8 +80,8 @@ setup() {
     cat > "$R/home/phone/.config/sway/config" <<EOF
 output HEADLESS-1 mode 1440x3168 scale 3 position 0 0
 default_border none
-gaps inner 6
-gaps outer 10
+gaps inner 3
+gaps outer 4
 # Emulates the Hyprland rules in config/hypr/nandoroid/nandoroid.lua (float + centre below the bar)
 for_window [title="^(Settings|System Monitor|Welcome to NAnDoroid)$"] floating enable, move absolute position 0 $BAR
 EOF
@@ -104,6 +105,7 @@ s = s.replace(anchor, '''    IpcHandler {
         target: "hpdebug"
         function settingsPage(i: int): void { GlobalStates.settingsPageIndex = (i + 1) % 10; GlobalStates.settingsPageIndex = i }
         function monitorPage(i: int): void { GlobalStates.systemMonitorIndex = i }
+        function aboutView(v: string): void { GlobalStates.settingsAboutView = v }
     }
 
 ''' + anchor, 1)
@@ -132,6 +134,7 @@ shot() {
             settings) ipc settings open_direct ;;
             settings[0-9]) ipc settings open_direct; ipc hpdebug settingsPage "${sc#settings}" ;;
             monitor[0-9]) ipc systemmonitor open_direct; ipc hpdebug monitorPage "${sc#monitor}" ;;
+            about-*) ipc settings open_direct; ipc hpdebug settingsPage 8; sleep 1; ipc hpdebug aboutView "${sc#about-}" ;;
             wallpaper) ipc wallpaper toggle ;;
             *) ipc "$sc" open ;;
         esac

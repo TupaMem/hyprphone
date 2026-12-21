@@ -5,17 +5,30 @@
     { "name": "qt6-declarative", "command": "qml6", "description": "Qt6 QML library" },
     { "name": "qt6-svg", "command": "qml6", "description": "Qt6 SVG support" },
     { "name": "qt6-wayland", "command": "qml6", "description": "Qt6 Wayland support" },
-    { "name": "python3", "command": "python3", "description": "Theme generation backend" },
+    { "name": "python", "command": "python3", "description": "Theme generation backend" },
     { "name": "matugen-bin", "command": "matugen", "description": "Material theme generator" },
     { "name": "jq", "command": "jq", "description": "JSON processing engine" }
   ],
+  "phone": [
+    { "name": "hyprphone-kbd", "command": "~/.local/bin/hyprphone-kbd", "description": "On-screen keyboard (built by install.sh from touch/)", "package": "@hyprphone" },
+    { "name": "touch-shell", "command": "~/.local/bin/touch-shell", "description": "Touch gestures daemon (built by install.sh from touch/)", "package": "@hyprphone" },
+    { "name": "hyprphone-rescue", "command": "~/.local/bin/hyprphone-rescue", "description": "Rescue app picker that works without the shell", "package": "@hyprphone" },
+    { "name": "rust", "command": "cargo", "description": "Builds the keyboard, gestures and rescue picker" },
+    { "name": "git", "command": "git", "description": "Updates hyprphone from TupaMem/hyprphone" },
+    { "name": "fontconfig", "command": "fc-match", "description": "Finds fonts for the keyboard and rescue picker" },
+    { "name": "wtype", "command": "wtype", "description": "Back gesture (sends Escape)" },
+    { "name": "modemmanager", "command": "mmcli", "description": "Mobile network icon in the status bar" }
+  ],
   "services": [
     { "name": "pipewire", "command": "pipewire", "description": "Audio & Video server" },
+    { "name": "wireplumber", "command": "wpctl", "description": "PipeWire session manager (volume)" },
     { "name": "networkmanager", "command": "nmcli", "description": "Network connectivity" },
-    { "name": "bluez", "command": "bluetoothctl", "description": "Bluetooth service" },
+    { "name": "bluez", "command": "/usr/lib/bluetooth/bluetoothd", "description": "Bluetooth service" },
+    { "name": "bluez-utils", "command": "bluetoothctl", "description": "Bluetooth control tool" },
     { "name": "libnotify", "command": "notify-send", "description": "Desktop notifications" },
     { "name": "polkit", "command": "pkexec", "description": "Authentication agent" },
     { "name": "brightnessctl", "command": "brightnessctl", "description": "Backlight control" },
+    { "name": "upower", "command": "upower", "description": "Battery level and charging state" },
     { "name": "playerctl", "command": "playerctl", "description": "Media controller" }
   ],
   "utilities": [

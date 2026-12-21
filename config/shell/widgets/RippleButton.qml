@@ -99,9 +99,14 @@ Button {
         onReleased: (event) => {
             root.down = false;
             if (event.button != Qt.LeftButton) return;
-            if (root.releaseAction) root.releaseAction();
-            root.click(); 
             if (root.rippleEnabled) rippleFadeAnim.restart();
+            // hyprphone: a finger that slides off the button before lifting cancels the
+            // press, like Android (a small slop keeps slightly shaky taps working)
+            const slop = 8 * Appearance.effectiveScale;
+            if (event.x < -slop || event.y < -slop || event.x > width + slop || event.y > height + slop)
+                return;
+            if (root.releaseAction) root.releaseAction();
+            root.click();
         }
         onCanceled: {
             root.down = false;

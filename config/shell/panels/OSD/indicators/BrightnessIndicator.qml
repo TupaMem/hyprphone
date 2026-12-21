@@ -1,3 +1,4 @@
+import "../../../core"
 import "../../../services"
 import QtQuick
 import Quickshell
@@ -9,7 +10,7 @@ OsdValueIndicator {
     id: root
     property var focusedScreen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name)
     property var brightnessMonitor: Brightness.getMonitorForScreen(focusedScreen)
-    readonly property bool dimming: Hyprsunset.gamma !== 100
+    readonly property bool dimming: Hyprsunset.gamma !== 100 && !PhoneConfig.enabled
 
     icon: dimming ? "wb_twilight" : "light_mode"
     name: dimming ? "Dim" : "Brightness"

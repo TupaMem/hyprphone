@@ -12,8 +12,9 @@ hl.monitor({
 
 hl.config({
     general = {
-        gaps_in = 6,
-        gaps_out = 10,
+        -- thin gaps: windows sit close to the screen edge and just below the bar
+        gaps_in = 3,
+        gaps_out = 4,
         border_size = 1,
         ["col.active_border"] = "rgba(0DB7D4AA)",
         ["col.inactive_border"] = "rgba(31313600)",
@@ -27,7 +28,7 @@ hl.config({
         force_split = 2
     },
     decoration = {
-        rounding = 16,
+        rounding = 22,
         blur = { enabled = false },
         shadow = { enabled = false },
         dim_inactive = false
