@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import "../core"
 
 Item {
   id: root
@@ -44,6 +45,14 @@ Item {
   HyprlandFocusGrab {
     id: _grab
     windows: root._persistent.concat(root._dismissable)
-    onCleared: root.dismiss()
+    onCleared: {
+      // hyprphone: a tap on the on-screen keyboard (another program) also ends the grab;
+      // keep the panel open and take the grab back instead of dismissing it
+      if (PhoneConfig.enabled && OnScreenKeyboard.visible && OnScreenKeyboard.touchedRecently()) {
+        Qt.callLater(() => { _grab.active = root._dismissable.length > 0; });
+        return;
+      }
+      root.dismiss();
+    }
   }
 }

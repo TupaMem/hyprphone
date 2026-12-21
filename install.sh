@@ -29,7 +29,8 @@ Usage: ./install.sh [options]
   -y, --yes            Do not ask for confirmation
   -n, --dry-run        Show what would change; touch nothing
       --scale N        Hyprland monitor scale (default: auto from panel mode)
-      --keyboard PKG   On-screen keyboard package or "none" (default: wvkbd)
+      --keyboard PKG   Extra on-screen keyboard package used only if hyprphone-kbd is
+                       missing, or "none" (default: none; hyprphone-kbd is built in)
       --minimal        Core shell + compositor only (default)
       --full           Also install utilities, extra fonts and Google Sans Flex
       --no-packages    Skip package installation
@@ -188,6 +189,7 @@ CORE_PKGS=(
     qt6-declarative qt6-svg qt6-wayland
     python jq
     wtype brightnessctl
+    rust fontconfig
     pipewire wireplumber networkmanager bluez bluez-utils
     libnotify polkit playerctl
     xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
@@ -268,6 +270,9 @@ do_uninstall() {
         "$HOME/.local/bin/hyprphone-keyboard" \
         "$HOME/.local/bin/touch-shell" \
         "$HOME/.local/bin/hyprphone-ime" \
+        "$HOME/.local/bin/hyprphone-kbd" \
+        "$HOME/.local/bin/hyprphone-rescue" \
+        "$HOME/.config/systemd/user/hyprphone-kbd.service" \
         "$HOME/.local/share/fonts/hyprphone-google-sans-flex"; do
         if [ -e "$path" ]; then
             run rm -rf "$path"
@@ -363,12 +368,9 @@ else
     info "Installing packages ($MODE mode)"
     install_pkgs "${CORE_PKGS[@]}"
 
-    if [ "$KEYBOARD_SET" = "1" ]; then
-        if [ "$KEYBOARD_PKG" != "none" ] && [ -n "$KEYBOARD_PKG" ]; then
-            install_one_pkg "$KEYBOARD_PKG" || true
-        fi
-    else
-        install_one_pkg "wvkbd" || install_one_pkg "wvkbd-mobintl" || true
+    # the keyboard is hyprphone-kbd (built below); another one only on request
+    if [ "$KEYBOARD_SET" = "1" ] && [ "$KEYBOARD_PKG" != "none" ] && [ -n "$KEYBOARD_PKG" ]; then
+        install_one_pkg "$KEYBOARD_PKG" || true
     fi
 
     if [ "$MODE" = "full" ]; then
@@ -414,17 +416,22 @@ info "Installing hyprphone-keyboard helper"
 run install -Dm755 "$REPO_DIR/scripts/hyprphone-keyboard.sh" "$HOME/.local/bin/hyprphone-keyboard"
 ok "hyprphone-keyboard -> ~/.local/bin/hyprphone-keyboard"
 
-# 5b. Touch daemon (Rust): edge swipes, anchor swipe, magnet ─────────────────
-info "Building touch-shell daemon"
+# 5b. Rust parts: touch daemon, on-screen keyboard, rescue app picker ─────────
+info "Building touch-shell, hyprphone-kbd and hyprphone-rescue"
 if [ "$SHELL_ONLY" = "1" ] || [ "$NO_PACKAGES" = "1" ]; then
     warn "touch-shell not built (--shell-only or --no-packages)"
 elif command -v cargo >/dev/null 2>&1 || [ "$DRY_RUN" = "1" ]; then
     run cargo build --release --manifest-path "$REPO_DIR/touch/Cargo.toml"
     run install -Dm755 "$REPO_DIR/touch/target/release/touch-shell" "$HOME/.local/bin/touch-shell"
-    run install -Dm755 "$REPO_DIR/touch/target/release/hyprphone-ime" "$HOME/.local/bin/hyprphone-ime"
-    ok "touch-shell, hyprphone-ime -> ~/.local/bin"
+    run install -Dm755 "$REPO_DIR/touch/target/release/hyprphone-kbd" "$HOME/.local/bin/hyprphone-kbd"
+    run install -Dm755 "$REPO_DIR/touch/target/release/hyprphone-rescue" "$HOME/.local/bin/hyprphone-rescue"
+    # hyprphone-kbd replaces the older hyprphone-ime helper
+    [ -e "$HOME/.local/bin/hyprphone-ime" ] && run rm -f "$HOME/.local/bin/hyprphone-ime"
+    run install -Dm644 "$REPO_DIR/config/systemd/hyprphone-kbd.service" "$HOME/.config/systemd/user/hyprphone-kbd.service"
+    run systemctl --user daemon-reload || true
+    ok "touch-shell, hyprphone-kbd, hyprphone-rescue -> ~/.local/bin (keyboard: hyprphone-kbd.service)"
 else
-    warn "cargo not found: install rust (pacman -S rust) and re-run to get touch-shell"
+    warn "cargo not found: install rust (pacman -S rust) and re-run to get touch-shell and the keyboard"
 fi
 
 # 6. Hyprland config ─────────────────────────────────────────────────────────
@@ -561,6 +568,7 @@ if [ "$SHELL_ONLY" != "1" ]; then
     echo "  hyprland:  ~/.config/hypr/nandoroid (+ hyprland.lua)"
     echo "  monitor:   scale $SCALE (edit scale in ~/.config/hypr/nandoroid/phone.lua if needed)"
     echo "  gestures:  edge left/right = Back, bottom-up = keyboard, 3-finger swipe down/up = quick settings/launcher, 3-finger horizontal = workspaces"
+    echo "  rescue:    hold both bottom corners for a second (or SUPER+Escape) for the app picker that works without the shell"
 fi
 if [ "${#FAILED_PKGS[@]}" -gt 0 ]; then
     warn "packages need manual install: ${FAILED_PKGS[*]}"

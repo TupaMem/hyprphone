@@ -18,6 +18,7 @@ pub struct Commands {
     pub shade: Option<String>,
     pub recents: Option<String>,
     pub drawer: Option<String>,
+    pub rescue: Option<String>,
 }
 
 pub struct Mapper {
@@ -62,6 +63,7 @@ impl Mapper {
                 out
             }
             Kind::MagnetRelease => Vec::new(),
+            Kind::Rescue => spawn(&self.cmds.rescue),
         }
     }
 

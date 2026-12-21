@@ -7,7 +7,7 @@ Built on [nandoroid-shell](https://github.com/na-ive/nandoroid-shell) (pinned co
 ## Install
 
 ```bash
-./install.sh            # minimal: Hyprland + shell + wvkbd + wtype + hyprgrass (best effort)
+./install.sh            # minimal: Hyprland + shell + keyboard + rescue picker + wtype + hyprgrass (best effort)
 ./install.sh --full     # also utilities, theming packages, JetBrains Mono/Noto CJK, Google Sans Flex
 ./install.sh --dry-run  # print everything, change nothing
 ./install.sh --yes      # fully non-interactive (default when stdin is not a TTY)
@@ -22,9 +22,10 @@ After install: reboot, or run `quickshell -c nandoroid` in an existing Hyprland 
 | Gesture | Action | Source |
 |---|---|---|
 | Swipe from left/right edge inward | Back (`wtype -k Escape`) | QML edge strips + hyprgrass |
-| Text field gets focus | Keyboard opens; leaving the field closes it | hyprphone-ime |
+| Text field gets focus | Keyboard opens; leaving the field closes it | hyprphone-kbd |
+| Hold both bottom corners for a second | Rescue app picker (works without the shell) | touch-shell → hyprphone-rescue |
 | Swipe up from bottom edge, window focused | Minimize to `special:minimized` | touch-shell |
-| Swipe up from bottom edge, desktop empty | App launcher | touch-shell |
+| Swipe up from bottom edge, desktop empty | App launcher (rescue picker if the shell is not running) | touch-shell |
 | Swipe down from top edge | Notification center | touch-shell |
 | Swipe from a bottom corner, diagonal inward | Overview (Recents) | touch-shell |
 | 1 finger rests, 2nd finger swipes left/right | Next / previous workspace | touch-shell |
@@ -37,8 +38,26 @@ touch-shell (`touch/`, Rust) reads the raw multitouch device with evdev and send
 dispatchers over its IPC socket. Its edge and corner actions call the shell through
 `quickshell -c nandoroid ipc call`; the commands are set in `config/hypr/nandoroid/nandoroid.lua`
 (`touch_env`). It is built by `install.sh` (needs `cargo`: `pacman -S rust`) and started at session start.
-Keyboard: opens when a text field gets focus and closes when focus leaves (`hyprphone-ime`, an input
-method client, so it works like Android's IME). `SUPER + K` toggles it by hand. The bottom keyboard swipe is gone.
+## Keyboard and rescue picker (no Quickshell needed)
+
+Both are small Rust programs in `touch/` that draw their own Wayland layer surfaces, so they keep
+working when the Quickshell shell crashes or hangs.
+
+- `hyprphone-kbd` — the on-screen keyboard. It is the Wayland input method (`zwp_input_method_v2`):
+  it slides up when a text field gets focus and hides when focus leaves, like Android's IME. Text
+  goes in through the input method, Backspace/Enter (and typing into apps without text-input
+  support) through a virtual keyboard. English and Russian letters, a symbols page, one-shot Shift
+  and Caps (double tap), Backspace repeat, a hide key. Its window never takes keyboard focus, so a
+  key tap leaves focus in the app; it pushes windows up with an exclusive zone. Colours follow the
+  shell's Material theme when `~/.local/state/quickshell/user/generated/colors.json` exists. It runs
+  as the user service `hyprphone-kbd.service` (restarts on its own) and is driven with
+  `hyprphone-kbd ctl show|hide|toggle|status` (or `hyprphone-keyboard`, which also starts it).
+  `SUPER + K` toggles it by hand. In the shell, tapping the app drawer's search field opens it and
+  the drawer shrinks above it; taps on the keyboard no longer close shell panels.
+- `hyprphone-rescue` — an app picker for when the shell is gone: search with its own keyboard,
+  the installed apps (`.desktop` files), Restart shell, Terminal, and Reboot / Power off. Open it by
+  holding a finger in each bottom corner for about a second, with `SUPER + Escape`, or with the
+  bottom swipe when Quickshell is not running. Starting it again closes it.
 
 The QML edge strips (`config/shell/panels/Gestures/`) handle Back and need no plugins; 3-finger gestures
 need hyprgrass (`install.sh` adds it via `hyprpm` when available). If 3-finger gestures do nothing, run
@@ -59,10 +78,12 @@ need hyprgrass (`install.sh` adds it via `hyprpm` when available). If 3-finger g
 - Settings pages (Audio, System, headers) — subtitles wrap; label + control rows put the controls on their own line on phones.
 - `config/shell/panels/StatusBar/` — bar is 54 px so the front camera (28 px hole, centred 27 px from the top; from LineageOS `device/oneplus/dodge`) sits inside it; the island pill is tall enough to hide the camera and the workspace dots leave the middle slot empty under it (`PhoneConfig.cameraCutout*`); the gradient fades with eased stops, and the text colour is picked from the strip of wallpaper actually under the bar.
 - `config/nandoroid/config.json` — dock on, shown only while the workspace has no tiled windows (empty or only floating); 4 workspace dots (2 on each side of the camera).
-- `config/shell/panels/Launcher/` — app drawer fills the screen below the status bar, with a handle, bigger icons and names only.
+- `config/shell/panels/Launcher/` — app drawer fills the screen below the status bar, with a handle, bigger icons and names only; it opens on the apps, not the keyboard, and a tap anywhere on the search pill focuses it and opens the keyboard (a tap beside the text line used to fall through and close the drawer).
+- `config/shell/services/OnScreenKeyboard.qml`, `services/GlobalFocusGrab.qml` — the shell side of hyprphone-kbd: whether it is up and how tall, and keeping panels open when the keyboard is tapped (a tap on another program's window ends Hyprland focus grabs).
 - `config/nandoroid/config.json` — phone preset: compact status bar (status icons / clock / battery), desktop clock/widgets/cava off, onboarding skipped.
 - `config/hypr/` — Lua config: auto-scaled monitor, touch workspace swipe, hyprgrass gesture map, shell autostart, hardware key binds, layer rules.
-- `scripts/hyprphone-keyboard.sh` — wvkbd toggle (`wvkbd-mobintl` or `wvkbd`, `-L 200`), installed to `~/.local/bin/hyprphone-keyboard`.
+- `scripts/hyprphone-keyboard.sh` — show/hide/toggle hyprphone-kbd (starts it if needed); wvkbd only as a fallback when hyprphone-kbd is not installed. Installed to `~/.local/bin/hyprphone-keyboard`.
+- `config/systemd/hyprphone-kbd.service` — keyboard user service, installed to `~/.config/systemd/user/`.
 - `install.sh` — non-interactive Arch ARM installer: package installs via `pacman` with AUR helper fallback, every package failure is non-fatal and reported; timestamped backups under `~/.local/state/hyprphone/backups/`; preserves `~/.config/nandoroid/config.json` and `user_persistence.lua`; injects into an existing `hyprland.lua` via a marked block.
 
 ## Layout preview (no phone needed)
@@ -87,10 +108,11 @@ Hyprland itself needs a GPU render node, so the preview uses sway; Hyprland wind
 ## Known limits
 
 - Runtime-verified only statically (`bash -n`, `sh -n`, `qmlformat` parse, JSON check, dry-run, fake-HOME install/uninstall); not yet booted on the phone. `qmllint` skips Quickshell imports, so it was not used as a gate.
-- `quickshell-git`, `matugen-bin`, `ttf-material-symbols-variable-git`, `wvkbd` are AUR packages; on Arch ARM they may need an AUR helper or manual build. Without the Material Symbols font, icons render as ligature text.
+- `quickshell-git`, `matugen-bin`, `ttf-material-symbols-variable-git` are AUR packages; on Arch ARM they may need an AUR helper or manual build. Without the Material Symbols font, icons render as ligature text.
 - Monitor scale is written from the panel mode at install time; re-run with `--scale N` or edit `~/.config/hypr/nandoroid/phone.lua` if the resolution changes.
 - If `~/.config/hypr/hyprland.conf` exists instead of `hyprland.lua`, the installer deploys the module but does not activate it (Lua-only) and warns.
-- No automatic on-screen keyboard show/hide on text focus; toggle via the bottom-edge swipe (or `hyprphone-keyboard toggle`).
+- The keyboard and rescue picker were checked in the headless sway preview (typing en/ru into the app drawer, Backspace, shell restart from the rescue picker), not yet on the phone. Apps that use neither text-input-v3 nor focus changes need `SUPER + K` or `hyprphone-keyboard show`.
+- The rescue picker shows a letter instead of each app's icon.
 
 ## License
 

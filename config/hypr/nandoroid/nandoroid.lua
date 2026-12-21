@@ -5,11 +5,15 @@
 local nandoroid = "quickshell -c nandoroid ipc call"
 local scripts = os.getenv("HOME") .. "/.config/quickshell/nandoroid/scripts"
 local keyboard = os.getenv("HOME") .. "/.local/bin/hyprphone-keyboard"
+-- the app picker that works without the shell (touch/src/bin/hyprphone_rescue.rs)
+local rescue = os.getenv("HOME") .. "/.local/bin/hyprphone-rescue"
 
 -- Commands the touch-shell daemon runs for its edge and corner gestures
 local touch_env = table.concat({
     "TS_SHADE='" .. nandoroid .. " notifications toggle'",
-    "TS_DRAWER='" .. nandoroid .. " launcher toggle'",
+    -- the shell's drawer, or the rescue picker when the shell is not running
+    "TS_DRAWER='pgrep -x quickshell >/dev/null && " .. nandoroid .. " launcher toggle || " .. rescue .. "'",
+    "TS_RESCUE='" .. rescue .. "'",
     "TS_RECENTS='" .. nandoroid .. " overview toggle'",
 }, " ")
 
@@ -20,8 +24,11 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("quickshell -c nandoroid")
     -- touch-shell: edge/corner swipes, anchor swipe, magnet (touch/README.md)
     hl.exec_cmd("command -v touch-shell >/dev/null 2>&1 && env " .. touch_env .. " touch-shell")
-    -- keyboard opens when a text field gets focus, closes when focus leaves
-    hl.exec_cmd("command -v hyprphone-ime >/dev/null 2>&1 && hyprphone-ime")
+    -- on-screen keyboard: opens when a text field gets focus, closes when focus leaves.
+    -- A program of its own (not part of Quickshell), run as a user service that restarts it.
+    hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR HYPRLAND_INSTANCE_SIGNATURE; "
+        .. "systemctl --user restart hyprphone-kbd.service || "
+        .. "sh -c 'while pgrep -x Hyprland >/dev/null; do ~/.local/bin/hyprphone-kbd; sleep 1; done'")
 end)
 
 -- ─────────────────────────────────────────────────────────────────────────────
@@ -38,6 +45,7 @@ hl.bind("SUPER + P", hl.dsp.exec_cmd(nandoroid .. " session toggle"))
 hl.bind("SUPER + SHIFT + S", hl.dsp.global("quickshell:regionScreenshot"))
 hl.bind("SUPER + F", hl.dsp.window.fullscreen("fullscreen"))
 hl.bind("SUPER + K", hl.dsp.exec_cmd(keyboard .. " toggle"))
+hl.bind("SUPER + Escape", hl.dsp.exec_cmd(rescue))
 
 -- Hardware keys on phones (volume rocker, power)
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })

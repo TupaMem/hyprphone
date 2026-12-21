@@ -4,6 +4,8 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 fail=0
+# FORCE=--force-arch runs the install steps on a non-Arch machine (CI, the render chroot)
+FORCE="${FORCE:-}"
 check() { if "$@"; then echo "ok:   $*"; else echo "FAIL: $*"; fail=1; fi; }
 
 bash -n "$REPO/install.sh"
@@ -28,7 +30,11 @@ for f in \
     config/hypr/nandoroid/phone.lua \
     config/hypr/nandoroid/gestures.lua \
     config/hypr/nandoroid/nandoroid.lua \
-    touch/Cargo.toml; do
+    touch/Cargo.toml \
+    touch/src/bin/hyprphone_kbd.rs \
+    touch/src/bin/hyprphone_rescue.rs \
+    config/systemd/hyprphone-kbd.service \
+    config/shell/services/OnScreenKeyboard.qml; do
     [ -f "$REPO/$f" ] || { echo "FAIL: missing $f"; fail=1; }
 done
 echo "ok:   required files"
@@ -53,6 +59,18 @@ grep -q 'cameraGap' "$REPO/config/shell/panels/StatusBar/WorkspaceIndicator.qml"
 grep -q 'cameraCutoutWidth' "$REPO/config/shell/core/PhoneConfig.qml"
 echo "ok:   phone window layouts wired"
 
+# Keyboard and rescue picker run outside Quickshell (touch/), started by Hyprland.
+grep -q 'hyprphone-kbd.service' "$REPO/config/hypr/nandoroid/nandoroid.lua"
+grep -q 'SUPER + Escape' "$REPO/config/hypr/nandoroid/nandoroid.lua"
+grep -q 'TS_RESCUE' "$REPO/config/hypr/nandoroid/nandoroid.lua"
+! grep -q 'hyprphone-ime' "$REPO/config/hypr/nandoroid/nandoroid.lua"
+grep -q 'hyprphone-kbd' "$REPO/scripts/hyprphone-keyboard.sh"
+grep -q 'singleton OnScreenKeyboard' "$REPO/config/shell/services/qmldir"
+grep -q 'OnScreenKeyboard.show()' "$REPO/config/shell/panels/Launcher/LauncherSearchField.qml"
+grep -q 'OnScreenKeyboard.touchedRecently' "$REPO/config/shell/services/GlobalFocusGrab.qml"
+grep -q 'hyprphone-rescue' "$REPO/install.sh"
+echo "ok:   keyboard and rescue picker wired"
+
 # Hyprland 0.55+ removed these; keep them from creeping back in.
 ! grep -rq 'workspace_swipe' "$REPO/config/hypr"
 ! grep -rq 'vfr' "$REPO/config/hypr"
@@ -76,21 +94,29 @@ if command -v qmlformat >/dev/null 2>&1; then
              panels/Settings/pages/Audio/AudioSettings.qml panels/Settings/pages/Audio/SysSounds.qml \
              panels/Settings/pages/System/SysDateTime.qml panels/Settings/pages/System/SysScreenshot.qml \
              panels/StatusBar/StatusBar.qml panels/StatusBar/DynamicIsland.qml panels/StatusBar/WorkspaceIndicator.qml \
-             panels/Launcher/AppIcon.qml; do
+             panels/Launcher/AppIcon.qml panels/Launcher/LauncherSearchField.qml; do
         qmlformat "$REPO/config/shell/$f" >/dev/null
     done
     # qmlformat chokes on pragma Singleton/ComponentBehavior; strip pragmas to parse.
     TMPQ="$(mktemp --suffix=.qml)"
-    grep -v '^pragma ' "$REPO/config/shell/core/PhoneConfig.qml" > "$TMPQ"
-    qmlformat "$TMPQ" >/dev/null
+    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml; do
+        grep -v '^pragma ' "$REPO/config/shell/$f" > "$TMPQ"
+        qmlformat "$TMPQ" >/dev/null
+    done
     rm -f "$TMPQ"
     echo "ok:   qml parse (qmlformat)"
+fi
+
+# Rust unit tests: gestures (rescue hold included), key layouts, .desktop parsing
+if command -v cargo >/dev/null 2>&1; then
+    cargo test --quiet --manifest-path "$REPO/touch/Cargo.toml" >/dev/null 2>&1 || { echo "FAIL: cargo test"; fail=1; }
+    echo "ok:   cargo test (touch/)"
 fi
 
 # Dry-run must not create anything under HOME
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-HOME="$TMP" "$REPO/install.sh" --dry-run --yes --no-packages --no-autologin >/dev/null
+HOME="$TMP" "$REPO/install.sh" --dry-run --yes --no-packages --no-autologin $FORCE >/dev/null
 if [ -n "$(find "$TMP" -mindepth 1 -print -quit)" ]; then
     echo "FAIL: dry-run wrote files"; fail=1
 else
@@ -98,7 +124,7 @@ else
 fi
 
 # Real (file-only) install + uninstall in a throwaway HOME
-HOME="$TMP" "$REPO/install.sh" --yes --no-packages --no-autologin --scale 2.25 >/dev/null
+HOME="$TMP" "$REPO/install.sh" --yes --no-packages --no-autologin --scale 2.25 $FORCE >/dev/null
 [ -x "$TMP/.local/bin/hyprphone-keyboard" ]
 [ -f "$TMP/.config/quickshell/nandoroid/core/PhoneConfig.qml" ]
 grep -q 'scale = "2.25"' "$TMP/.config/hypr/nandoroid/phone.lua"

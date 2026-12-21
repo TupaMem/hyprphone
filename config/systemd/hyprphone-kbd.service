@@ -1,0 +1,14 @@
+# hyprphone on-screen keyboard (touch/src/bin/hyprphone_kbd.rs).
+# Started by ~/.config/hypr/nandoroid/nandoroid.lua when Hyprland starts. Restarts on
+# its own if it crashes, so the keyboard survives both its own crash and the shell's.
+[Unit]
+Description=hyprphone on-screen keyboard
+After=graphical-session-pre.target
+StartLimitIntervalSec=60
+StartLimitBurst=20
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/hyprphone-kbd
+Restart=always
+RestartSec=1

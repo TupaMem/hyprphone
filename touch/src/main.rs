@@ -1,7 +1,7 @@
 //! touch-shell daemon: reads a multitouch digitizer (evdev) and drives Hyprland.
 //!
 //! Env: TS_DEVICE (evdev path, default: first multitouch device), TS_SHADE, TS_RECENTS,
-//! TS_DRAWER (shell commands), TS_SCALE (window pixels per raw touch unit, default 1).
+//! TS_DRAWER, TS_RESCUE (shell commands), TS_SCALE (window pixels per raw touch unit, default 1).
 use std::env;
 use std::io::{self, Read, Write};
 use std::os::unix::net::UnixStream;
@@ -84,7 +84,7 @@ fn react(mapper: &mut Mapper, gestures: Vec<Gesture>) {
 
 fn commands_from_env() -> Commands {
     let var = |k: &str| env::var(k).ok().filter(|s| !s.is_empty());
-    Commands { shade: var("TS_SHADE"), recents: var("TS_RECENTS"), drawer: var("TS_DRAWER") }
+    Commands { shade: var("TS_SHADE"), recents: var("TS_RECENTS"), drawer: var("TS_DRAWER"), rescue: var("TS_RESCUE") }
 }
 
 fn open_touchscreen() -> io::Result<Device> {

@@ -11,6 +11,7 @@ pub const CORNER: f64 = 0.15; // bottom corner square
 pub const SWIPE: f64 = 0.12; // minimal swipe length
 pub const SLOP: f64 = 0.02; // movement below this counts as "finger at rest"
 pub const HOLD: f64 = 0.3; // seconds a finger rests before it becomes an anchor or magnet
+pub const RESCUE_HOLD: f64 = 0.8; // seconds both bottom corners are held for the rescue picker
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -23,6 +24,9 @@ pub enum Kind {
     MagnetStart,
     MagnetDrag,
     MagnetRelease,
+    /// One finger held still in each bottom corner: opens the rescue app picker,
+    /// which works without the shell.
+    Rescue,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -198,6 +202,9 @@ impl Recognizer {
     }
 
     fn two(&self, cs: &[Contact]) -> Vec<Gesture> {
+        if self.rescue(cs) {
+            return vec![Gesture::at(Kind::Rescue, cs[0].t.max(cs[1].t))];
+        }
         for (holder, mover) in [(&cs[0], &cs[1]), (&cs[1], &cs[0])] {
             let still = (holder.x - holder.x0).hypot(holder.y - holder.y0) < SLOP * self.s;
             if !(still && holder.t - holder.t0 >= HOLD) {
@@ -210,6 +217,19 @@ impl Recognizer {
             }
         }
         Vec::new() // both fingers move: scroll or pinch inside the app
+    }
+
+    /// Both fingers rest in opposite bottom corners at the same time for RESCUE_HOLD.
+    fn rescue(&self, cs: &[Contact]) -> bool {
+        let corner = CORNER * self.s;
+        let in_corner = |c: &Contact, left: bool| {
+            c.y0 >= self.h - corner && if left { c.x0 <= corner } else { c.x0 >= self.w - corner }
+        };
+        let still = |c: &Contact| (c.x - c.x0).hypot(c.y - c.y0) < 2.0 * SLOP * self.s;
+        let (a, b) = (&cs[0], &cs[1]);
+        let corners = (in_corner(a, true) && in_corner(b, false)) || (in_corner(a, false) && in_corner(b, true));
+        let together = a.t.min(b.t) - a.t0.max(b.t0);
+        corners && still(a) && still(b) && together >= RESCUE_HOLD
     }
 
 }
@@ -291,6 +311,19 @@ mod tests {
         assert_eq!(kinds(&run(vec![holder.clone(), mover])), [Kind::AnchorNext]);
         let mover = quick((300.0, 1400.0), (900.0, 1400.0));
         assert_eq!(kinds(&run(vec![holder, mover])), [Kind::AnchorPrev]);
+    }
+
+    #[test]
+    fn both_bottom_corners_held_open_rescue() {
+        let left = finger((40.0, 2360.0), (42.0, 2358.0), 0.0, 1.0, 0.1, 1);
+        let right = finger((1040.0, 2360.0), (1040.0, 2362.0), 0.1, 1.0, 0.1, 1);
+        assert_eq!(kinds(&run(vec![left.clone(), right])), [Kind::Rescue]);
+        // too short
+        let right = finger((1040.0, 2360.0), (1040.0, 2360.0), 0.1, 0.3, 0.1, 1);
+        assert!(run(vec![left.clone(), right]).is_empty());
+        // second finger not in the other corner
+        let middle = finger((540.0, 2360.0), (540.0, 2360.0), 0.1, 1.0, 0.1, 1);
+        assert!(run(vec![left, middle]).is_empty());
     }
 
     #[test]

@@ -27,7 +27,15 @@ PanelWindow {
         id: grab
         windows: [root]
         active: GlobalStates.launcherOpen
+        // hyprphone: a tap on the on-screen keyboard (another program) ends the grab; take it back
+        onCleared: {
+            if (PhoneConfig.enabled && GlobalStates.launcherOpen && OnScreenKeyboard.touchedRecently())
+                Qt.callLater(() => { grab.active = Qt.binding(() => GlobalStates.launcherOpen); });
+        }
     }
+
+    // hyprphone: keep the drawer above the on-screen keyboard
+    readonly property real keyboardInset: PhoneConfig.enabled && OnScreenKeyboard.visible ? OnScreenKeyboard.height : 0
 
     color: "transparent"
     
@@ -56,7 +64,7 @@ PanelWindow {
         // Added 1px to hide the bottom border off-screen
         // hyprphone: full-height app drawer below the status bar
         height: PhoneConfig.enabled
-            ? screen.height - Appearance.sizes.statusBarHeightCurrent
+            ? screen.height - Appearance.sizes.statusBarHeightCurrent - root.keyboardInset
             : (screen.height * 0.7 + 1) * Appearance.effectiveScale
         anchors.horizontalCenter: parent.horizontalCenter
         
@@ -72,7 +80,7 @@ PanelWindow {
                 PropertyChanges {
                     target: content
                     // Pushed 2px below screen to hide the border and avoid gaps
-                    y: screen.height - height + 2 * Appearance.effectiveScale
+                    y: screen.height - height - root.keyboardInset + 2 * Appearance.effectiveScale
                     opacity: 1
                 }
             }

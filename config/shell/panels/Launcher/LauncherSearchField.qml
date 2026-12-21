@@ -20,6 +20,19 @@ Rectangle {
     
     property var launcherContent
 
+    // hyprphone: the whole pill is the tap target; a tap focuses the field and opens the
+    // on-screen keyboard even when the field already has focus (the input method only
+    // raises the keyboard when focus arrives, so a second tap after hiding it did nothing)
+    MouseArea {
+        anchors.fill: parent
+        z: -1
+        onClicked: {
+            input.forceActiveFocus();
+            if (PhoneConfig.enabled)
+                OnScreenKeyboard.show();
+        }
+    }
+
     Row {
         anchors.fill: parent
         anchors.leftMargin: 20 * Appearance.effectiveScale
@@ -32,7 +45,8 @@ Rectangle {
             width: parent.width - searchIcon.width - parent.spacing
             font.pixelSize: Appearance.font.pixelSize.normal
             color: Appearance.m3colors.m3onSurface
-            focus: true
+            // hyprphone: on the phone the drawer opens on the apps, not on the keyboard
+            focus: !PhoneConfig.enabled
 
             Timer {
                 id: focusTimer
@@ -42,7 +56,7 @@ Rectangle {
             }
 
             Component.onCompleted: {
-                if (GlobalStates.launcherOpen || GlobalStates.spotlightOpen) {
+                if ((GlobalStates.launcherOpen && !PhoneConfig.enabled) || GlobalStates.spotlightOpen) {
                     focusTimer.start();
                 }
             }
@@ -52,9 +66,10 @@ Rectangle {
                 function onLauncherOpenChanged() {
                     if (GlobalStates.launcherOpen) {
                         if (input) input.text = "";
-                        focusTimer.start();
+                        if (!PhoneConfig.enabled) focusTimer.start();
                     } else {
                         if (input) input.text = "";
+                        if (PhoneConfig.enabled && OnScreenKeyboard.visible) OnScreenKeyboard.hide();
                     }
                 }
             }

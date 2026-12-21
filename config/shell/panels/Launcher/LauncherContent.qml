@@ -148,6 +148,15 @@ Rectangle {
         target: GlobalStates
     }
 
+    // hyprphone: a tap anywhere on the drawer that no control takes (the padding around
+    // the search field, the gaps in the grid) must not reach the close-on-outside-tap area
+    // behind it, which closed the drawer when the search pill was tapped off its text line
+    MouseArea {
+        anchors.fill: parent
+        z: -1
+        onClicked: {}
+    }
+
     // hyprphone: drawer handle, like Android's app drawer
     Rectangle {
         visible: PhoneConfig.enabled
