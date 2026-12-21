@@ -37,10 +37,28 @@ The QML edge strips live in `config/shell/panels/Gestures/` and work without plu
 - `config/shell/panels/QuickSettings/QuickSettingsPanel.qml`, `panels/NotificationCenter/NotificationCenterPanel.qml` — full-bleed panels with zero gaps on phones.
 - `config/shell/panels/Launcher/Launcher.qml`, `LauncherContent.qml` — edge-to-edge 80% height bottom sheet, 4-column app grid with adaptive cell width.
 - `config/shell/panels/Gestures/` + `shell.qml` — invisible edge gesture strips (Back, keyboard toggle).
+- `config/shell/panels/Settings/Settings.qml`, `widgets/PhoneNavList.qml` — Settings fills the screen below the status bar; the nav rail becomes a full-width category list, a category opens full screen with a back button (Back gesture / Escape returns to the list); network/Bluetooth details take the whole width.
+- `config/shell/panels/SystemMonitor/` — full-screen window, top-level pages as tabs, stacked overview header, narrower process table (no User column).
+- `config/shell/panels/Dashboard/DashboardContent.qml`, `DashCalendar.qml` — tabs on top, calendar above the clock card.
+- `config/shell/panels/Session/SessionContent.qml`, `panels/QuickActions/QuickActionsContent.qml`, `panels/Overview/Overview.qml` — power buttons, tool bar and workspace previews sized to the screen width.
+- `config/shell/panels/WallpaperSelector/` — near full-screen, icon-only rail, 2-column grid, details replace the grid.
+- Settings pages (Audio, System, headers) — subtitles wrap; label + control rows put the controls on their own line on phones.
 - `config/nandoroid/config.json` — phone preset: compact status bar (status icons / clock / battery), dock disabled, desktop clock/widgets/cava off, onboarding skipped.
 - `config/hypr/` — Lua config: auto-scaled monitor, touch workspace swipe, hyprgrass gesture map, shell autostart, hardware key binds, layer rules.
 - `scripts/hyprphone-keyboard.sh` — wvkbd toggle (`wvkbd-mobintl` or `wvkbd`, `-L 200`), installed to `~/.local/bin/hyprphone-keyboard`.
 - `install.sh` — non-interactive Arch ARM installer: package installs via `pacman` with AUR helper fallback, every package failure is non-fatal and reported; timestamped backups under `~/.local/state/hyprphone/backups/`; preserves `~/.config/nandoroid/config.json` and `user_persistence.lua`; injects into an existing `hyprland.lua` via a marked block.
+
+## Layout preview (no phone needed)
+
+`tests/render/render.sh` renders this checkout at the phone's 1440x3168 x3 (480x1056 logical) in a headless sway inside an Ubuntu 26.04 chroot (Qt 6.10, Quickshell built from source) and saves screenshots:
+
+```bash
+sudo tests/render/render.sh setup
+sudo tests/render/render.sh start
+sudo OUT=shots tests/render/render.sh shot after settings settings2 monitor0 dashboard session
+```
+
+Hyprland itself needs a GPU render node, so the preview uses sway; Hyprland window rules are emulated and Hyprland IPC data (monitors, workspaces) is absent.
 
 ## Uninstall
 

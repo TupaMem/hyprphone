@@ -189,9 +189,14 @@ Item {
         function onFetchFinished() { globalNaiveFilteredModel.refresh(); }
     }
 
-    // Responsive sizing
-    width: Math.min(1380 * Appearance.effectiveScale, (parent ? parent.width : 1500) * 0.95)
-    height: Math.min(840 * Appearance.effectiveScale, (parent ? parent.height : 900) * 0.85)
+    // Responsive sizing (hyprphone: nearly the whole screen below the status bar)
+    readonly property bool phoneLayout: PhoneConfig.enabled
+    width: phoneLayout
+        ? (parent ? parent.width : 480) - 16 * Appearance.effectiveScale
+        : Math.min(1380 * Appearance.effectiveScale, (parent ? parent.width : 1500) * 0.95)
+    height: phoneLayout
+        ? (parent ? parent.height : 960) - Appearance.sizes.statusBarHeightCurrent - 16 * Appearance.effectiveScale
+        : Math.min(840 * Appearance.effectiveScale, (parent ? parent.height : 900) * 0.85)
     
     implicitWidth: width
     implicitHeight: height
@@ -215,7 +220,8 @@ Item {
     // Selection state for right sidebar
     property var selectedWallpaper: null
     property bool showDetails: (liveMode && liveBackendIndex === 1) || (!liveMode && selectedWallpaper !== null)
-    property bool sidebarExpanded: true
+    // Hyprphone: icon-only rail by default, the menu button still expands it
+    property bool sidebarExpanded: !PhoneConfig.enabled
 
     // Popup state management
     property alias targetPopupVisible: targetPopup.visible
@@ -537,6 +543,8 @@ Item {
                     mainSelector: mainSelector
                     naiveFilteredModel: globalNaiveFilteredModel
                     favModel: globalFavModel
+                    // Hyprphone: the details island replaces the grid instead of squeezing it
+                    visible: !(mainSelector.phoneLayout && mainSelector.showDetails)
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                 }
@@ -546,6 +554,7 @@ Item {
                     mainSelector: mainSelector
                     Layout.fillHeight: true
                     Layout.preferredWidth: mainSelector.showDetails ? 320 * Appearance.effectiveScale : 0
+                    Layout.fillWidth: mainSelector.phoneLayout && mainSelector.showDetails
                 }
             }
         }

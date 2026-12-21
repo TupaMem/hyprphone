@@ -67,6 +67,7 @@ Flickable {
 
         // ── Header ──
         ColumnLayout {
+            Layout.fillWidth: true
             spacing: 4 * Appearance.effectiveScale
             visible: !root.isOnboarding
             StyledText {
@@ -79,6 +80,8 @@ Flickable {
             StyledText {
                 text: I18nService.tr("Personalize your desktop and lock screen.")
                 font.pixelSize: Appearance.font.pixelSize.normal
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
                 color: Appearance.colors.colSubtext
             }
         }

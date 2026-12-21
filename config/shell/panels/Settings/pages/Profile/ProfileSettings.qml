@@ -23,6 +23,7 @@ Flickable {
 
         // ── Header ──
         ColumnLayout {
+            Layout.fillWidth: true
             spacing: 4 * Appearance.effectiveScale
             StyledText {
                 text: I18nService.tr("Profile")
@@ -34,6 +35,8 @@ Flickable {
             StyledText {
                 text: I18nService.tr("Avatar, display name, hostname, and configuration presets.")
                 font.pixelSize: Appearance.font.pixelSize.normal
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
                 color: Appearance.colors.colSubtext
             }
         }

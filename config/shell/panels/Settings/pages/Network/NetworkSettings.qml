@@ -134,6 +134,8 @@ Item {
                         return ""
                     }
                     font.pixelSize: Appearance.font.pixelSize.normal
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
                     color: Appearance.colors.colSubtext
                 }
             }

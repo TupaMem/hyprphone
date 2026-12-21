@@ -34,6 +34,7 @@ Flickable {
 
         // ── Header ──
         ColumnLayout {
+            Layout.fillWidth: true
             spacing: 4 * Appearance.effectiveScale
             StyledText {
                 text: I18nService.tr("System")
@@ -45,6 +46,8 @@ Flickable {
             StyledText {
                 text: I18nService.tr("Date & time, language, storage paths, performance, and system behavior.")
                 font.pixelSize: Appearance.font.pixelSize.normal
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
                 color: Appearance.colors.colSubtext
             }
         }

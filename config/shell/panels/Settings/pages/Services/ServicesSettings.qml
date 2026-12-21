@@ -36,6 +36,7 @@ Flickable {
 
         // ── Header ──
         ColumnLayout {
+            Layout.fillWidth: true
             spacing: 4 * Appearance.effectiveScale
             StyledText {
                 text: I18nService.tr("Services")
@@ -47,6 +48,8 @@ Flickable {
             StyledText {
                 text: I18nService.tr("Configure global system services and data providers.")
                 font.pixelSize: Appearance.font.pixelSize.normal
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
                 color: Appearance.colors.colSubtext
             }
         }

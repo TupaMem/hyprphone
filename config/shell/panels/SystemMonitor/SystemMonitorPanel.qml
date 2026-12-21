@@ -31,9 +31,12 @@ Scope {
 
         title: "System Monitor"
 
-        // Default native window size
-        implicitWidth: Math.min(1100 * Appearance.effectiveScale, Appearance.sizes.screen.width * 0.75)
-        implicitHeight: Math.min(820 * Appearance.effectiveScale, Appearance.sizes.screen.height * 0.85)
+        // Default native window size (hyprphone: whole screen below the status bar)
+        readonly property bool phoneLayout: PhoneConfig.enabled
+        implicitWidth: phoneLayout ? Appearance.sizes.screen.width : Math.min(1100 * Appearance.effectiveScale, Appearance.sizes.screen.width * 0.75)
+        implicitHeight: phoneLayout
+            ? Appearance.sizes.screen.height - Appearance.sizes.statusBarHeightCurrent
+            : Math.min(820 * Appearance.effectiveScale, Appearance.sizes.screen.height * 0.85)
 
         // Main Panel Background
         StyledRectangularShadow {
@@ -92,6 +95,8 @@ Scope {
                         spacing: 8 * Appearance.effectiveScale
 
                         RippleButton {
+                            // Hyprphone: no side rail on phones, pages are tabs
+                            visible: !panelWindow.phoneLayout
                             Layout.alignment: Qt.AlignVCenter
                             implicitWidth: 48 * Appearance.effectiveScale
                             implicitHeight: 48 * Appearance.effectiveScale
@@ -135,6 +140,23 @@ Scope {
                     }
                 }
 
+                // Hyprphone: top-level pages as tabs instead of the side rail
+                StyledTabBar {
+                    id: phoneTabs
+                    visible: panelWindow.phoneLayout
+                    Layout.fillWidth: true
+                    showIcon: true
+                    iconOnTop: false
+                    readonly property var pages: [
+                        { name: I18nService.tr("Performance"), icon: "monitoring", stackIndex: 0 },
+                        { name: I18nService.tr("Battery"), icon: "battery_charging_full", stackIndex: 1 },
+                        { name: I18nService.tr("Processes"), icon: "list", stackIndex: 2 }
+                    ].filter(p => p.stackIndex !== 1 || Battery.available)
+                    tabModel: pages
+                    currentTab: Math.max(0, pages.findIndex(p => p.stackIndex === GlobalStates.systemMonitorIndex))
+                    onTabClicked: (index) => GlobalStates.systemMonitorIndex = pages[index].stackIndex
+                }
+
                 // ── Main Content Area (Sidebar + Pages) ──
                 RowLayout {
                     Layout.fillWidth: true
@@ -143,6 +165,7 @@ Scope {
                     
                     // Side Navigation (Matching SettingsSidebar style)
                     SystemMonitorSidebar {
+                        visible: !panelWindow.phoneLayout
                         expanded: root.sidebarExpanded
                     }
                 

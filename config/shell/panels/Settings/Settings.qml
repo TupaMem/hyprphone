@@ -23,6 +23,17 @@ Scope {
     property int currentResultIndex: 0
     property string lastQuery: ""
 
+    // Hyprphone: on a narrow portrait screen the nav rail becomes a full-width
+    // category list; tapping a category opens the page full screen with a back
+    // button in the header (Android Settings style).
+    readonly property bool phoneLayout: PhoneConfig.enabled
+    property bool phonePageOpen: false
+
+    function openPhonePage(index) {
+        GlobalStates.settingsPageIndex = index;
+        root.phonePageOpen = true;
+    }
+
     function navigateToResult(index) {
         if (searchResults.length === 0) return;
         if (index < 0) index = searchResults.length - 1;
@@ -30,6 +41,7 @@ Scope {
         
         currentResultIndex = index;
         let result = searchResults[index];
+        root.phonePageOpen = true;
         
         const targetPage = result.pageIndex;
         const query = result.matchedString || lastQuery;
@@ -54,6 +66,7 @@ Scope {
             const jump = SearchRegistry.pendingJump;
             SearchRegistry.pendingJump = null;
             if (!jump || jump.pageIndex === undefined) return;
+            root.phonePageOpen = true;
             if (GlobalStates.settingsPageIndex === jump.pageIndex) {
                 SearchRegistry.currentSearch = "";
                 SearchRegistry.currentSearch = jump.query;
@@ -73,9 +86,12 @@ Scope {
 
         color: "transparent"
 
-        // Since it's a real window, it defaults to a reasonable size:
-        implicitWidth: Math.min(1100 * Appearance.effectiveScale, screen.width * 0.85)
-        implicitHeight: Math.min(800 * Appearance.effectiveScale, screen.height * 0.8)
+        // Since it's a real window, it defaults to a reasonable size.
+        // Hyprphone: the whole screen below the status bar.
+        implicitWidth: root.phoneLayout ? screen.width : Math.min(1100 * Appearance.effectiveScale, screen.width * 0.85)
+        implicitHeight: root.phoneLayout
+            ? screen.height - Appearance.sizes.statusBarHeightCurrent
+            : Math.min(800 * Appearance.effectiveScale, screen.height * 0.8)
 
         onVisibleChanged: {
             if (!visible) {
@@ -96,7 +112,12 @@ Scope {
                     SearchRegistry.currentSearch = ""; // Clear active search to allow re-triggering the same query next time
                     searchInput.text = ""; // Reset search text
                     searchInput.hasNoResults = false;
+                    root.phonePageOpen = false;
                 }
+            }
+            // Any page jump while open (search, Profile, other panels) shows the page.
+            function onSettingsPageIndexChanged() {
+                if (GlobalStates.settingsOpen) root.phonePageOpen = true;
             }
         }
 
@@ -116,7 +137,11 @@ Scope {
             anchors.fill: parent
 
             focus: visible
-            Keys.onEscapePressed: GlobalStates.settingsOpen = false
+            // Back (edge swipe sends Escape) goes to the category list first on phones.
+            Keys.onEscapePressed: {
+                if (root.phoneLayout && root.phonePageOpen) root.phonePageOpen = false;
+                else GlobalStates.settingsOpen = false;
+            }
 
             color: Appearance.colors.colLayer0
             radius: Appearance.rounding.panel
@@ -144,13 +169,32 @@ Scope {
                         anchors.rightMargin: 0
                         spacing: 8 * Appearance.effectiveScale
 
+                        // Hyprphone: back to the category list
                         RippleButton {
+                            visible: root.phoneLayout && root.phonePageOpen
                             Layout.alignment: Qt.AlignVCenter
                             implicitWidth: 48 * Appearance.effectiveScale
                             implicitHeight: 48 * Appearance.effectiveScale
                             buttonRadius: 24 * Appearance.effectiveScale
                             colBackground: "transparent"
-                            onClicked: GlobalStates.settingsPageIndex = 9
+                            onClicked: root.phonePageOpen = false
+
+                            MaterialSymbol {
+                                anchors.centerIn: parent
+                                text: "arrow_back"
+                                iconSize: 24 * Appearance.effectiveScale
+                                color: Appearance.colors.colOnLayer0
+                            }
+                        }
+
+                        RippleButton {
+                            visible: !(root.phoneLayout && root.phonePageOpen)
+                            Layout.alignment: Qt.AlignVCenter
+                            implicitWidth: 48 * Appearance.effectiveScale
+                            implicitHeight: 48 * Appearance.effectiveScale
+                            buttonRadius: 24 * Appearance.effectiveScale
+                            colBackground: "transparent"
+                            onClicked: root.openPhonePage(9)
 
                             Image {
                                 id: headerAvatar
@@ -203,7 +247,7 @@ Scope {
                             // content area's left edge. It stays put when the sub
                             // sidebar island opens, so it never shrinks.
                             // 16 margin + 48 avatar + 8 spacing are to its left.
-                            Layout.leftMargin: Math.max(0, sidebar.width + 12 * Appearance.effectiveScale - 72 * Appearance.effectiveScale)
+                            Layout.leftMargin: root.phoneLayout ? 0 : Math.max(0, sidebar.width + 12 * Appearance.effectiveScale - 72 * Appearance.effectiveScale)
                             radius: height / 2
                             color: Appearance.colors.colLayer1 // Using colLayer1 for search as it sits on colLayer0
                             
@@ -335,6 +379,7 @@ Scope {
 
                     SettingsSidebar {
                         id: sidebar
+                        visible: !root.phoneLayout
                         Layout.fillHeight: true
                         Layout.rightMargin: 12 * Appearance.effectiveScale
                         currentIndex: GlobalStates.settingsPageIndex
@@ -386,14 +431,37 @@ Scope {
 
                     Rectangle {
                         id: mainCard
+                        // Hyprphone: details islands take the whole width instead.
+                        visible: !(root.phoneLayout && (netDetailsCard.visible || btDetailsCard.visible))
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         color: Appearance.colors.colLayer1
                         radius: 28 * Appearance.effectiveScale
 
+                        PhoneNavList {
+                            id: phoneNavList
+                            anchors.fill: parent
+                            anchors.topMargin: 8 * Appearance.effectiveScale
+                            visible: root.phoneLayout && !root.phonePageOpen
+                            currentIndex: -1
+                            model: [
+                                { name: I18nService.tr("Network"), icon: "wifi", description: I18nService.tr("Wi-Fi, Ethernet") },
+                                { name: I18nService.tr("Bluetooth"), icon: "bluetooth", description: I18nService.tr("Devices, pairing") },
+                                { name: I18nService.tr("Audio"), icon: "volume_up", description: I18nService.tr("Output, input, system sounds") },
+                                { name: I18nService.tr("Display"), icon: "monitor", description: I18nService.tr("Scaling, night light") },
+                                { name: I18nService.tr("Customize"), icon: "palette", description: I18nService.tr("Wallpaper, colors, status bar") },
+                                { name: I18nService.tr("Widgets"), icon: "widgets", description: I18nService.tr("Desktop widgets") },
+                                { name: I18nService.tr("System"), icon: "settings_applications", description: I18nService.tr("Date & time, language, power") },
+                                { name: I18nService.tr("Services"), icon: "cloud", description: I18nService.tr("Weather, media, search") },
+                                { name: I18nService.tr("About"), icon: "info", description: I18nService.tr("Shell and system information") }
+                            ]
+                            onItemClicked: (index) => root.openPhonePage(index)
+                        }
+
                         Item {
                             anchors.fill: parent
                             clip: true
+                            visible: !root.phoneLayout || root.phonePageOpen
 
                             // Keep-alive page loaders (end4-pC style):
                             // Each page is loaded on first visit and stays alive afterwards,
@@ -408,8 +476,8 @@ Scope {
                                     active: GlobalStates.settingsPageIndex === index || item !== null
                                     anchors.fill: parent
                                     anchors.bottomMargin: 24 * Appearance.effectiveScale
-                                    anchors.leftMargin: 24 * Appearance.effectiveScale
-                                    anchors.rightMargin: 0
+                                    anchors.leftMargin: (root.phoneLayout ? 16 : 24) * Appearance.effectiveScale
+                                    anchors.rightMargin: root.phoneLayout ? 4 * Appearance.effectiveScale : 0
                                     source: modelData.component
 
                                     readonly property bool isActive: GlobalStates.settingsPageIndex === index
@@ -467,7 +535,8 @@ Scope {
                     NetworkDetailsSidebar {
                         id: netDetailsCard
                         Layout.fillHeight: true
-                        Layout.leftMargin: netDetailsCard.width > 1 ? 12 * Appearance.effectiveScale : 0
+                        Layout.fillWidth: root.phoneLayout
+                        Layout.leftMargin: (netDetailsCard.width > 1 && !root.phoneLayout) ? 12 * Appearance.effectiveScale : 0
                         network: GlobalStates.networkDetailsTarget
                         onClosed: GlobalStates.closeNetworkDetails()
                     }
@@ -476,7 +545,8 @@ Scope {
                     BluetoothDeviceDetailsSidebar {
                         id: btDetailsCard
                         Layout.fillHeight: true
-                        Layout.leftMargin: btDetailsCard.width > 1 ? 12 * Appearance.effectiveScale : 0
+                        Layout.fillWidth: root.phoneLayout
+                        Layout.leftMargin: (btDetailsCard.width > 1 && !root.phoneLayout) ? 12 * Appearance.effectiveScale : 0
                         device: GlobalStates.bluetoothDetailsTarget
                         onClosed: GlobalStates.closeBluetoothDetails()
                     }

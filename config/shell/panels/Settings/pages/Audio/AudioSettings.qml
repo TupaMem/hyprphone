@@ -27,6 +27,7 @@ Flickable {
 
         // ── Header ──
         ColumnLayout {
+            Layout.fillWidth: true
             spacing: 4 * Appearance.effectiveScale
             StyledText {
                 text: I18nService.tr("Audio")
@@ -38,14 +39,18 @@ Flickable {
             StyledText {
                 text: I18nService.tr("Adjust volume levels and manage your audio input/output devices.")
                 font.pixelSize: Appearance.font.pixelSize.normal
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
                 color: Appearance.colors.colSubtext
             }
         }
 
-        // ── Input / Output columns ──
-        RowLayout {
+        // ── Input / Output columns ── (hyprphone: stacked on narrow screens)
+        GridLayout {
             Layout.fillWidth: true
-            spacing: 24 * Appearance.effectiveScale
+            columns: PhoneConfig.enabled ? 1 : 2
+            columnSpacing: 24 * Appearance.effectiveScale
+            rowSpacing: 24 * Appearance.effectiveScale
 
             // ══ Left column — Input ══
             ColumnLayout {

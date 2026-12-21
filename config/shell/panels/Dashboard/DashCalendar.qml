@@ -9,8 +9,11 @@ import QtQuick.Layouts
  * Dashboard Tab 0: Calendar (natural-height, square cells) + schedule summary
  * card (Now / Next today / Next / No schedule) + Pomodoro with arc ring.
  */
-RowLayout {
+GridLayout {
     id: root
+    // Hyprphone: calendar above the clock card on narrow portrait screens
+    readonly property bool phoneLayout: PhoneConfig.enabled
+    columns: phoneLayout ? 1 : 2
 
     // ── Calendar accent family (matches the Calendar rail button inactive state) ──
     readonly property color calContainer: Functions.ColorUtils.mix(Appearance.colors.colPrimaryContainer, Appearance.colors.colTertiaryContainer, 0.5)
@@ -194,7 +197,8 @@ RowLayout {
         return days[new Date(p[0], p[1] - 1, p[2]).getDay()];
     }
 
-    spacing: 12 * Appearance.effectiveScale
+    columnSpacing: 12 * Appearance.effectiveScale
+    rowSpacing: 12 * Appearance.effectiveScale
 
     TapHandler {
         onTapped: calWidget.closePopup()
@@ -203,15 +207,16 @@ RowLayout {
     // ── Left column: calendar card + separate schedule summary card ──
     // Calendar keeps its natural width; the pomodoro card fills the remaining space
     ColumnLayout {
-        Layout.fillWidth: false
+        Layout.fillWidth: root.phoneLayout
         Layout.preferredWidth: root._calendarCardWidth
-        Layout.fillHeight: true
+        Layout.fillHeight: !root.phoneLayout
         spacing: 12 * Appearance.effectiveScale
 
         // Calendar card (always 6 rows → stable height across 5/6-row months)
         Rectangle {
             Layout.fillWidth: true
-            Layout.fillHeight: true
+            Layout.fillHeight: !root.phoneLayout
+            Layout.preferredHeight: calWidget.implicitHeight + 24 * Appearance.effectiveScale
             color: Appearance.m3colors.m3surfaceContainerHigh
             radius: Appearance.rounding.normal
 

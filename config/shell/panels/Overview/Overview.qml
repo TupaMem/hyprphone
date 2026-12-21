@@ -20,7 +20,16 @@ Rectangle {
     id: standardOverviewRoot
     
     // --- Layout Properties ---
-    readonly property real scale: Config.options.overview.scale * Appearance.effectiveScale
+    readonly property real configScale: Config.options.overview.scale * Appearance.effectiveScale
+    // Hyprphone: shrink the workspace previews until the grid fits the screen width
+    readonly property real scale: {
+        if (!PhoneConfig.enabled || !currentScreen) return configScale;
+        const logicalW = currentScreen.width; // Quickshell screens are in logical px
+        const avail = currentScreen.width - 28 * Appearance.effectiveScale - 24 * Appearance.effectiveScale
+            - (columns - 1) * workspaceSpacing - columns * workspacePadding;
+        const fit = avail / Math.max(1, columns * logicalW);
+        return Math.max(0.05, Math.min(configScale, fit));
+    }
     readonly property int rows: Config.options.overview.rows
     readonly property int columns: Config.options.overview.columns
     readonly property int workspacesShown: rows * columns
@@ -111,13 +120,13 @@ Rectangle {
 
     // --- Workspace Dimensions ---
     readonly property real workspaceImplicitWidth: {
-        if (!monitorData) return 200;
+        if (!monitorData) return currentScreen ? Math.round(currentScreen.width * scale) : 200;
         const width = (monitorData.transform % 2 === 1) ? (monitor?.height || 1920) : (monitor?.width || 1920);
         return Math.max(0, Math.round((width / (monitorData.scale || 1.0)) * scale));
     }
 
     readonly property real workspaceImplicitHeight: {
-        if (!monitorData) return 150;
+        if (!monitorData) return currentScreen ? Math.round(currentScreen.height * scale) : 150;
         const height = (monitorData.transform % 2 === 1) ? (monitor?.width || 1080) : (monitor?.height || 1080);
         return Math.max(0, Math.round((height / (monitorData.scale || 1.0)) * scale));
     }

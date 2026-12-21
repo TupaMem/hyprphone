@@ -38,6 +38,18 @@ grep -q 'EdgeGestures' "$REPO/config/shell/shell.qml"
 grep -q 'singleton PhoneConfig' "$REPO/config/shell/core/qmldir"
 echo "ok:   phone patches wired"
 
+# Phone window layouts: full-screen single-pane windows instead of desktop sidebars.
+grep -q 'PhoneNavList 1.0 PhoneNavList.qml' "$REPO/config/shell/widgets/qmldir"
+grep -q 'PhoneNavList {' "$REPO/config/shell/panels/Settings/Settings.qml"
+grep -q 'phonePageOpen' "$REPO/config/shell/panels/Settings/Settings.qml"
+grep -q 'phoneTabs' "$REPO/config/shell/panels/SystemMonitor/SystemMonitorPanel.qml"
+grep -q 'phoneLayout' "$REPO/config/shell/panels/Dashboard/DashboardContent.qml"
+grep -q 'phoneLayout' "$REPO/config/shell/panels/Dashboard/DashCalendar.qml"
+grep -q 'phoneFit' "$REPO/config/shell/panels/Session/SessionContent.qml"
+grep -q 'btnSize' "$REPO/config/shell/panels/QuickActions/QuickActionsContent.qml"
+grep -q 'phoneLayout' "$REPO/config/shell/panels/WallpaperSelector/WallpaperSelectorContent.qml"
+echo "ok:   phone window layouts wired"
+
 # Hyprland 0.55+ removed these; keep them from creeping back in.
 ! grep -rq 'workspace_swipe' "$REPO/config/hypr"
 ! grep -rq 'vfr' "$REPO/config/hypr"
@@ -50,11 +62,20 @@ if command -v qmlformat >/dev/null 2>&1; then
     for f in panels/Gestures/EdgeStrip.qml panels/Gestures/EdgeGestures.qml \
              panels/Launcher/Launcher.qml panels/Launcher/LauncherContent.qml \
              panels/QuickSettings/QuickSettingsPanel.qml \
-             panels/NotificationCenter/NotificationCenterPanel.qml shell.qml; do
+             panels/NotificationCenter/NotificationCenterPanel.qml shell.qml \
+             widgets/PhoneNavList.qml panels/Settings/Settings.qml \
+             panels/SystemMonitor/SystemMonitorPanel.qml \
+             panels/SystemMonitor/pages/OverviewPage.qml panels/SystemMonitor/pages/ProcessesPage.qml \
+             panels/Dashboard/DashboardContent.qml panels/Dashboard/DashCalendar.qml \
+             panels/Session/SessionContent.qml panels/QuickActions/QuickActionsContent.qml \
+             panels/Overview/Overview.qml panels/WallpaperSelector/WallpaperSelectorContent.qml \
+             panels/WallpaperSelector/WallSelHeader.qml panels/WallpaperSelector/WallSelGridIsland.qml \
+             panels/Settings/pages/Audio/AudioSettings.qml panels/Settings/pages/Audio/SysSounds.qml \
+             panels/Settings/pages/System/SysDateTime.qml panels/Settings/pages/System/SysScreenshot.qml; do
         qmlformat "$REPO/config/shell/$f" >/dev/null
     done
     # qmlformat chokes on pragma Singleton/ComponentBehavior; strip pragmas to parse.
-    TMPQ="$(mktemp)"
+    TMPQ="$(mktemp --suffix=.qml)"
     grep -v '^pragma ' "$REPO/config/shell/core/PhoneConfig.qml" > "$TMPQ"
     qmlformat "$TMPQ" >/dev/null
     rm -f "$TMPQ"

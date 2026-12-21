@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# Cloud/headless layout preview for hyprphone at the phone's resolution.
+#
+# Renders the shell from this checkout in a headless Wayland compositor and
+# saves screenshots, so window layouts can be checked without the phone.
+# Panel: 1440x3168 at scale 3 (OnePlus 13, see EidolonProject
+# profiles/device/oneplus-dodge.toml) = 480x1056 logical px.
+#
+# Needs root on a Debian/Ubuntu host with debootstrap. Everything lives in a
+# chroot (default /srv/hyprphone-render); nothing is installed on the host
+# beyond debootstrap. Hyprland needs a GPU render node, so the preview runs
+# under sway (wlroots headless + pixman). Hyprland IPC data (monitors,
+# workspaces) is therefore missing; window rules are emulated in sway.
+#
+#   sudo tests/render/render.sh setup          # once: chroot, Qt 6.10, Quickshell from source, fonts
+#   sudo tests/render/render.sh start          # sway + shell from this checkout
+#   sudo tests/render/render.sh shot NAME SCENE...   # e.g. shot after settings3 monitor0 dashboard session
+#   sudo tests/render/render.sh ipc TARGET FN  # any `quickshell ipc call`
+#
+# Scenes: home, settings (category list), settingsN (page N, 0-9), monitorN,
+# wallpaper, and any IPC target with open/close (dashboard, session,
+# launcher, quicksettings, notifications, overview, quickactions, spotlight).
+# Shots land in $OUT (default ./render-shots).
+set -euo pipefail
+
+R="${RENDER_ROOT:-/srv/hyprphone-render}"
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+OUT="${OUT:-$PWD/render-shots}"
+SUITE="${SUITE:-resolute}"   # Ubuntu 26.04: Qt 6.10
+MIRROR="${MIRROR:-http://archive.ubuntu.com/ubuntu}"
+QS_REPO="${QS_REPO:-https://github.com/quickshell-mirror/quickshell}"
+BAR=31   # status bar height in logical px (32 * effectiveScale)
+
+in_root() { chroot "$R" runuser -u phone -- env LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/user/1000 HOME=/home/phone \
+    WAYLAND_DISPLAY=wayland-1 QT_QPA_PLATFORM=wayland LIBGL_ALWAYS_SOFTWARE=1 "$@"; }
+
+mounts() {
+    for m in proc sys dev dev/pts; do mountpoint -q "$R/$m" || mount --bind "/$m" "$R/$m"; done
+    mountpoint -q "$R/dev/shm" || mount -t tmpfs tmpfs "$R/dev/shm"
+    chmod 1777 "$R/dev/shm"
+    cp /etc/resolv.conf "$R/etc/resolv.conf"
+}
+
+setup() {
+    command -v debootstrap >/dev/null || { echo "install debootstrap first"; exit 1; }
+    [ -e "/usr/share/debootstrap/scripts/$SUITE" ] || ln -s gutsy "/usr/share/debootstrap/scripts/$SUITE"
+    [ -d "$R/etc" ] || debootstrap --variant=minbase --components=main,universe "$SUITE" "$R" "$MIRROR"
+    mounts
+    echo "deb $MIRROR $SUITE main universe" > "$R/etc/apt/sources.list"
+    chroot "$R" env DEBIAN_FRONTEND=noninteractive bash -c 'apt-get update -qq && apt-get install -y -qq --no-install-recommends \
+        sway grim imagemagick jq python3 curl ca-certificates git cmake ninja-build g++ pkg-config \
+        fonts-noto-core fonts-noto-color-emoji fonts-jetbrains-mono libgl1-mesa-dri libegl-mesa0 libegl-dev libgl-dev \
+        qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-declarative-private-dev qt6-shadertools-dev \
+        qt6-wayland qt6-wayland-dev qt6-wayland-private-dev qt6-svg-plugins qt6-image-formats-plugins qt6-declarative-dev-tools \
+        qml6-module-qt5compat-graphicaleffects qml6-module-qtquick-shapes qml6-module-qtquick-effects qml6-module-qtquick-layouts \
+        qml6-module-qtquick-controls qml6-module-qtquick-window qml6-module-qt-labs-folderlistmodel qml6-module-qtcore \
+        qml6-module-qtqml-workerscript qml6-module-qtquick-templates qml6-module-qtmultimedia \
+        libwayland-dev wayland-protocols libdrm-dev libgbm-dev libcli11-dev libpipewire-0.3-dev libpam0g-dev \
+        libpolkit-agent-1-dev libpolkit-gobject-1-dev libglib2.0-dev libxkbcommon-dev libvulkan-dev glslang-tools spirv-tools libunwind-dev'
+    if [ ! -x "$R/usr/bin/quickshell" ]; then
+        [ -d "$R/opt/quickshell" ] || git clone --depth 1 "$QS_REPO" "$R/opt/quickshell"
+        chroot "$R" bash -c 'cd /opt/quickshell && cmake -GNinja -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCRASH_HANDLER=OFF -DX11=OFF -DUSE_JEMALLOC=OFF -DI3=OFF -DCMAKE_INSTALL_PREFIX=/usr && ninja -C build && ninja -C build install'
+    fi
+    local F="$R/usr/share/fonts/hyprphone"; mkdir -p "$F"
+    if ! ls "$F"/MaterialSymbolsRounded*.ttf >/dev/null 2>&1; then
+        curl -sSL -o "$F/MaterialSymbolsRounded.ttf" \
+            "https://raw.githubusercontent.com/google/material-design-icons/master/variablefont/MaterialSymbolsRounded%5BFILL,GRAD,opsz,wght%5D.ttf"
+    fi
+    if ! ls "$F"/GoogleSansFlex*.ttf >/dev/null 2>&1; then
+        local tmp; tmp="$(mktemp -d)"
+        git clone -q --depth 1 https://github.com/end-4/google-sans-flex.git "$tmp/gsf"
+        find "$tmp/gsf" -iname '*.ttf' -exec cp {} "$F/" \;
+        rm -rf "$tmp"
+    fi
+    chroot "$R" fc-cache -f >/dev/null
+    chroot "$R" bash -c 'id phone >/dev/null 2>&1 || useradd -m -u 1000 -s /bin/bash phone'
+    mkdir -p "$R/run/user/1000" "$R/home/phone/.config/sway" "$R/home/phone/Pictures/Wallpapers"
+    cat > "$R/home/phone/.config/sway/config" <<EOF
+output HEADLESS-1 mode 1440x3168 scale 3 position 0 0
+default_border none
+gaps inner 6
+gaps outer 10
+# Emulates the Hyprland rules in config/hypr/nandoroid/nandoroid.lua (float + centre below the bar)
+for_window [title="^(Settings|System Monitor|Welcome to NAnDoroid)$"] floating enable, move absolute position 0 $BAR
+EOF
+    for i in 1 2 3 4; do cp "$REPO/config/shell/assets/wallpapers/default_wallpaper.png" "$R/home/phone/Pictures/Wallpapers/sample_$i.png"; done
+    chroot "$R" chown -R phone:phone /home/phone /run/user/1000
+    chmod 700 "$R/run/user/1000"
+    echo "render root ready: $R"
+}
+
+deploy() {
+    local cfg="$R/home/phone/.config"
+    rm -rf "$cfg/quickshell/nandoroid"; mkdir -p "$cfg/quickshell" "$cfg/nandoroid"
+    cp -r "$REPO/config/shell" "$cfg/quickshell/nandoroid"
+    cp "$REPO/config/nandoroid/config.json" "$cfg/nandoroid/config.json"
+    # Preview-only IPC to jump straight to a Settings / System Monitor page.
+    python3 - "$cfg/quickshell/nandoroid/shell.qml" <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read()
+anchor = '    IpcHandler {\n        target: "settings"'
+s = s.replace(anchor, '''    IpcHandler {
+        target: "hpdebug"
+        function settingsPage(i: int): void { GlobalStates.settingsPageIndex = (i + 1) % 10; GlobalStates.settingsPageIndex = i }
+        function monitorPage(i: int): void { GlobalStates.systemMonitorIndex = i }
+    }
+
+''' + anchor, 1)
+open(p, 'w').write(s)
+PY
+    chroot "$R" chown -R phone:phone /home/phone
+}
+
+start() {
+    mounts
+    deploy
+    in_root bash -c 'pkill -x quickshell; pkill -x sway; sleep 1; cd ~
+        WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 nohup sway > /tmp/sway.log 2>&1 &
+        sleep 4; nohup quickshell -c nandoroid > /tmp/qs.log 2>&1 & sleep 12' || true
+    grep -E "ERROR|caused by" "$R/tmp/qs.log" | grep -v "HyprlandData\|CustomIcon\|pipewire" | head || true
+}
+
+ipc() { in_root quickshell -c nandoroid ipc call "$@" >/dev/null 2>&1 || true; }
+
+shot() {
+    local name="$1"; shift
+    mkdir -p "$OUT" "$R/tmp/shots"; chmod 777 "$R/tmp/shots"
+    for sc in "$@"; do
+        case "$sc" in
+            home) ;;
+            settings) ipc settings open_direct ;;
+            settings[0-9]) ipc settings open_direct; ipc hpdebug settingsPage "${sc#settings}" ;;
+            monitor[0-9]) ipc systemmonitor open_direct; ipc hpdebug monitorPage "${sc#monitor}" ;;
+            wallpaper) ipc wallpaper toggle ;;
+            *) ipc "$sc" open ;;
+        esac
+        sleep "${WAIT:-3}"
+        in_root grim -o HEADLESS-1 "/tmp/shots/${name}_$sc.png"
+        cp "$R/tmp/shots/${name}_$sc.png" "$OUT/"
+        case "$sc" in
+            home) ;;
+            settings*) ipc settings close ;;
+            monitor*) ipc systemmonitor close ;;
+            wallpaper) ipc wallpaper toggle ;;
+            *) ipc "$sc" close ;;
+        esac
+        sleep 1
+    done
+    echo "shots in $OUT"
+}
+
+case "${1:-}" in
+    setup) setup ;;
+    start) start ;;
+    shot) shift; shot "$@" ;;
+    ipc) shift; ipc "$@" ;;
+    *) sed -n '2,25p' "$0"; exit 1 ;;
+esac

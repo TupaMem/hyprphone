@@ -518,7 +518,7 @@ Singleton {
 
         // Dashboard (Calendar panel redesign)
         property real dashboardWidth: PhoneConfig.enabled ? screen.width : Math.min(860 * scale, screen.width * 0.68)
-        property real dashboardHeight: PhoneConfig.enabled ? screen.height : Math.min(450 * scale, screen.height * 0.75)
+        property real dashboardHeight: PhoneConfig.enabled ? screen.height - statusBarHeightCurrent - 8 * scale : Math.min(450 * scale, screen.height * 0.75)
 
         // Context Menu
         property real contextMenuWidth: PhoneConfig.enabled ? screen.width * 0.7 : Math.min(220 * scale, screen.width * 0.15)

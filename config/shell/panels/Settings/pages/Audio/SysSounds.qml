@@ -159,18 +159,22 @@ ColumnLayout {
     // ── Notification Sound Card ──
     SegmentedWrapper {
         Layout.fillWidth: true
-        implicitHeight: Math.max(64 * Appearance.effectiveScale, notifRow.implicitHeight)
+        implicitHeight: Math.max(64 * Appearance.effectiveScale, notifRow.implicitHeight + (PhoneConfig.enabled ? 24 * Appearance.effectiveScale : 0))
         orientation: Qt.Vertical
         color: Appearance.m3colors.m3surfaceContainerHigh
 
-        RowLayout {
+        GridLayout {
             id: notifRow
+            columns: PhoneConfig.enabled ? 2 : 3
+            rowSpacing: 8 * Appearance.effectiveScale
             anchors.fill: parent
             anchors {
                 leftMargin: 16 * Appearance.effectiveScale
                 rightMargin: 16 * Appearance.effectiveScale
+                topMargin: PhoneConfig.enabled ? 12 * Appearance.effectiveScale : 0
+                bottomMargin: PhoneConfig.enabled ? 12 * Appearance.effectiveScale : 0
             }
-            spacing: 16 * Appearance.effectiveScale
+            columnSpacing: 16 * Appearance.effectiveScale
 
             MaterialSymbol { Layout.alignment: Qt.AlignVCenter; text: "notifications"; iconSize: 24 * Appearance.effectiveScale; color: Appearance.colors.colPrimary }
 
@@ -191,8 +195,9 @@ ColumnLayout {
             }
 
             RowLayout {
+                Layout.columnSpan: PhoneConfig.enabled ? 2 : 1
+                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                 spacing: 2 * Appearance.effectiveScale
-                Layout.alignment: Qt.AlignVCenter
 
                 SegmentedButton {
                     orientation: Qt.Horizontal
@@ -260,18 +265,22 @@ ColumnLayout {
             readonly property string kind: modelData.kind
             readonly property string soundPath: (Config.ready && Config.options.sounds) ? Config.options.sounds[kind] : ""
             Layout.fillWidth: true
-            implicitHeight: Math.max(64 * Appearance.effectiveScale, soundRow.implicitHeight)
+            implicitHeight: Math.max(64 * Appearance.effectiveScale, soundRow.implicitHeight + (PhoneConfig.enabled ? 24 * Appearance.effectiveScale : 0))
             orientation: Qt.Vertical
             color: Appearance.m3colors.m3surfaceContainerHigh
 
-            RowLayout {
+            GridLayout {
                 id: soundRow
+                columns: PhoneConfig.enabled ? 2 : 3
+                rowSpacing: 8 * Appearance.effectiveScale
                 anchors.fill: parent
                 anchors {
                     leftMargin: 16 * Appearance.effectiveScale
                     rightMargin: 16 * Appearance.effectiveScale
+                    topMargin: PhoneConfig.enabled ? 12 * Appearance.effectiveScale : 0
+                    bottomMargin: PhoneConfig.enabled ? 12 * Appearance.effectiveScale : 0
                 }
-                spacing: 16 * Appearance.effectiveScale
+                columnSpacing: 16 * Appearance.effectiveScale
 
                 MaterialSymbol { Layout.alignment: Qt.AlignVCenter; text: soundCard.modelData.icon; iconSize: 24 * Appearance.effectiveScale; color: Appearance.colors.colPrimary }
 
@@ -292,8 +301,9 @@ ColumnLayout {
                 }
 
                 RowLayout {
+                    Layout.columnSpan: PhoneConfig.enabled ? 2 : 1
+                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                     spacing: 2 * Appearance.effectiveScale
-                    Layout.alignment: Qt.AlignVCenter
 
                     SegmentedButton {
                         orientation: Qt.Horizontal

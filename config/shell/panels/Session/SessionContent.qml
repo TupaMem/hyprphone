@@ -33,10 +33,15 @@ Item {
         }
     }
 
-    readonly property real itemH: 160 * root.baseScale
-    readonly property real baseItemW: (itemH - 24 - 15) * root.baseScale
     readonly property real activeBonusW: 15 * root.baseScale
     readonly property real itemSp: 6 * root.baseScale
+    // Hyprphone: on a narrow screen size the five buttons to fit the width
+    readonly property real phoneItemW: (Appearance.sizes.screen.width - 32 * Appearance.effectiveScale
+        - 2 * 12 * root.baseScale - activeBonusW - (actions.length - 1) * itemSp) / actions.length
+    readonly property real desktopItemW: (160 * root.baseScale - 24 - 15) * root.baseScale
+    readonly property bool phoneFit: PhoneConfig.enabled && phoneItemW < desktopItemW
+    readonly property real baseItemW: phoneFit ? phoneItemW : desktopItemW
+    readonly property real itemH: phoneFit ? Math.max(96 * Appearance.effectiveScale, baseItemW * 1.3) : 160 * root.baseScale
     readonly property real contentW: actions.length * baseItemW + activeBonusW + (actions.length - 1) * itemSp
 
     StyledRectangularShadow {

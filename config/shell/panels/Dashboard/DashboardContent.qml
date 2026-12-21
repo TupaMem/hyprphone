@@ -36,6 +36,9 @@ Item {
     }
     readonly property int tabCount: 5
     readonly property int tabStripWidth: 78 * Appearance.effectiveScale // rail box + narrow side padding
+    // Hyprphone: tabs go on top as a horizontal bar, content takes the full width
+    readonly property bool phoneLayout: PhoneConfig.enabled
+    readonly property int phoneTabBarHeight: 64 * Appearance.effectiveScale
 
     // Per-tab M3 accent pairs (mirrors end4-pC group colors)
     readonly property var dashTabs: {
@@ -242,8 +245,9 @@ Item {
                     onTapped: GlobalStates.closeSubPopups()
                 }
 
-                Row {
+                Grid {
                     id: mainLayout
+                    columns: root.phoneLayout ? 1 : 2
                     anchors.fill: parent
                     // Inner padding (12px grid, same as content card gaps)
                     leftPadding: 12 * Appearance.effectiveScale
@@ -255,10 +259,10 @@ Item {
                     // ── Vertical Navigation Rail (end4-pC group rail style) ──
             Item {
                 id: tabStrip
-                width: root.tabStripWidth
+                width: root.phoneLayout ? root.panelWidth - 24 * Appearance.effectiveScale : root.tabStripWidth
                 // Row padding already offsets y by 12: subtract top+bottom padding
                 // so the strip exactly matches the content area (no double inset)
-                height: parent.height - 24 * Appearance.effectiveScale
+                height: root.phoneLayout ? root.phoneTabBarHeight : parent.height - 24 * Appearance.effectiveScale
 
                 // Scroll to change tab - restricted to tabStrip area
                 MouseArea {
@@ -273,7 +277,21 @@ Item {
                     }
                 }
 
+                StyledTabBar {
+                    visible: root.phoneLayout
+                    anchors.fill: parent
+                    showIcon: true
+                    iconOnTop: true
+                    tabModel: root.dashTabs
+                    currentTab: root.currentTab
+                    onTabClicked: (index) => {
+                        GlobalStates.closeSubPopups()
+                        root.currentTab = index
+                    }
+                }
+
                 DashGroupRail {
+                    visible: !root.phoneLayout
                     anchors.fill: parent
                     groups: root.dashTabs
                     current: root.currentTab
@@ -289,8 +307,12 @@ Item {
             Item {
                 id: contentArea
                 // panelWidth minus (leftPadding+rightPadding=24) minus tabStripWidth minus spacing(12)
-                width: root.panelWidth - 36 * Appearance.effectiveScale - root.tabStripWidth
-                height: root.panelHeight - 24 * Appearance.effectiveScale
+                width: root.phoneLayout
+                    ? root.panelWidth - 24 * Appearance.effectiveScale
+                    : root.panelWidth - 36 * Appearance.effectiveScale - root.tabStripWidth
+                height: root.phoneLayout
+                    ? root.panelHeight - 36 * Appearance.effectiveScale - root.phoneTabBarHeight
+                    : root.panelHeight - 24 * Appearance.effectiveScale
 
                 // Tab 0: Calendar + Pomodoro
                 Loader {

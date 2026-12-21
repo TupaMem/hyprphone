@@ -78,9 +78,12 @@ Item {
         spacing: 16 * Appearance.effectiveScale
 
         // ── Toolbar Header (Matching NANDoroid Settings Page Style) ──
-        RowLayout {
+        // Hyprphone: search goes under the title on narrow screens
+        GridLayout {
             Layout.fillWidth: true
-            spacing: 16 * Appearance.effectiveScale
+            columns: PhoneConfig.enabled ? 1 : 3
+            columnSpacing: 16 * Appearance.effectiveScale
+            rowSpacing: 12 * Appearance.effectiveScale
 
             ColumnLayout {
                 spacing: 4 * Appearance.effectiveScale
@@ -100,11 +103,12 @@ Item {
                 }
             }
 
-            Item { Layout.fillWidth: true }
+            Item { Layout.fillWidth: true; visible: !PhoneConfig.enabled }
 
             // Search Box (matching NANDoroid Settings search pill, 100% vertically aligned)
             Rectangle {
                 Layout.preferredWidth: 260 * Appearance.effectiveScale
+                Layout.fillWidth: PhoneConfig.enabled
                 Layout.preferredHeight: 40 * Appearance.effectiveScale
                 radius: 20 * Appearance.effectiveScale
                 color: Appearance.colors.colLayer2
@@ -162,13 +166,14 @@ Item {
         Rectangle {
             visible: !SystemData.isDgopAvailable
             Layout.fillWidth: true
-            implicitHeight: 36 * Appearance.effectiveScale
+            implicitHeight: Math.max(36 * Appearance.effectiveScale, noticeRow.implicitHeight + 16 * Appearance.effectiveScale)
             color: Functions.ColorUtils.applyAlpha(Appearance.colors.colWarning, 0.1)
             radius: 10 * Appearance.effectiveScale
             border.color: Functions.ColorUtils.applyAlpha(Appearance.colors.colWarning, 0.3)
             border.width: 1
 
             RowLayout {
+                id: noticeRow
                 anchors.fill: parent
                 anchors.leftMargin: 12 * Appearance.effectiveScale
                 anchors.rightMargin: 12 * Appearance.effectiveScale
@@ -182,6 +187,7 @@ Item {
                 StyledText {
                     text: I18nService.tr("Using native Linux 'ps' fallback. Install 'dgop' for enhanced real-time 1-second CPU deltas.")
                     font.pixelSize: Appearance.font.pixelSize.smaller
+                    wrapMode: Text.WordWrap
                     color: Appearance.colors.colOnLayer1
                     Layout.fillWidth: true
                 }
@@ -200,11 +206,11 @@ Item {
                 anchors.rightMargin: 16 * Appearance.effectiveScale
                 spacing: 12 * Appearance.effectiveScale
 
-                HeaderItem { text: I18nService.tr("PID"); field: "pid"; Layout.preferredWidth: 65 * Appearance.effectiveScale; alignment: Text.AlignLeft }
+                HeaderItem { text: I18nService.tr("PID"); field: "pid"; Layout.preferredWidth: (PhoneConfig.enabled ? 52 : 65) * Appearance.effectiveScale; alignment: Text.AlignLeft }
                 HeaderItem { text: I18nService.tr("Name"); field: "command"; Layout.fillWidth: true; alignment: Text.AlignLeft }
-                HeaderItem { text: I18nService.tr("CPU") + " (" + Math.round(SystemData.cpuUsage * 100) + "%)"; field: "cpu"; Layout.preferredWidth: 112 * Appearance.effectiveScale; alignment: Text.AlignRight }
-                HeaderItem { text: I18nService.tr("Memory") + " (" + Math.round(SystemData.memUsage * 100) + "%)"; field: "memoryKB"; Layout.preferredWidth: 128 * Appearance.effectiveScale; alignment: Text.AlignRight }
-                HeaderItem { text: I18nService.tr("User"); field: "username"; Layout.preferredWidth: 95 * Appearance.effectiveScale; alignment: Text.AlignRight }
+                HeaderItem { text: PhoneConfig.enabled ? I18nService.tr("CPU") : I18nService.tr("CPU") + " (" + Math.round(SystemData.cpuUsage * 100) + "%)"; field: "cpu"; Layout.preferredWidth: (PhoneConfig.enabled ? 64 : 112) * Appearance.effectiveScale; alignment: Text.AlignRight }
+                HeaderItem { text: PhoneConfig.enabled ? I18nService.tr("Memory") : I18nService.tr("Memory") + " (" + Math.round(SystemData.memUsage * 100) + "%)"; field: "memoryKB"; Layout.preferredWidth: (PhoneConfig.enabled ? 80 : 128) * Appearance.effectiveScale; alignment: Text.AlignRight }
+                HeaderItem { visible: !PhoneConfig.enabled; text: I18nService.tr("User"); field: "username"; Layout.preferredWidth: 95 * Appearance.effectiveScale; alignment: Text.AlignRight }
             }
         }
 
@@ -246,7 +252,7 @@ Item {
                     // PID Column
                     StyledText {
                         text: modelData.pid
-                        Layout.preferredWidth: 65 * Appearance.effectiveScale
+                        Layout.preferredWidth: (PhoneConfig.enabled ? 52 : 65) * Appearance.effectiveScale
                         color: isMenuOpen ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
                         font.pixelSize: Appearance.font.pixelSize.smaller
                     }
@@ -276,7 +282,7 @@ Item {
                     StyledText {
                         text: modelData.cpu.toFixed(1) + "%"
                         font.family: Appearance.font.family.numbers
-                        Layout.preferredWidth: 112 * Appearance.effectiveScale
+                        Layout.preferredWidth: (PhoneConfig.enabled ? 64 : 112) * Appearance.effectiveScale
                         horizontalAlignment: Text.AlignRight
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         font.weight: Font.Normal
@@ -290,7 +296,7 @@ Item {
                         readonly property real memMB: modelData.memoryKB / 1024
                         text: memMB >= 1024 ? (memMB / 1024).toFixed(2) + " GB" : memMB.toFixed(1) + " MB"
                         font.family: Appearance.font.family.numbers
-                        Layout.preferredWidth: 128 * Appearance.effectiveScale
+                        Layout.preferredWidth: (PhoneConfig.enabled ? 80 : 128) * Appearance.effectiveScale
                         horizontalAlignment: Text.AlignRight
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         font.weight: Font.Normal
@@ -299,6 +305,7 @@ Item {
 
                     // User Column
                     StyledText {
+                        visible: !PhoneConfig.enabled
                         text: modelData.username
                         Layout.preferredWidth: 95 * Appearance.effectiveScale
                         elide: Text.ElideRight

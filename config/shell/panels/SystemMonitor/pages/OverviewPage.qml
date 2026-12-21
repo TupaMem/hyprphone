@@ -16,6 +16,7 @@ Item {
 
     Flickable {
         anchors.fill: parent
+        contentWidth: width
         contentHeight: mainLayout.implicitHeight + (40 * Appearance.effectiveScale)
         clip: true
         
@@ -32,9 +33,12 @@ Item {
             spacing: 24 * Appearance.effectiveScale
 
             // --- Header Row (Title on Left, Stats on Right via justify-between) ---
-            RowLayout {
+            // Hyprphone: stats go under the title on narrow screens
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: 16 * Appearance.effectiveScale
+                columns: PhoneConfig.enabled ? 1 : 3
+                columnSpacing: 16 * Appearance.effectiveScale
+                rowSpacing: 8 * Appearance.effectiveScale
 
                 StyledText {
                     text: I18nService.tr("System Overview")
@@ -45,7 +49,7 @@ Item {
                     Layout.alignment: Qt.AlignVCenter
                 }
 
-                Item { Layout.fillWidth: true }
+                Item { Layout.fillWidth: true; visible: !PhoneConfig.enabled }
 
                 RowLayout {
                     spacing: 24 * Appearance.effectiveScale

@@ -282,7 +282,7 @@ ColumnLayout {
         SegmentedWrapper {
             id: pathCard
             Layout.fillWidth: true
-            implicitHeight: Math.max(64 * Appearance.effectiveScale, pathRow.implicitHeight)
+            implicitHeight: Math.max(64 * Appearance.effectiveScale, pathRow.implicitHeight + (PhoneConfig.enabled ? 24 * Appearance.effectiveScale : 0))
             orientation: Qt.Vertical
             color: Appearance.m3colors.m3surfaceContainerHigh
 
@@ -298,14 +298,18 @@ ColumnLayout {
                 onClicked: pathInput.forceActiveFocus()
             }
 
-            RowLayout {
+            GridLayout {
                 id: pathRow
+                columns: PhoneConfig.enabled ? 2 : 3
+                rowSpacing: 8 * Appearance.effectiveScale
                 anchors.fill: parent
                 anchors {
                     leftMargin: 16 * Appearance.effectiveScale
                     rightMargin: 16 * Appearance.effectiveScale
+                    topMargin: PhoneConfig.enabled ? 12 * Appearance.effectiveScale : 0
+                    bottomMargin: PhoneConfig.enabled ? 12 * Appearance.effectiveScale : 0
                 }
-                spacing: 16 * Appearance.effectiveScale
+                columnSpacing: 16 * Appearance.effectiveScale
 
                 MaterialSymbol {
                     text: "folder_open"
@@ -319,8 +323,11 @@ ColumnLayout {
                 }
 
                 StyledTextInput {
+                    Layout.columnSpan: PhoneConfig.enabled ? 2 : 1
+                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                     id: pathInput
                     Layout.preferredWidth: 250 * Appearance.effectiveScale
+                    Layout.fillWidth: PhoneConfig.enabled
                     inputRadius: 24
                     text: (Config.ready && Config.options.screenshot) ? Functions.FileUtils.shortenHomePath(Config.options.screenshot.savePath) : ""
                     placeholder: I18nService.tr("Enter screenshot directory path")
@@ -337,7 +344,7 @@ ColumnLayout {
         SegmentedWrapper {
             id: recordPathCard
             Layout.fillWidth: true
-            implicitHeight: Math.max(64 * Appearance.effectiveScale, recordPathRow.implicitHeight)
+            implicitHeight: Math.max(64 * Appearance.effectiveScale, recordPathRow.implicitHeight + (PhoneConfig.enabled ? 24 * Appearance.effectiveScale : 0))
             orientation: Qt.Vertical
             color: Appearance.m3colors.m3surfaceContainerHigh
 
@@ -353,14 +360,18 @@ ColumnLayout {
                 onClicked: recordPathInput.forceActiveFocus()
             }
 
-            RowLayout {
+            GridLayout {
                 id: recordPathRow
+                columns: PhoneConfig.enabled ? 2 : 3
+                rowSpacing: 8 * Appearance.effectiveScale
                 anchors.fill: parent
                 anchors {
                     leftMargin: 16 * Appearance.effectiveScale
                     rightMargin: 16 * Appearance.effectiveScale
+                    topMargin: PhoneConfig.enabled ? 12 * Appearance.effectiveScale : 0
+                    bottomMargin: PhoneConfig.enabled ? 12 * Appearance.effectiveScale : 0
                 }
-                spacing: 16 * Appearance.effectiveScale
+                columnSpacing: 16 * Appearance.effectiveScale
 
                 MaterialSymbol {
                     text: "videocam"
@@ -374,8 +385,11 @@ ColumnLayout {
                 }
 
                 StyledTextInput {
+                    Layout.columnSpan: PhoneConfig.enabled ? 2 : 1
+                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                     id: recordPathInput
                     Layout.preferredWidth: 250 * Appearance.effectiveScale
+                    Layout.fillWidth: PhoneConfig.enabled
                     inputRadius: 24
                     text: (Config.ready && Config.options.screenshot) ? Functions.FileUtils.shortenHomePath(Config.options.screenshot.recordPath) : ""
                     placeholder: I18nService.tr("Enter recording directory path")

@@ -180,6 +180,7 @@ Item {
 
             // ── Header ──
             ColumnLayout {
+                Layout.fillWidth: true
                 spacing: 4 * Appearance.effectiveScale
                 StyledText {
                     text: I18nService.tr("Display")
@@ -191,6 +192,8 @@ Item {
                 StyledText {
                     text: I18nService.tr("Configure your monitors, visual comfort, and layout.")
                     font.pixelSize: Appearance.font.pixelSize.normal
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
                     color: Appearance.colors.colSubtext
                 }
             }

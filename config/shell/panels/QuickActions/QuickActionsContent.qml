@@ -25,6 +25,9 @@ FocusScope {
     // Total height of the bar
     implicitHeight: 72 * Appearance.effectiveScale
     implicitWidth: backgroundRect.width
+    // Hyprphone: eleven buttons have to fit a ~480dp wide screen
+    readonly property bool phoneLayout: PhoneConfig.enabled
+    readonly property real btnSize: (phoneLayout ? 34 : 44) * Appearance.effectiveScale
 
     readonly property color barColor: "black"
 
@@ -193,8 +196,8 @@ FocusScope {
         color: root.barColor
         
         anchors.bottom: parent.bottom
-        height: 56 * Appearance.effectiveScale
-        width: layout.implicitWidth + (32 * Appearance.effectiveScale)
+        height: (root.phoneLayout ? 48 : 56) * Appearance.effectiveScale
+        width: layout.implicitWidth + ((root.phoneLayout ? 16 : 32) * Appearance.effectiveScale)
         anchors.horizontalCenter: parent.horizontalCenter
         
         radius: height / 2
@@ -224,8 +227,8 @@ FocusScope {
         Rectangle {
             id: tabHighlight
             
-            readonly property real buttonWidth: 44 * Appearance.effectiveScale
-            readonly property real buttonHeight: 44 * Appearance.effectiveScale
+            readonly property real buttonWidth: root.btnSize
+            readonly property real buttonHeight: root.btnSize
             
             property real animX1: 0
             property real animX2: 0
@@ -265,7 +268,7 @@ FocusScope {
         RowLayout {
             id: layout
             anchors.centerIn: parent
-            spacing: 8 * Appearance.effectiveScale
+            spacing: (root.phoneLayout ? 2 : 8) * Appearance.effectiveScale
             
             onXChanged: tabHighlight.updatePositions(false)
             
@@ -278,8 +281,8 @@ FocusScope {
                 Layout.preferredWidth: 1 * Appearance.effectiveScale
                 height: 32 * Appearance.effectiveScale
                 color: Appearance.m3colors.m3outlineVariant
-                Layout.leftMargin: 6 * Appearance.effectiveScale
-                Layout.rightMargin: 6 * Appearance.effectiveScale
+                Layout.leftMargin: (root.phoneLayout ? 2 : 6) * Appearance.effectiveScale
+                Layout.rightMargin: (root.phoneLayout ? 2 : 6) * Appearance.effectiveScale
             }
             
             ToolButton { idx: 3; iconName: "videocam"; tooltip: I18nService.tr("Record Region"); isHighlighted: ScreenRecord.active && ScreenRecord.recordingMode === 0; onClicked: executeItem(3) }
@@ -292,8 +295,8 @@ FocusScope {
                 Layout.preferredWidth: 1 * Appearance.effectiveScale
                 height: 32 * Appearance.effectiveScale
                 color: Appearance.m3colors.m3outlineVariant
-                Layout.leftMargin: 6 * Appearance.effectiveScale
-                Layout.rightMargin: 6 * Appearance.effectiveScale
+                Layout.leftMargin: (root.phoneLayout ? 2 : 6) * Appearance.effectiveScale
+                Layout.rightMargin: (root.phoneLayout ? 2 : 6) * Appearance.effectiveScale
             }
 
             ToolButton { idx: 7; iconName: "text_snippet"; tooltip: I18nService.tr("OCR (Text Recognition)"); onClicked: executeItem(7) }
@@ -309,10 +312,10 @@ FocusScope {
         property string tooltip: ""
         property bool isHighlighted: false
         
-        implicitWidth: 44 * Appearance.effectiveScale
-        implicitHeight: 44 * Appearance.effectiveScale
-        buttonRadius: 22 * Appearance.effectiveScale
-        iconSize: 24 * Appearance.effectiveScale
+        implicitWidth: root.btnSize
+        implicitHeight: root.btnSize
+        buttonRadius: root.btnSize / 2
+        iconSize: (root.phoneLayout ? 20 : 24) * Appearance.effectiveScale
         
         readonly property bool isFocused: root.currentIndex === idx && root.focus
         readonly property color activeColor: Appearance.m3colors.darkmode ? Appearance.colors.colNotchPrimary : Appearance.colors.colPrimaryContainer

@@ -71,7 +71,16 @@ import Quickshell.Io
                                 anchors.centerIn: parent
                                 spacing: 8 * Appearance.effectiveScale
                                 
+                                // Hyprphone: icon instead of the word, the search pill needs the room
+                                MaterialSymbol {
+                                    visible: PhoneConfig.enabled
+                                    text: GlobalStates.wallpaperSelectorTarget === "desktop" ? "wallpaper" : "lock"
+                                    iconSize: 22 * Appearance.effectiveScale
+                                    color: Appearance.colors.colOnLayer0
+                                }
+
                                 StyledText {
+                                    visible: !PhoneConfig.enabled
                                     text: GlobalStates.wallpaperSelectorTarget === "desktop" ? "Desktop" : "Lockscreen"
                                     font.pixelSize: Appearance.font.pixelSize.large
                                     font.family: Appearance.font.family.title

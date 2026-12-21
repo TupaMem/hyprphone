@@ -37,18 +37,22 @@ ColumnLayout {
     // Time Format Card
     SegmentedWrapper {
         Layout.fillWidth: true
-        implicitHeight: Math.max(64 * Appearance.effectiveScale, timeRow.implicitHeight)
+        implicitHeight: Math.max(64 * Appearance.effectiveScale, timeRow.implicitHeight + (PhoneConfig.enabled ? 24 * Appearance.effectiveScale : 0))
         orientation: Qt.Vertical
         color: Appearance.m3colors.m3surfaceContainerHigh
 
-        RowLayout {
+        GridLayout {
             id: timeRow
+            columns: PhoneConfig.enabled ? 2 : 3
+            rowSpacing: 8 * Appearance.effectiveScale
             anchors.fill: parent
             anchors {
                 leftMargin: 16 * Appearance.effectiveScale
                 rightMargin: 16 * Appearance.effectiveScale
+                topMargin: PhoneConfig.enabled ? 12 * Appearance.effectiveScale : 0
+                bottomMargin: PhoneConfig.enabled ? 12 * Appearance.effectiveScale : 0
             }
-            spacing: 16 * Appearance.effectiveScale
+            columnSpacing: 16 * Appearance.effectiveScale
 
             MaterialSymbol { text: "pace"; iconSize: 24 * Appearance.effectiveScale; color: Appearance.colors.colPrimary }
             StyledText {
@@ -58,6 +62,8 @@ ColumnLayout {
             }
 
             RowLayout {
+                Layout.columnSpan: PhoneConfig.enabled ? 2 : 1
+                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                 spacing: 2 * Appearance.effectiveScale
 
                 Repeater {
@@ -89,18 +95,22 @@ ColumnLayout {
     // Date Format Card
     SegmentedWrapper {
         Layout.fillWidth: true
-        implicitHeight: Math.max(64 * Appearance.effectiveScale, dateRow.implicitHeight)
+        implicitHeight: Math.max(64 * Appearance.effectiveScale, dateRow.implicitHeight + (PhoneConfig.enabled ? 24 * Appearance.effectiveScale : 0))
         orientation: Qt.Vertical
         color: Appearance.m3colors.m3surfaceContainerHigh
 
-        RowLayout {
+        GridLayout {
             id: dateRow
+            columns: PhoneConfig.enabled ? 2 : 3
+            rowSpacing: 8 * Appearance.effectiveScale
             anchors.fill: parent
             anchors {
                 leftMargin: 16 * Appearance.effectiveScale
                 rightMargin: 16 * Appearance.effectiveScale
+                topMargin: PhoneConfig.enabled ? 12 * Appearance.effectiveScale : 0
+                bottomMargin: PhoneConfig.enabled ? 12 * Appearance.effectiveScale : 0
             }
-            spacing: 16 * Appearance.effectiveScale
+            columnSpacing: 16 * Appearance.effectiveScale
 
             MaterialSymbol { text: "calendar_month"; iconSize: 24 * Appearance.effectiveScale; color: Appearance.colors.colPrimary }
             StyledText {
@@ -110,6 +120,8 @@ ColumnLayout {
             }
 
             RowLayout {
+                Layout.columnSpan: PhoneConfig.enabled ? 2 : 1
+                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                 spacing: 2 * Appearance.effectiveScale
 
                 Repeater {
@@ -141,18 +153,22 @@ ColumnLayout {
     // First Day of Week Card
     SegmentedWrapper {
         Layout.fillWidth: true
-        implicitHeight: Math.max(64 * Appearance.effectiveScale, weekRow.implicitHeight)
+        implicitHeight: Math.max(64 * Appearance.effectiveScale, weekRow.implicitHeight + (PhoneConfig.enabled ? 24 * Appearance.effectiveScale : 0))
         orientation: Qt.Vertical
         color: Appearance.m3colors.m3surfaceContainerHigh
 
-        RowLayout {
+        GridLayout {
             id: weekRow
+            columns: PhoneConfig.enabled ? 2 : 3
+            rowSpacing: 8 * Appearance.effectiveScale
             anchors.fill: parent
             anchors {
                 leftMargin: 16 * Appearance.effectiveScale
                 rightMargin: 16 * Appearance.effectiveScale
+                topMargin: PhoneConfig.enabled ? 12 * Appearance.effectiveScale : 0
+                bottomMargin: PhoneConfig.enabled ? 12 * Appearance.effectiveScale : 0
             }
-            spacing: 16 * Appearance.effectiveScale
+            columnSpacing: 16 * Appearance.effectiveScale
 
             MaterialSymbol { text: "calendar_view_day"; iconSize: 24 * Appearance.effectiveScale; color: Appearance.colors.colPrimary }
             StyledText {
@@ -162,6 +178,8 @@ ColumnLayout {
             }
 
             RowLayout {
+                Layout.columnSpan: PhoneConfig.enabled ? 2 : 1
+                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                 spacing: 2 * Appearance.effectiveScale
 
                 Repeater {

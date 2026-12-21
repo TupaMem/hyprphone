@@ -168,7 +168,7 @@ import Quickshell.Io
                         anchors.bottomMargin: 8 * Appearance.effectiveScale
                         opacity: mainSelector.lockSelectionDisabled ? 0.6 : 1
                         Behavior on opacity { NumberAnimation { duration: 200 } }
-                        cellWidth: width / (mainSelector.showDetails ? 3 : 4)
+                        cellWidth: width / (PhoneConfig.enabled ? 2 : (mainSelector.showDetails ? 3 : 4))
                         property bool hideText: mainSelector.wallhavenMode || mainSelector.naiveMode
                         cellHeight: cellWidth * 3/4 + (hideText ? (24 * Appearance.effectiveScale) : (40 * Appearance.effectiveScale))
                         clip: true; interactive: true
