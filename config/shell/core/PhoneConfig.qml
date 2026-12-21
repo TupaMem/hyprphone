@@ -24,4 +24,14 @@ Singleton {
 
     // Extra class scope: panels are full-bleed sheets instead of sidebars
     readonly property bool fullBleedSheets: true
+
+    // Front camera punch hole, top centre, in logical px (not scaled by the UI
+    // scale). OnePlus 13: LineageOS device/oneplus/dodge
+    // config_mainBuiltInDisplayCutout is a 84 px circle centred 80 px from the
+    // top, and Android's status bar there is 160 px; at Hyprland scale 3 that
+    // is a 28 px hole centred at y = 27 and a 53 px bar.
+    readonly property real cameraCutoutWidth: 28
+    readonly property real cameraCutoutBottom: 41
+    // Free space kept on both sides of the hole between workspace dots
+    readonly property real cameraCutoutPadding: 6
 }

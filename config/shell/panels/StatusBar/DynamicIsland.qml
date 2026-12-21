@@ -340,8 +340,12 @@ Item {
         // Waterdrop is 38px top-attached (6px stem + 28px ears + 4px
         // bottom pad); plain pill is 34px floating at y=3. Fixed heights
         // so switching styles or indicators never resizes the island.
-        y: isWaterdrop ? 0 : 3 * Appearance.effectiveScale
-        height: isWaterdrop ? 38 * Appearance.effectiveScale : 34 * Appearance.effectiveScale
+        // Hyprphone: tall enough to hide the front camera hole inside the pill.
+        readonly property real phoneHeight: PhoneConfig.cameraCutoutBottom + 4
+        y: isWaterdrop ? 0 : (PhoneConfig.enabled ? 1 : 3 * Appearance.effectiveScale)
+        height: PhoneConfig.enabled
+            ? Math.max(phoneHeight, (isWaterdrop ? 38 : 34) * Appearance.effectiveScale)
+            : (isWaterdrop ? 38 * Appearance.effectiveScale : 34 * Appearance.effectiveScale)
         radius: height / 2
         
         z: -1

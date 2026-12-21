@@ -12,7 +12,11 @@ RippleButton {
     
     property var app: null
     property bool selected: false
-    readonly property string subtitle: (app && app.subtitle) ? app.subtitle : ""
+    // hyprphone: app drawer shows the name only (the subtitle is the desktop id)
+    readonly property bool phoneLayout: PhoneConfig.enabled
+    readonly property string subtitle: (app && app.subtitle && (!phoneLayout || app.isPlugin)) ? app.subtitle : ""
+    readonly property real iconBox: (phoneLayout ? 60 : 56) * Appearance.effectiveScale
+    readonly property real iconGlyph: (noShape ? 44 : (phoneLayout ? 40 : 32)) * Appearance.effectiveScale
     // No-shape mode: bg goes transparent (NOT invisible, children must keep rendering).
     readonly property bool noShape: (Config.ready ? Config.options.search?.iconShape : "Square") === "None"
     
@@ -23,8 +27,8 @@ RippleButton {
     readonly property bool isPlugin: Boolean(app && app.isPlugin)
     readonly property string iconSource: isPlugin ? "" : Quickshell.iconPath(app ? app.icon : "application-x-executable", "image-missing")
 
-    width: 90 * Appearance.effectiveScale
-    height: 110 * Appearance.effectiveScale
+    width: (phoneLayout ? 100 : 90) * Appearance.effectiveScale
+    height: (phoneLayout ? 96 : 110) * Appearance.effectiveScale
     
     colBackground: root.selected ? Qt.alpha(Appearance.m3colors.m3primary, 0.1) : "transparent"
     buttonRadius: 12 * Appearance.effectiveScale
@@ -47,8 +51,8 @@ RippleButton {
         width: parent.width - 16 * Appearance.effectiveScale
         
         Item {
-            width: 56 * Appearance.effectiveScale
-            height: 56 * Appearance.effectiveScale
+            width: root.iconBox
+            height: root.iconBox
             anchors.horizontalCenter: parent.horizontalCenter
 
             MaterialShape {
@@ -63,8 +67,8 @@ RippleButton {
                     id: iconImg
                     source: app ? Quickshell.iconPath(app.icon || "application-x-executable", "image-missing") : ""
                     visible: app && !app.isPlugin && !app.emoji
-                    width: (root.noShape ? 44 : 32) * Appearance.effectiveScale
-                    height: (root.noShape ? 44 : 32) * Appearance.effectiveScale
+                    width: root.iconGlyph
+                    height: root.iconGlyph
                     anchors.centerIn: parent
                 }
 
@@ -105,7 +109,7 @@ RippleButton {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
-                font.pixelSize: Appearance.font.pixelSize.smaller
+                font.pixelSize: root.phoneLayout ? Appearance.font.pixelSize.small : Appearance.font.pixelSize.smaller
                 color: root.selected ? Appearance.m3colors.m3primary : Appearance.m3colors.m3onSurface
                 font.weight: root.selected ? Font.DemiBold : Font.Medium
             }

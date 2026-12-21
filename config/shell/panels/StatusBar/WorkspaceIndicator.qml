@@ -51,6 +51,14 @@ Item {
     // bar/wallpaper and dots must follow the sibling modules: onSurface
     // tones on solid pills/bars, adaptive status-bar text otherwise.
     property bool onNotch: false
+
+    // Hyprphone: leave the middle slot empty under the front camera hole,
+    // dots split evenly on both sides of it (pill style on the notch only).
+    readonly property bool cameraGapActive: PhoneConfig.enabled && onNotch && indicatorStyle === "pill" && !fullHeightMode
+    readonly property int cameraGapIndex: Math.floor(workspacesShown / 2)
+    readonly property real cameraGap: cameraGapActive
+        ? Math.max(0, PhoneConfig.cameraCutoutWidth + 2 * PhoneConfig.cameraCutoutPadding - 4 * Appearance.effectiveScale)
+        : 0
     readonly property string _barModuleStyle: Config.options.statusBar?.moduleStyle ?? "base"
     readonly property string _barLayout: Config.options.statusBar?.layoutStyle ?? "standard"
     readonly property int _barBgStyle: Config.options.statusBar?.backgroundStyle ?? 0
@@ -128,7 +136,7 @@ Item {
         for (let i = 0; i < workspacesShown; i++) {
             const it = wsRepeater.itemAt(i)
             if (!it) continue
-            const d = Math.abs(rowX - (it.x + it.width / 2))
+            const d = Math.abs(rowX - (it.x + it.gapBefore + (it.width - it.gapBefore) / 2))
             if (d < bestD) { bestD = d; best = i }
         }
         return best
@@ -272,14 +280,17 @@ Item {
                 readonly property bool showLabel: root.indicatorLabel !== "none"
                 // Owned by hoverGrabber (single source of truth).
                 readonly property bool isHovered: root._hoveredIndex === index
-
-                // Sizing (pill + no label: active stays an 8x8 dot like the
-                // rest, only its color switches to primary)
-                implicitWidth: isPill
+                // Empty space before this slot (camera hole), visuals sit to its right
+                readonly property real gapBefore: index === root.cameraGapIndex ? root.cameraGap : 0
+                readonly property real dotWidth: isPill
                     ? (showLabel
                         ? (isActive ? 28 : (isHovered ? 20 : 8))
                         : 8) * Appearance.effectiveScale
                     : root._tabDotSize
+
+                // Sizing (pill + no label: active stays an 8x8 dot like the
+                // rest, only its color switches to primary)
+                implicitWidth: gapBefore + dotWidth
                 implicitHeight: isPill
                     ? (showLabel
                         ? (isActive ? 18 : (isHovered ? 18 : 8))
@@ -292,6 +303,7 @@ Item {
                 Rectangle {
                     visible: isPill
                     anchors.fill: parent
+                    anchors.leftMargin: slot.gapBefore
                     radius: height / 2
 
                     color: {
@@ -306,6 +318,7 @@ Item {
                 // ----- Number label -----
                 Item {
                     anchors.fill: parent
+                    anchors.leftMargin: slot.gapBefore
                     clip: true
                     visible: showLabel
 

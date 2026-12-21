@@ -57,7 +57,10 @@ need hyprgrass (`install.sh` adds it via `hyprpm` when available). If 3-finger g
 - `config/shell/panels/Session/SessionContent.qml`, `panels/QuickActions/QuickActionsContent.qml`, `panels/Overview/Overview.qml` — power buttons, tool bar and workspace previews sized to the screen width.
 - `config/shell/panels/WallpaperSelector/` — near full-screen, icon-only rail, 2-column grid, details replace the grid.
 - Settings pages (Audio, System, headers) — subtitles wrap; label + control rows put the controls on their own line on phones.
-- `config/nandoroid/config.json` — phone preset: compact status bar (status icons / clock / battery), dock disabled, desktop clock/widgets/cava off, onboarding skipped.
+- `config/shell/panels/StatusBar/` — bar is 54 px so the front camera (28 px hole, centred 27 px from the top; from LineageOS `device/oneplus/dodge`) sits inside it; the island pill is tall enough to hide the camera and the workspace dots leave the middle slot empty under it (`PhoneConfig.cameraCutout*`); the gradient fades with eased stops, and the text colour is picked from the strip of wallpaper actually under the bar.
+- `config/nandoroid/config.json` — dock on, shown only while the workspace has no tiled windows (empty or only floating); 4 workspace dots (2 on each side of the camera).
+- `config/shell/panels/Launcher/` — app drawer fills the screen below the status bar, with a handle, bigger icons and names only.
+- `config/nandoroid/config.json` — phone preset: compact status bar (status icons / clock / battery), desktop clock/widgets/cava off, onboarding skipped.
 - `config/hypr/` — Lua config: auto-scaled monitor, touch workspace swipe, hyprgrass gesture map, shell autostart, hardware key binds, layer rules.
 - `scripts/hyprphone-keyboard.sh` — wvkbd toggle (`wvkbd-mobintl` or `wvkbd`, `-L 200`), installed to `~/.local/bin/hyprphone-keyboard`.
 - `install.sh` — non-interactive Arch ARM installer: package installs via `pacman` with AUR helper fallback, every package failure is non-fatal and reported; timestamped backups under `~/.local/state/hyprphone/backups/`; preserves `~/.config/nandoroid/config.json` and `user_persistence.lua`; injects into an existing `hyprland.lua` via a marked block.

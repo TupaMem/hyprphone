@@ -148,11 +148,25 @@ Rectangle {
         target: GlobalStates
     }
 
+    // hyprphone: drawer handle, like Android's app drawer
+    Rectangle {
+        visible: PhoneConfig.enabled
+        anchors.top: parent.top
+        anchors.topMargin: 10 * Appearance.effectiveScale
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: 36 * Appearance.effectiveScale
+        height: 4 * Appearance.effectiveScale
+        radius: height / 2
+        color: Appearance.colors.colSubtext
+        opacity: 0.6
+    }
+
     ColumnLayout {
         id: layout
 
         anchors.fill: parent
-        anchors.margins: 24 * Appearance.effectiveScale
+        anchors.margins: (PhoneConfig.enabled ? 16 : 24) * Appearance.effectiveScale
+        anchors.topMargin: (PhoneConfig.enabled ? 28 : 24) * Appearance.effectiveScale
         spacing: 16 * Appearance.effectiveScale
 
         LauncherSearchField {
@@ -269,7 +283,7 @@ Rectangle {
                 cellWidth: PhoneConfig.enabled
                     ? Math.floor((appGrid.width - 8 * Appearance.effectiveScale) / gridColumns)
                     : 100 * Appearance.effectiveScale
-                cellHeight: (110 + 24) * Appearance.effectiveScale
+                cellHeight: (PhoneConfig.enabled ? 100 : 110 + 24) * Appearance.effectiveScale
                 // Simplified margin calculation to be more robust
                 leftMargin: Math.max(0, (width - (gridColumns * cellWidth)) / 2)
                 rightMargin: leftMargin

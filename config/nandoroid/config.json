@@ -1,41 +1,50 @@
 {
-  "appearance": {
-    "autoScale": true,
-    "background": {
-      "showCava": false,
-      "showGrid": false,
-      "showSnapLines": false
+    "appearance": {
+        "autoScale": true,
+        "background": {
+            "showCava": false,
+            "showGrid": false,
+            "showSnapLines": false
+        },
+        "screenCorners": {
+            "mode": 0,
+            "radius": 0
+        },
+        "clock": {
+            "showOnDesktop": false
+        }
     },
-    "screenCorners": {
-      "mode": 0,
-      "radius": 0
+    "statusBar": {
+        "moduleStyle": "base",
+        "height": 54,
+        "layoutStyle": "standard",
+        "centerModule": "clock",
+        "leftModules": [
+            "statusIconsGroup"
+        ],
+        "rightModules": [
+            "battery"
+        ],
+        "backgroundStyle": 3,
+        "useGradient": true,
+        "roundedCorners": false,
+        "autoHide": false,
+        "showVolumeIndicator": false
     },
-    "clock": {
-      "showOnDesktop": false
+    "dock": {
+        "enable": true,
+        "showOnlyInDesktop": true,
+        "autoHide": false
+    },
+    "quickSettings": {
+        "showPerformanceStats": false,
+        "quickActionsPosition": "top"
+    },
+    "system": {
+        "onboardingCompleted": true,
+        "unloadInactivePanels": false
+    },
+    "workspaces": {
+        "max_shown": 4
     }
-  },
-  "statusBar": {
-    "moduleStyle": "base",
-    "height": 32,
-    "layoutStyle": "standard",
-    "centerModule": "clock",
-    "leftModules": ["statusIconsGroup"],
-    "rightModules": ["battery"],
-    "backgroundStyle": 3,
-    "useGradient": true,
-    "roundedCorners": false,
-    "autoHide": false,
-    "showVolumeIndicator": false
-  },
-  "dock": {
-    "enable": false
-  },
-  "quickSettings": {
-    "showPerformanceStats": false,
-    "quickActionsPosition": "top"
-  },
-  "system": {
-    "onboardingCompleted": true,
-    "unloadInactivePanels": false
-  }
 }

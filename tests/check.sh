@@ -15,7 +15,7 @@ import json, sys
 d = json.load(open(sys.argv[1]))
 assert d["statusBar"]["leftModules"] == ["statusIconsGroup"]
 assert d["statusBar"]["rightModules"] == ["battery"]
-assert d["dock"]["enable"] is False
+assert d["dock"]["enable"] is True and d["dock"]["showOnlyInDesktop"] is True
 assert d["system"]["onboardingCompleted"] is True
 PY
 echo "ok:   phone preset JSON"
@@ -49,6 +49,8 @@ grep -q 'phoneLayout' "$REPO/config/shell/panels/Dashboard/DashCalendar.qml"
 grep -q 'phoneFit' "$REPO/config/shell/panels/Session/SessionContent.qml"
 grep -q 'btnSize' "$REPO/config/shell/panels/QuickActions/QuickActionsContent.qml"
 grep -q 'phoneLayout' "$REPO/config/shell/panels/WallpaperSelector/WallpaperSelectorContent.qml"
+grep -q 'cameraGap' "$REPO/config/shell/panels/StatusBar/WorkspaceIndicator.qml"
+grep -q 'cameraCutoutWidth' "$REPO/config/shell/core/PhoneConfig.qml"
 echo "ok:   phone window layouts wired"
 
 # Hyprland 0.55+ removed these; keep them from creeping back in.
@@ -72,7 +74,9 @@ if command -v qmlformat >/dev/null 2>&1; then
              panels/Overview/Overview.qml panels/WallpaperSelector/WallpaperSelectorContent.qml \
              panels/WallpaperSelector/WallSelHeader.qml panels/WallpaperSelector/WallSelGridIsland.qml \
              panels/Settings/pages/Audio/AudioSettings.qml panels/Settings/pages/Audio/SysSounds.qml \
-             panels/Settings/pages/System/SysDateTime.qml panels/Settings/pages/System/SysScreenshot.qml; do
+             panels/Settings/pages/System/SysDateTime.qml panels/Settings/pages/System/SysScreenshot.qml \
+             panels/StatusBar/StatusBar.qml panels/StatusBar/DynamicIsland.qml panels/StatusBar/WorkspaceIndicator.qml \
+             panels/Launcher/AppIcon.qml; do
         qmlformat "$REPO/config/shell/$f" >/dev/null
     done
     # qmlformat chokes on pragma Singleton/ComponentBehavior; strip pragmas to parse.

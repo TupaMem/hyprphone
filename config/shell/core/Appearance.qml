@@ -344,7 +344,20 @@ Singleton {
             return Config.options.appearance.background.wallpaperPath.toString().replace("file://", "");
         }
         
-        command: wpPath ? [
+        // Hyprphone: on a portrait screen only the centre of a landscape
+        // wallpaper is visible (fill mode), so sample exactly what sits under
+        // the status bar: scale to the screen height, crop the centred top strip.
+        readonly property var phoneScreen: Quickshell.screens[0] ?? null
+        command: !wpPath ? [] : (PhoneConfig.enabled && phoneScreen ? [
+            "magick", wpPath,
+            "-resize", "x" + Math.round(phoneScreen.height),
+            "-gravity", "North",
+            "-crop", Math.round(phoneScreen.width) + "x" + Math.round(root.sizes.statusBarHeightCurrent) + "+0+0",
+            "-colorspace", "Gray",
+            "-scale", "1x1!",
+            "-format", "%[fx:mean]",
+            "info:"
+        ] : [
             "magick", wpPath, 
             "-gravity", "North", 
             "-crop", "100%x40+0+0",
@@ -352,7 +365,7 @@ Singleton {
             "-scale", "1x1!", 
             "-format", "%[fx:mean]", 
             "info:"
-        ] : []
+        ])
         
         Component.onCompleted: {
             if (wpPath !== "") running = true;

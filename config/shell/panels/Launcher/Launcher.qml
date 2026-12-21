@@ -54,8 +54,9 @@ PanelWindow {
             ? screen.width
             : Math.min(screen.width * 0.9, (9 * 100 + 48) * Appearance.effectiveScale)
         // Added 1px to hide the bottom border off-screen
+        // hyprphone: full-height app drawer below the status bar
         height: PhoneConfig.enabled
-            ? screen.height * 0.8
+            ? screen.height - Appearance.sizes.statusBarHeightCurrent
             : (screen.height * 0.7 + 1) * Appearance.effectiveScale
         anchors.horizontalCenter: parent.horizontalCenter
         

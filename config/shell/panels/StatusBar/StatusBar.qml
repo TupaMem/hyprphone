@@ -233,6 +233,7 @@ Scope {
 
                 // ── Gradient overlay ──
                 Rectangle {
+                    id: barGradient
                     anchors {
                         left: parent.left
                         right: parent.right
@@ -244,8 +245,12 @@ Scope {
                     // with no tiled windows). Hug/Full paint their own solid
                     // backgrounds, so the full-width gradient must stay off.
                     opacity: !barWindow.showFullBg && !barWindow.isHugBg && !isM3 && (Config.ready && Config.options.statusBar ? Config.options.statusBar.useGradient : true) ? 1.0 : 0.0
+                    // Eased fade: a linear ramp ends in a visible edge at the bar's bottom.
+                    readonly property color gStart: Appearance.colors.colStatusBarGradientStart
                     gradient: Gradient {
-                        GradientStop { position: 0.0; color: Appearance.colors.colStatusBarGradientStart }
+                        GradientStop { position: 0.0; color: barGradient.gStart }
+                        GradientStop { position: 0.35; color: Functions.ColorUtils.applyAlpha(barGradient.gStart, barGradient.gStart.a * 0.7) }
+                        GradientStop { position: 0.7; color: Functions.ColorUtils.applyAlpha(barGradient.gStart, barGradient.gStart.a * 0.25) }
                         GradientStop { position: 1.0; color: Appearance.colors.colStatusBarGradientEnd }
                     }
                 }
