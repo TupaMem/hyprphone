@@ -6,7 +6,11 @@
 //! pinch in the centre) produces no gesture.
 use std::collections::BTreeMap;
 
-pub const EDGE: f64 = 0.05; // edge zone
+pub const EDGE: f64 = 0.05; // edge zone (top, sides)
+/// Bottom edge zone for the swipe up (minimise the app / open the drawer): twice the
+/// other edges, about 48 px of a 480 px wide phone screen. Touches are only read, never
+/// taken from the app, so taps there (keyboard's bottom row, dock) still reach it.
+pub const BOTTOM_EDGE: f64 = 0.10;
 pub const CORNER: f64 = 0.15; // bottom corner square
 pub const SWIPE: f64 = 0.12; // minimal swipe length
 pub const SLOP: f64 = 0.02; // movement below this counts as "finger at rest"
@@ -192,7 +196,7 @@ impl Recognizer {
                 out.push(Gesture::at(Kind::CornerRight, c.t));
             }
         }
-        if c.y0 >= h - EDGE * s && up >= SWIPE * s && dx.abs() < 0.5 * up {
+        if c.y0 >= h - BOTTOM_EDGE * s && up >= SWIPE * s && dx.abs() < 0.5 * up {
             out.push(Gesture::at(Kind::EdgeUpBottom, c.t));
         }
         if c.y0 <= EDGE * s && dy >= SWIPE * s && dy.abs() >= dx.abs() {
@@ -285,6 +289,14 @@ mod tests {
     #[test]
     fn bottom_edge_swipe_up() {
         assert_eq!(kinds(&run(vec![quick((540.0, 2390.0), (540.0, 2000.0))])), [Kind::EdgeUpBottom]);
+    }
+
+    #[test]
+    fn bottom_edge_zone_is_taller_than_the_side_edges() {
+        // 90 units above the bottom of 1080x2400: inside the bottom zone (108)
+        assert_eq!(kinds(&run(vec![quick((540.0, 2310.0), (540.0, 1950.0))])), [Kind::EdgeUpBottom]);
+        // 150 units above: an ordinary scroll in the app
+        assert!(run(vec![quick((540.0, 2250.0), (540.0, 1900.0))]).is_empty());
     }
 
     #[test]
