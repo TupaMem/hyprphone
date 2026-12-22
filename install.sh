@@ -271,6 +271,7 @@ do_uninstall() {
         "$HOME/.config/quickshell/nandoroid" \
         "$HOME/.config/hypr/nandoroid" \
         "$HOME/.local/bin/hyprphone-power" \
+        "$HOME/.local/bin/hyprphone-kbd-report" \
         "$HOME/.local/bin/hyprphone-keyboard" \
         "$HOME/.local/bin/touch-shell" \
         "$HOME/.local/bin/hyprphone-ime" \
@@ -433,6 +434,28 @@ run install -Dm755 "$REPO_DIR/scripts/hyprphone-keyboard.sh" "$HOME/.local/bin/h
 ok "hyprphone-keyboard -> ~/.local/bin/hyprphone-keyboard"
 run install -Dm755 "$REPO_DIR/scripts/hyprphone-power.sh" "$HOME/.local/bin/hyprphone-power"
 ok "hyprphone-power -> ~/.local/bin/hyprphone-power (power menu after a 2.5 s hold)"
+run install -Dm755 "$REPO_DIR/scripts/hyprphone-kbd-report.sh" "$HOME/.local/bin/hyprphone-kbd-report"
+ok "hyprphone-kbd-report -> ~/.local/bin/hyprphone-kbd-report (keyboard debug log)"
+
+# Electron and Chromium apps run on Xwayland and talk to no input method unless told
+# otherwise, so the on-screen keyboard never opened for them. These flags files are
+# read by Arch's electron and chromium launchers; lines are added, never replaced.
+add_flags() {
+    local f="$1" flag
+    shift
+    for flag in "$@"; do
+        if [ "$DRY_RUN" = "1" ]; then
+            echo "${C_DIM}  [dry-run] add $flag to ${f#"$HOME"/}${C_RST}"
+        elif ! grep -qxF -- "$flag" "$f" 2>/dev/null; then
+            mkdir -p "$(dirname "$f")"
+            printf '%s\n' "$flag" >> "$f"
+        fi
+    done
+}
+for flags in electron-flags.conf chromium-flags.conf; do
+    add_flags "$HOME/.config/$flags" --ozone-platform-hint=auto --enable-wayland-ime --wayland-text-input-version=3
+done
+ok "Electron/Chromium apps: Wayland input method on (~/.config/electron-flags.conf, chromium-flags.conf)"
 
 # 5b. Rust parts: touch daemon, on-screen keyboard, rescue app picker ─────────
 info "Building touch-shell, hyprphone-kbd and hyprphone-rescue"

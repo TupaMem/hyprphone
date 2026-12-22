@@ -82,6 +82,9 @@ grep -q 'OnScreenKeyboard.touchedRecently' "$REPO/config/shell/services/GlobalFo
 grep -q 'hyprphone-rescue' "$REPO/install.sh"
 grep -q 'release = true' "$REPO/config/hypr/nandoroid/nandoroid.lua"
 grep -q 'hyprphone-touch.sock' "$REPO/touch/src/main.rs"
+sh -n "$REPO/scripts/hyprphone-kbd-report.sh"
+grep -q 'enable-wayland-ime' "$REPO/install.sh"
+grep -q 'IME_RETRY' "$REPO/touch/src/bin/hyprphone_kbd.rs"
 grep -q 'singleton DrawerPull' "$REPO/config/shell/services/qmldir"
 grep -q 'DrawerPull.active' "$REPO/config/shell/panels/Launcher/Launcher.qml"
 grep -q 'hyprphone-power' "$REPO/install.sh"
@@ -158,6 +161,8 @@ fi
 HOME="$TMP" "$REPO/install.sh" --yes --no-packages --no-build --no-autologin --scale 2.25 $FORCE >/dev/null
 [ -x "$TMP/.local/bin/hyprphone-keyboard" ]
 [ -x "$TMP/.local/bin/hyprphone-power" ]
+[ -x "$TMP/.local/bin/hyprphone-kbd-report" ]
+grep -qxF -- --enable-wayland-ime "$TMP/.config/electron-flags.conf"
 [ -x "$TMP/.local/bin/hyprphone-update" ]
 jq -e '.install_dir != "" and .channel == "canary"' "$TMP/.config/nandoroid/install_state.json" >/dev/null
 [ -f "$TMP/.config/quickshell/nandoroid/core/PhoneConfig.qml" ]

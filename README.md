@@ -57,6 +57,16 @@ working when the Quickshell shell crashes or hangs.
   `hyprphone-kbd ctl show|hide|toggle|status` (or `hyprphone-keyboard`, which also starts it).
   `SUPER + K` toggles it by hand. In the shell, tapping the app drawer's search field opens it and
   the drawer shrinks above it; taps on the keyboard no longer close shell panels.
+
+  Which apps open it on their own: those that speak text-input-v3 or v1 to Hyprland, which covers
+  GTK 3/4, Qt 6, foot, Firefox, and Electron/Chromium apps with the flags `install.sh` adds to
+  `~/.config/electron-flags.conf` and `chromium-flags.conf` (`--ozone-platform-hint=auto
+  --enable-wayland-ime --wayland-text-input-version=3`). Qt 5 and Xwayland apps never ask for it:
+  use `SUPER + K`. After hiding it with its hide key, tapping the same field brings it back when the
+  field reports a new cursor position (GTK 4 asks again by itself; an empty Qt field does not).
+  When another input method (fcitx5, ibus, wvkbd) holds the seat it opens only on request and
+  takes over within 3 s of the other one quitting. `hyprphone-kbd-report` logs a minute of text
+  field activity into `~/hyprphone-kbd-report.txt`.
 - `hyprphone-rescue` — an app picker for when the shell is gone: search with its own keyboard,
   the installed apps (`.desktop` files), Restart shell, Terminal, and Reboot / Power off. Open it by
   holding a finger in each bottom corner for about a second, with `SUPER + Escape`, or with the

@@ -48,6 +48,10 @@ fn height() -> u32 {
     (BAR + ROW * 4.0 + BOTTOM) as u32
 }
 
+fn debug() -> bool {
+    env::var_os("HYPRPHONE_KBD_DEBUG").is_some()
+}
+
 fn runtime_dir() -> PathBuf {
     env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"))
 }
@@ -125,7 +129,21 @@ struct Ime {
     pending_purpose: u32,
     active: bool,
     serial: u32,
+    /// Text and cursor around the caret as the field last reported them. A tap in a field
+    /// that already has focus sends no new activate, only a new cursor position.
+    pending_surrounding: Option<(String, u32)>,
+    surrounding: Option<(String, u32)>,
 }
+
+impl Ime {
+    fn new(obj: zwp_input_method_v2::ZwpInputMethodV2) -> Self {
+        Ime { obj, pending_active: false, pending_activate: false, pending_purpose: 0, active: false, serial: 0, pending_surrounding: None, surrounding: None }
+    }
+}
+
+/// After "unavailable" (another input method holds the seat), ask again this often, so the
+/// keyboard takes over once the other one is gone instead of opening only on request.
+const IME_RETRY: Duration = Duration::from_secs(3);
 
 struct State {
     qh: QueueHandle<State>,
@@ -160,6 +178,9 @@ struct State {
     started: Instant,
     repeat_at: Option<Instant>,
     hide_at: Option<Instant>,
+    ime_manager: Option<zwp_input_method_manager_v2::ZwpInputMethodManagerV2>,
+    seat: wl_seat::WlSeat,
+    ime_retry_at: Option<Instant>,
 }
 
 impl State {
@@ -354,6 +375,13 @@ impl State {
 
     fn tick(&mut self) {
         let now = Instant::now();
+        if self.ime_retry_at.is_some_and(|t| now >= t) {
+            self.ime_retry_at = None;
+            if self.ime.is_none()
+                && let Some(m) = &self.ime_manager {
+                    self.ime = Some(Ime::new(m.get_input_method(&self.seat, &self.qh, ())));
+                }
+        }
         if self.hide_at.is_some_and(|t| now >= t) {
             self.hide();
         }
@@ -364,7 +392,7 @@ impl State {
     }
 
     fn next_deadline(&self) -> Option<Instant> {
-        [self.hide_at, self.repeat_at].into_iter().flatten().min()
+        [self.hide_at, self.repeat_at, self.ime_retry_at].into_iter().flatten().min()
     }
 
     fn control(&mut self, cmd: &str) -> String {
@@ -522,6 +550,7 @@ impl Dispatch<wl_pointer::WlPointer, ()> for State {
 impl Dispatch<zwp_input_method_v2::ZwpInputMethodV2, ()> for State {
     fn event(state: &mut Self, _: &zwp_input_method_v2::ZwpInputMethodV2, event: zwp_input_method_v2::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
         use zwp_input_method_v2::Event as E;
+        let shown = state.visible();
         let Some(ime) = state.ime.as_mut() else { return };
         match event {
             E::Activate => {
@@ -530,6 +559,7 @@ impl Dispatch<zwp_input_method_v2::ZwpInputMethodV2, ()> for State {
                 ime.pending_purpose = 0;
             }
             E::Deactivate => ime.pending_active = false,
+            E::SurroundingText { text, cursor, .. } => ime.pending_surrounding = Some((text, cursor)),
             E::ContentType { purpose, .. } => {
                 ime.pending_purpose = match purpose {
                     WEnum::Value(p) => p.into(),
@@ -542,10 +572,24 @@ impl Dispatch<zwp_input_method_v2::ZwpInputMethodV2, ()> for State {
                 ime.active = ime.pending_active;
                 let purpose = ime.pending_purpose;
                 let activated = std::mem::take(&mut ime.pending_activate);
-                if env::var_os("HYPRPHONE_KBD_DEBUG").is_some() {
+                // a new cursor or text in the field while the keyboard is down: the user
+                // tapped the field again after hiding the keyboard (no activate comes then)
+                if activated || !ime.active {
+                    ime.surrounding = None; // a new field: its first report is the baseline
+                }
+                let surrounding = ime.pending_surrounding.take();
+                let moved = surrounding.is_some() && ime.surrounding.is_some() && surrounding != ime.surrounding;
+                if surrounding.is_some() {
+                    ime.surrounding = surrounding;
+                }
+                if debug() {
                     eprintln!("hyprphone-kbd: text input {} (purpose {purpose}, activate {activated})", if ime.active { "active" } else { "inactive" });
                 }
-                if ime.active && (activated || !was) {
+                let retap = ime.active && was && !activated && moved && !shown;
+                if debug() && retap {
+                    eprintln!("hyprphone-kbd: field tapped again (cursor moved): showing");
+                }
+                if ime.active && (activated || !was || retap) {
                     // digits (2), number (3), phone (4), pin (9) open on the symbols page
                     state.layout.sym = matches!(purpose, 2 | 3 | 4 | 9);
                     state.layout.shift = false;
@@ -556,8 +600,11 @@ impl Dispatch<zwp_input_method_v2::ZwpInputMethodV2, ()> for State {
                 }
             }
             E::Unavailable => {
-                eprintln!("hyprphone-kbd: another input method is running; the keyboard opens only on request");
-                state.ime = None;
+                eprintln!("hyprphone-kbd: another input method holds the seat (fcitx5, ibus, wvkbd, squeekboard or a second hyprphone-kbd?); opening only on request, trying again every {}s", IME_RETRY.as_secs());
+                if let Some(ime) = state.ime.take() {
+                    ime.obj.destroy();
+                }
+                state.ime_retry_at = Some(Instant::now() + IME_RETRY);
             }
             _ => {}
         }
@@ -655,10 +702,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             None
         }
     };
-    let ime = globals
-        .bind::<zwp_input_method_manager_v2::ZwpInputMethodManagerV2, _, _>(&qh, 1..=1, ())
-        .ok()
-        .map(|m| Ime { obj: m.get_input_method(&seat, &qh, ()), pending_active: false, pending_activate: false, pending_purpose: 0, active: false, serial: 0 });
+    let ime_manager = globals.bind::<zwp_input_method_manager_v2::ZwpInputMethodManagerV2, _, _>(&qh, 1..=1, ()).ok();
+    let ime = ime_manager.as_ref().map(|m| Ime::new(m.get_input_method(&seat, &qh, ())));
     if ime.is_none() {
         eprintln!("hyprphone-kbd: no input method support; the keyboard opens only on request");
     }
@@ -695,6 +740,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         started: Instant::now(),
         repeat_at: None,
         hide_at: None,
+        ime_manager,
+        seat: seat.clone(),
+        ime_retry_at: None,
     };
     state.write_visible();
     // SAFETY: the handler only stores to an atomic
