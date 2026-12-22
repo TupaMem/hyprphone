@@ -1,0 +1,298 @@
+//! hyprphone-screen: turns the phone's screen off and on with the power key.
+//!
+//! Off is backlight 0 with the touchscreen taken away from everyone else, and Hyprland keeps
+//! running. It is not DPMS off on purpose: on the OnePlus 13 the panel did not come back
+//! after DPMS and the phone reset itself (2026-12-18, EidolonProject eidolon-ui.c).
+//!
+//! A program of its own, reading the power key itself, so the screen comes back whatever
+//! happens to Quickshell or Hyprland. If it dies, the touchscreen is free again at once
+//! (the kernel drops the grab) and the restarted program lights a dark screen.
+//!
+//! Env: HYPRPHONE_POWER_HOLD (seconds until the power menu, default 2.5), TS_DEVICE (the
+//! touchscreen), HYPRPHONE_BACKLIGHT_DIR (default /sys/class/backlight, for tests).
+use std::env;
+use std::fs;
+use std::io::{self, BufRead, BufReader, Read, Write};
+use std::os::fd::{AsRawFd, RawFd};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use evdev::{Device, EventType, KeyCode};
+use touch_shell::hypr;
+use touch_shell::input::{open_power_keys, open_touchscreen};
+use touch_shell::screen::{Act, Backlight, PowerKey};
+
+/// How often to look again: for a power key that is not there (yet), and for the last finger
+/// to leave a screen that has just gone dark.
+const KEY_RESCAN: Duration = Duration::from_secs(3);
+const LIFT_POLL: Duration = Duration::from_millis(50);
+
+static QUIT: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn on_signal(_: libc::c_int) {
+    QUIT.store(true, Ordering::SeqCst);
+}
+
+fn runtime_file(name: &str) -> PathBuf {
+    let dir = env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| format!("/run/user/{}", unsafe { libc::getuid() }));
+    PathBuf::from(dir).join(name)
+}
+
+/// The touchscreen while the screen is off.
+enum Touch {
+    Free,
+    /// A finger was down when the screen went dark. Taking the device now would hide the
+    /// release from Hyprland, which would keep that touch forever; so wait for it.
+    Wait(Device),
+    /// Held only so the grab lasts.
+    Taken(#[allow(dead_code)] Device),
+}
+
+fn finger_down(dev: &Device) -> bool {
+    dev.get_key_state().is_ok_and(|k| k.contains(KeyCode::BTN_TOUCH))
+}
+
+struct Screen {
+    on: bool,
+    backlight: Backlight,
+    touch: Touch,
+    key: PowerKey,
+    keys: Vec<Device>,
+}
+
+impl Screen {
+    fn act(&mut self, act: Act) {
+        match act {
+            Act::Off if self.on => match self.backlight.off() {
+                Ok(()) => {
+                    self.on = false;
+                    self.touch = match open_touchscreen() {
+                        Ok(dev) => Touch::Wait(dev),
+                        Err(e) => {
+                            eprintln!("hyprphone-screen: touch stays on: {e}");
+                            Touch::Free
+                        }
+                    };
+                    self.take_touch();
+                    eprintln!("hyprphone-screen: off");
+                    redraw();
+                }
+                Err(e) => eprintln!("hyprphone-screen: cannot turn the screen off: {e}"),
+            },
+            Act::On if !self.on => {
+                if let Err(e) = self.backlight.on() {
+                    eprintln!("hyprphone-screen: backlight: {e}");
+                }
+                self.touch = Touch::Free; // closing the device gives it back
+                self.on = true;
+                eprintln!("hyprphone-screen: on");
+                redraw();
+            }
+            Act::Menu => spawn_menu(),
+            Act::Off | Act::On => {}
+        }
+    }
+
+    fn take_touch(&mut self) {
+        self.touch = match std::mem::replace(&mut self.touch, Touch::Free) {
+            Touch::Wait(dev) if finger_down(&dev) => Touch::Wait(dev),
+            Touch::Wait(mut dev) => match dev.grab() {
+                Ok(()) => Touch::Taken(dev),
+                Err(e) => {
+                    eprintln!("hyprphone-screen: touch stays on: {e}");
+                    Touch::Free
+                }
+            },
+            other => other,
+        };
+    }
+
+    fn control(&mut self, cmd: &str) -> String {
+        match cmd.trim() {
+            "on" => self.act(Act::On),
+            "off" => self.act(Act::Off),
+            "toggle" => self.act(if self.on { Act::Off } else { Act::On }),
+            "status" => {}
+            other => return format!("unknown command: {other}\n"),
+        }
+        let touch = match self.touch {
+            Touch::Free => "touch free",
+            Touch::Wait(_) => "touch waits for a finger to lift",
+            Touch::Taken(_) => "touch off",
+        };
+        let key = if self.keys.is_empty() { "no power key" } else { "power key ok" };
+        format!("{}, {touch}, {key}\n", if self.on { "on" } else { "off" })
+    }
+
+    /// The power key's events; a device that fails is dropped (it is looked for again).
+    fn read_key(&mut self, i: usize) {
+        let events: io::Result<Vec<bool>> = self.keys[i].fetch_events().map(|evs| {
+            evs.filter(|e| e.event_type() == EventType::KEY && e.code() == KeyCode::KEY_POWER.0 && e.value() != 2)
+                .map(|e| e.value() == 1)
+                .collect()
+        });
+        let events = match events {
+            Ok(evs) => evs,
+            Err(e) => {
+                eprintln!("hyprphone-screen: power key: {e}");
+                self.keys.remove(i);
+                return;
+            }
+        };
+        for down in events {
+            let now = Instant::now();
+            let act = if down { self.key.down(self.on, now) } else { self.key.up(now) };
+            if let Some(act) = act {
+                self.act(act);
+            }
+        }
+    }
+
+    fn find_keys(&mut self) {
+        self.keys = open_power_keys();
+        for dev in &self.keys {
+            eprintln!("hyprphone-screen: power key on {}", dev.name().unwrap_or("unnamed"));
+        }
+    }
+
+    fn timeout(&self) -> Option<Duration> {
+        let hold = self.key.deadline().map(|d| d.saturating_duration_since(Instant::now()));
+        let lift = matches!(self.touch, Touch::Wait(_)).then_some(LIFT_POLL);
+        let scan = self.keys.is_empty().then_some(KEY_RESCAN);
+        [hold, lift, scan].into_iter().flatten().min()
+    }
+}
+
+/// One new frame after the change: a command-mode panel may take a new brightness only with
+/// the next frame, and the display driver restores its colour settings (SPR) with one too.
+/// On a thread: the power key does not wait for Hyprland.
+fn redraw() {
+    thread::spawn(|| {
+        if let Err(e) = hypr::redraw() {
+            eprintln!("hyprphone-screen: redraw: {e}");
+        }
+    });
+}
+
+/// The menu is opened by scripts/hyprphone-power.sh, which knows what to do without the shell.
+fn spawn_menu() {
+    let cmd = format!("{}/.local/bin/hyprphone-power", env::var("HOME").unwrap_or_default());
+    match Command::new(&cmd).arg("menu").spawn() {
+        Ok(mut child) => {
+            thread::spawn(move || child.wait());
+        }
+        Err(e) => eprintln!("hyprphone-screen: {cmd}: {e}"),
+    }
+}
+
+fn poll(fds: &[RawFd], timeout: Option<Duration>) -> Vec<bool> {
+    let mut p: Vec<libc::pollfd> = fds.iter().map(|&fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 }).collect();
+    // rounded up, so a deadline has passed when poll returns
+    let ms = timeout.map_or(-1, |t| t.as_millis() as i32 + 1);
+    let n = unsafe { libc::poll(p.as_mut_ptr(), p.len() as libc::nfds_t, ms) };
+    p.iter().map(|f| n > 0 && f.revents != 0).collect()
+}
+
+fn ctl(cmd: &str) -> i32 {
+    let Ok(mut s) = UnixStream::connect(runtime_file("hyprphone-screen.sock")) else {
+        eprintln!("hyprphone-screen is not running");
+        return 1;
+    };
+    let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
+    let _ = s.write_all(format!("{cmd}\n").as_bytes());
+    let mut out = String::new();
+    let _ = s.read_to_string(&mut out);
+    print!("{out}");
+    if out.is_empty() || out.starts_with("unknown") { 2 } else { 0 }
+}
+
+fn serve(listener: &UnixListener, screen: &mut Screen) {
+    while let Ok((stream, _)) = listener.accept() {
+        let _ = stream.set_nonblocking(false);
+        let _ = stream.set_read_timeout(Some(Duration::from_millis(300)));
+        let mut line = String::new();
+        if BufReader::new(&stream).read_line(&mut line).is_ok() {
+            let reply = screen.control(&line);
+            let _ = (&stream).write_all(reply.as_bytes());
+        }
+    }
+}
+
+fn main() -> io::Result<()> {
+    let backlight = Backlight::new(
+        env::var("HYPRPHONE_BACKLIGHT_DIR").unwrap_or_else(|_| "/sys/class/backlight".into()).into(),
+        runtime_file("hyprphone-screen.level"),
+    );
+    match env::args().nth(1).as_deref() {
+        None => {}
+        // for the service's ExecStopPost: whatever happened, do not leave the screen dark
+        Some("light") => return if backlight.is_dark() { backlight.on() } else { Ok(()) },
+        Some(cmd @ ("on" | "off" | "toggle" | "status")) => std::process::exit(ctl(cmd)),
+        Some(_) => {
+            println!("usage: hyprphone-screen                           run (power key)\n       hyprphone-screen on|off|toggle|status      tell the running one\n       hyprphone-screen light                     light a dark screen without it");
+            return Ok(());
+        }
+    }
+
+    // a lock, not only the socket: two of these would each answer one press
+    let lock = fs::File::create(runtime_file("hyprphone-screen.lock"))?;
+    if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+        eprintln!("hyprphone-screen: already running");
+        return Ok(());
+    }
+    let path = runtime_file("hyprphone-screen.sock");
+    let _ = fs::remove_file(&path);
+    let listener = UnixListener::bind(&path)?;
+    listener.set_nonblocking(true)?;
+    let handler = on_signal as extern "C" fn(libc::c_int) as libc::sighandler_t;
+    unsafe {
+        // no SA_RESTART: poll has to return
+        let mut sa: libc::sigaction = std::mem::zeroed();
+        sa.sa_sigaction = handler;
+        libc::sigaction(libc::SIGTERM, &sa, std::ptr::null_mut());
+        libc::sigaction(libc::SIGINT, &sa, std::ptr::null_mut());
+    }
+
+    let hold = env::var("HYPRPHONE_POWER_HOLD").ok().and_then(|s| s.parse().ok()).filter(|s| (0.1..=60.0).contains(s)).unwrap_or(2.5);
+    let mut screen =
+        Screen { on: true, backlight, touch: Touch::Free, key: PowerKey::new(Duration::from_secs_f64(hold)), keys: Vec::new() };
+    // left dark by a run that was killed
+    if screen.backlight.is_dark() {
+        eprintln!("hyprphone-screen: the screen was dark, turning it on");
+        if let Err(e) = screen.backlight.on() {
+            eprintln!("hyprphone-screen: backlight: {e}");
+        }
+        redraw();
+    }
+    screen.find_keys();
+    if screen.keys.is_empty() {
+        eprintln!("hyprphone-screen: no power key found (is this user in the input group?); looking again every {KEY_RESCAN:?}");
+    }
+
+    while !QUIT.load(Ordering::SeqCst) {
+        let mut fds = vec![listener.as_raw_fd()];
+        fds.extend(screen.keys.iter().map(|k| k.as_raw_fd()));
+        let ready = poll(&fds, screen.timeout());
+        // from the last: a failing device is removed from the list
+        for i in (1..ready.len()).rev().filter(|&i| ready[i]) {
+            screen.read_key(i - 1);
+        }
+        if ready[0] {
+            serve(&listener, &mut screen);
+        }
+        if let Some(act) = screen.key.tick(Instant::now()) {
+            screen.act(act);
+        }
+        screen.take_touch();
+        if screen.keys.is_empty() {
+            screen.find_keys();
+        }
+    }
+    screen.act(Act::On);
+    let _ = fs::remove_file(&path);
+    Ok(())
+}

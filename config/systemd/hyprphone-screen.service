@@ -1,0 +1,15 @@
+# hyprphone screen off/on with the power key (touch/src/bin/hyprphone_screen.rs).
+# Started by ~/.config/hypr/nandoroid/nandoroid.lua when Hyprland starts. A run that dies
+# with the screen off must not leave it dark: ExecStopPost lights it, and so does the next run.
+[Unit]
+Description=hyprphone screen off and on
+After=graphical-session-pre.target
+StartLimitIntervalSec=60
+StartLimitBurst=20
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/hyprphone-screen
+ExecStopPost=-%h/.local/bin/hyprphone-screen light
+Restart=always
+RestartSec=1

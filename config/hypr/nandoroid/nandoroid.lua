@@ -7,7 +7,7 @@ local scripts = os.getenv("HOME") .. "/.config/quickshell/nandoroid/scripts"
 local keyboard = os.getenv("HOME") .. "/.local/bin/hyprphone-keyboard"
 -- the app picker that works without the shell (touch/src/bin/hyprphone_rescue.rs)
 local rescue = os.getenv("HOME") .. "/.local/bin/hyprphone-rescue"
--- power button: the power menu opens after a 2.5 s hold (scripts/hyprphone-power.sh)
+-- power button when hyprphone-screen is not running: menu after a 2.5 s hold (scripts/hyprphone-power.sh)
 local power = os.getenv("HOME") .. "/.local/bin/hyprphone-power"
 
 -- Commands the touch-shell daemon runs for its edge and corner gestures
@@ -35,6 +35,10 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR HYPRLAND_INSTANCE_SIGNATURE; "
         .. "systemctl --user restart hyprphone-kbd.service || "
         .. "sh -c 'while pgrep -x Hyprland >/dev/null; do ~/.local/bin/hyprphone-kbd; sleep 1; done'")
+    -- screen off/on with the power key; also its own program, so a dark screen always comes back
+    hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR HYPRLAND_INSTANCE_SIGNATURE; "
+        .. "systemctl --user restart hyprphone-screen.service || "
+        .. "sh -c 'while pgrep -x Hyprland >/dev/null; do ~/.local/bin/hyprphone-screen; sleep 1; done; ~/.local/bin/hyprphone-screen light'")
 end)
 
 -- ─────────────────────────────────────────────────────────────────────────────
@@ -59,7 +63,8 @@ hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true })
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl set 5%+"), { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl set 5%-"), { locked = true, repeating = true })
--- power: press starts a 2.5 s timer, release cancels it, so only a hold opens the menu
+-- power: hyprphone-screen reads the key itself (short press: screen off/on, 2.5 s hold: menu);
+-- these two only stand in for the hold when it is not running
 hl.bind("XF86PowerOff", hl.dsp.exec_cmd(power .. " down"), { locked = true })
 hl.bind("XF86PowerOff", hl.dsp.exec_cmd(power .. " up"), { locked = true, release = true })
 
