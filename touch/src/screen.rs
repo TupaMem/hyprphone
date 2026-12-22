@@ -1,0 +1,246 @@
+//! Turning the screen off and on: the power key's timing and the backlight. No input
+//! devices here, so it runs and tests anywhere (the backlight tests use a temp dir).
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{Duration, Instant};
+
+/// A press released within this time is a short press.
+const SHORT: Duration = Duration::from_millis(1000);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Act {
+    Off,
+    On,
+    Menu,
+}
+
+/// The power key, as on Android: a press wakes a dark screen at once; a short press turns a
+/// lit one off when released; a hold opens the power menu.
+pub struct PowerKey {
+    hold: Duration,
+    pressed: Option<Press>,
+}
+
+struct Press {
+    at: Instant,
+    woke: bool,
+    menu: bool,
+}
+
+impl PowerKey {
+    pub fn new(hold: Duration) -> Self {
+        PowerKey { hold, pressed: None }
+    }
+
+    pub fn down(&mut self, screen_on: bool, now: Instant) -> Option<Act> {
+        self.pressed = Some(Press { at: now, woke: !screen_on, menu: false });
+        (!screen_on).then_some(Act::On)
+    }
+
+    pub fn up(&mut self, now: Instant) -> Option<Act> {
+        let p = self.pressed.take()?;
+        (!p.woke && !p.menu && now.duration_since(p.at) < SHORT).then_some(Act::Off)
+    }
+
+    /// When `tick` has something to do.
+    pub fn deadline(&self) -> Option<Instant> {
+        self.pressed.as_ref().filter(|p| !p.menu).map(|p| p.at + self.hold)
+    }
+
+    pub fn tick(&mut self, now: Instant) -> Option<Act> {
+        let p = self.pressed.as_mut().filter(|p| !p.menu && now.duration_since(p.at) >= self.hold)?;
+        p.menu = true;
+        Some(Act::Menu)
+    }
+}
+
+/// All backlights in /sys/class/backlight. The level to come back to is kept in a file too,
+/// so a restarted program can light a screen that its last run left dark.
+pub struct Backlight {
+    dir: PathBuf,
+    saved: PathBuf,
+}
+
+fn read(path: &Path) -> Option<u32> {
+    fs::read_to_string(path).ok()?.trim().parse().ok()
+}
+
+impl Backlight {
+    pub fn new(dir: PathBuf, saved: PathBuf) -> Self {
+        Backlight { dir, saved }
+    }
+
+    fn names(&self) -> Vec<String> {
+        let mut names: Vec<String> =
+            fs::read_dir(&self.dir).map(|d| d.flatten().filter_map(|e| e.file_name().into_string().ok()).collect()).unwrap_or_default();
+        names.sort();
+        names
+    }
+
+    fn level(&self, name: &str) -> u32 {
+        read(&self.dir.join(name).join("brightness")).unwrap_or(0)
+    }
+
+    fn set(&self, name: &str, level: u32) -> io::Result<()> {
+        let direct = fs::write(self.dir.join(name).join("brightness"), level.to_string());
+        let Err(e) = direct else { return Ok(()) };
+        // not writable for this user: brightnessctl can ask logind
+        match Command::new("brightnessctl").args(["-q", "-c", "backlight", "-d", name, "set", &level.to_string()]).status() {
+            Ok(s) if s.success() => Ok(()),
+            _ => Err(io::Error::new(e.kind(), format!("{name}: {e}"))),
+        }
+    }
+
+    pub fn is_dark(&self) -> bool {
+        let names = self.names();
+        !names.is_empty() && names.iter().all(|n| self.level(n) == 0)
+    }
+
+    /// Saves the levels and goes dark. An error means the screen is still lit.
+    pub fn off(&self) -> io::Result<()> {
+        let names = self.names();
+        if names.is_empty() {
+            return Err(io::Error::other(format!("no backlight in {}", self.dir.display())));
+        }
+        let levels: Vec<(String, u32)> = names.into_iter().map(|n| (n.clone(), self.level(&n))).filter(|(_, v)| *v > 0).collect();
+        if !levels.is_empty() {
+            let text: String = levels.iter().map(|(n, v)| format!("{n} {v}\n")).collect();
+            if let Err(e) = fs::write(&self.saved, text) {
+                eprintln!("hyprphone-screen: {}: {e}", self.saved.display());
+            }
+        }
+        for (name, _) in &levels {
+            if let Err(e) = self.set(name, 0) {
+                let _ = self.on();
+                return Err(e);
+            }
+        }
+        Ok(())
+    }
+
+    /// Back to the saved level, or half when there is none. A backlight that something else
+    /// has lit in the meantime keeps its level.
+    pub fn on(&self) -> io::Result<()> {
+        let saved = fs::read_to_string(&self.saved).unwrap_or_default();
+        let mut result = Ok(());
+        for name in self.names().iter().filter(|n| self.level(n) == 0) {
+            let level = saved
+                .lines()
+                .filter_map(|l| l.rsplit_once(' '))
+                .find(|(n, _)| n == name)
+                .and_then(|(_, v)| v.parse().ok())
+                .filter(|v| *v > 0)
+                .unwrap_or_else(|| (read(&self.dir.join(name).join("max_brightness")).unwrap_or(2) / 2).max(1));
+            if let Err(e) = self.set(name, level) {
+                result = Err(e);
+            }
+        }
+        result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ms(v: u64) -> Duration {
+        Duration::from_millis(v)
+    }
+
+    #[test]
+    fn short_press_turns_off_and_the_next_press_wakes() {
+        let (mut k, t) = (PowerKey::new(ms(2500)), Instant::now());
+        assert_eq!(k.down(true, t), None);
+        assert_eq!(k.up(t + ms(120)), Some(Act::Off));
+        assert_eq!(k.down(false, t + ms(900)), Some(Act::On));
+        // the release of the press that woke it must not turn it off again
+        assert_eq!(k.up(t + ms(1000)), None);
+        assert_eq!(k.deadline(), None);
+    }
+
+    #[test]
+    fn hold_opens_the_menu_once() {
+        let (mut k, t) = (PowerKey::new(ms(2500)), Instant::now());
+        k.down(true, t);
+        assert_eq!(k.deadline(), Some(t + ms(2500)));
+        assert_eq!(k.tick(t + ms(2499)), None);
+        assert_eq!(k.tick(t + ms(2500)), Some(Act::Menu));
+        assert_eq!(k.tick(t + ms(2600)), None);
+        assert_eq!(k.deadline(), None);
+        assert_eq!(k.up(t + ms(3000)), None);
+    }
+
+    #[test]
+    fn hold_from_a_dark_screen_wakes_then_opens_the_menu() {
+        let (mut k, t) = (PowerKey::new(ms(2500)), Instant::now());
+        assert_eq!(k.down(false, t), Some(Act::On));
+        assert_eq!(k.tick(t + ms(2500)), Some(Act::Menu));
+        assert_eq!(k.up(t + ms(2700)), None);
+    }
+
+    #[test]
+    fn a_hold_given_up_halfway_does_nothing() {
+        let (mut k, t) = (PowerKey::new(ms(2500)), Instant::now());
+        k.down(true, t);
+        assert_eq!(k.up(t + ms(1800)), None);
+        assert_eq!(k.up(t + ms(1900)), None); // a release without a press
+    }
+
+    /// A fake /sys/class/backlight with one panel at LEVEL of 4094.
+    fn panel(test: &str, level: u32) -> (PathBuf, Backlight) {
+        let root = std::env::temp_dir().join(format!("hyprphone-screen-{test}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let p = root.join("bl/panel0");
+        fs::create_dir_all(&p).unwrap();
+        fs::write(p.join("brightness"), format!("{level}\n")).unwrap();
+        fs::write(p.join("max_brightness"), "4094\n").unwrap();
+        let bl = Backlight::new(root.join("bl"), root.join("saved"));
+        (root, bl)
+    }
+
+    #[test]
+    fn brightness_comes_back_as_it_was() {
+        let (root, bl) = panel("same", 733);
+        bl.off().unwrap();
+        assert!(bl.is_dark());
+        bl.off().unwrap(); // a second off must not save the 0
+        bl.on().unwrap();
+        assert_eq!(bl.level("panel0"), 733);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_new_run_lights_a_dark_screen() {
+        let (root, bl) = panel("restart", 900);
+        bl.off().unwrap();
+        let again = Backlight::new(root.join("bl"), root.join("saved"));
+        assert!(again.is_dark());
+        again.on().unwrap();
+        assert_eq!(again.level("panel0"), 900);
+        // and with no saved level: half
+        again.off().unwrap();
+        fs::remove_file(root.join("saved")).unwrap();
+        again.on().unwrap();
+        assert_eq!(again.level("panel0"), 2047);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_level_set_while_dark_stays() {
+        let (root, bl) = panel("other", 500);
+        bl.off().unwrap();
+        fs::write(root.join("bl/panel0/brightness"), "1200").unwrap();
+        bl.on().unwrap();
+        assert_eq!(bl.level("panel0"), 1200);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn no_backlight_is_an_error() {
+        let bl = Backlight::new("/nonexistent".into(), "/nonexistent-saved".into());
+        assert!(bl.off().is_err());
+        assert!(!bl.is_dark());
+    }
+}

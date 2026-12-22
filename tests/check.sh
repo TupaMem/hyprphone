@@ -34,6 +34,8 @@ for f in \
     touch/Cargo.toml \
     touch/src/bin/hyprphone_kbd.rs \
     touch/src/bin/hyprphone_rescue.rs \
+    touch/src/bin/hyprphone_screen.rs \
+    config/systemd/hyprphone-screen.service \
     config/systemd/hyprphone-kbd.service \
     config/shell/services/OnScreenKeyboard.qml; do
     [ -f "$REPO/$f" ] || { echo "FAIL: missing $f"; fail=1; }
@@ -82,6 +84,10 @@ grep -q 'OnScreenKeyboard.touchedRecently' "$REPO/config/shell/services/GlobalFo
 grep -q 'hyprphone-rescue' "$REPO/install.sh"
 grep -q 'release = true' "$REPO/config/hypr/nandoroid/nandoroid.lua"
 grep -q 'hyprphone-power' "$REPO/install.sh"
+grep -q 'hyprphone-screen.service' "$REPO/config/hypr/nandoroid/nandoroid.lua"
+grep -q 'install -Dm755 "$REPO_DIR/touch/target/release/hyprphone-screen"' "$REPO/install.sh"
+# the panel does not come back from DPMS off (see hyprphone_screen.rs): nothing here may use it
+! grep -rqE 'dpms|dsp\.dpms' "$REPO/config/hypr" "$REPO/scripts"
 echo "ok:   keyboard, rescue picker and power-button hold wired"
 
 # Updater and dependency check

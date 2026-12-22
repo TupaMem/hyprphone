@@ -78,6 +78,8 @@ if [ "$TYPE" = all ]; then
     for svc in hyprphone-kbd hyprphone-touch; do
         systemctl --user try-restart "$svc.service" >/dev/null 2>&1 || true
     done
+    # new in Dec 2026: an install from before has it only after this update, so start it here
+    systemctl --user is-active -q hyprphone-touch.service && systemctl --user restart hyprphone-screen.service >/dev/null 2>&1 || true
 fi
 
 # Restart the shell last and detached: this script usually runs from inside it

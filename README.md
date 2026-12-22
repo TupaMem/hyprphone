@@ -76,8 +76,13 @@ need hyprgrass (`install.sh` adds it via `hyprpm` when available). If 3-finger g
 - **Dependency Check** (Settings > About) lists every package the installer puts in, with a Phone
   section for the keyboard, gestures, rescue picker and what builds them. Install opens a terminal
   with paru, yay or pacman; the hyprphone parts are rebuilt with `hyprphone-update`.
-- **Power button**: the power menu opens after holding it for 2.5 seconds (`hyprphone-power`,
-  `HYPRPHONE_POWER_HOLD` changes the time); a short press does nothing.
+- **Power button** (`hyprphone-screen`, a user service that does not need Quickshell): a short press
+  turns the screen off, the next press turns it on with the same brightness; holding it for 2.5
+  seconds (`HYPRPHONE_POWER_HOLD`) opens the power menu, from a dark screen too. While the screen is
+  off, touches reach nothing. Off means backlight 0, not DPMS: the OnePlus 13 panel did not come back
+  from DPMS off and the phone reset itself. The phone does not sleep, apps keep running.
+  `hyprphone-screen on|off|toggle|status` does the same from a terminal or SSH. If the screen ever
+  stays dark: `pkill hyprphone-scr` (over SSH, as root too): it lights the screen as it exits and is started again.
 - **Buttons**: a press is cancelled when the finger slides off the button before lifting.
 - **Battery**: `upower` is installed and its service enabled; the status bar battery icon reads it.
 - **Brightness**: on the phone the Quick Settings slider is the backlight only (no "Dim" range),
@@ -103,6 +108,7 @@ need hyprgrass (`install.sh` adds it via `hyprpm` when available). If 3-finger g
 - `config/nandoroid/config.json` — phone preset: compact status bar (status icons / clock / battery), desktop clock/widgets/cava off, onboarding skipped.
 - `config/hypr/` — Lua config: auto-scaled monitor, touch workspace swipe, hyprgrass gesture map, shell autostart, hardware key binds, layer rules.
 - `scripts/hyprphone-keyboard.sh` — show/hide/toggle hyprphone-kbd (starts it if needed); wvkbd only as a fallback when hyprphone-kbd is not installed. Installed to `~/.local/bin/hyprphone-keyboard`.
+- `touch/src/bin/hyprphone_screen.rs`, `touch/src/screen.rs`, `config/systemd/hyprphone-screen.service` — screen off and on.
 - `config/systemd/hyprphone-kbd.service` — keyboard user service, installed to `~/.config/systemd/user/`.
 - `install.sh` — non-interactive Arch ARM installer: package installs via `pacman` with AUR helper fallback, every package failure is non-fatal and reported; timestamped backups under `~/.local/state/hyprphone/backups/`; preserves `~/.config/nandoroid/config.json` and `user_persistence.lua`; injects into an existing `hyprland.lua` via a marked block.
 
@@ -132,6 +138,7 @@ Hyprland itself needs a GPU render node, so the preview uses sway; Hyprland wind
 - Monitor scale is written from the panel mode at install time; re-run with `--scale N` or edit `~/.config/hypr/nandoroid/phone.lua` if the resolution changes.
 - If `~/.config/hypr/hyprland.conf` exists instead of `hyprland.lua`, the installer deploys the module but does not activate it (Lua-only) and warns.
 - The keyboard and rescue picker were checked in the headless sway preview (typing en/ru into the app drawer, Backspace, shell restart from the rescue picker), not yet on the phone. Apps that use neither text-input-v3 nor focus changes need `SUPER + K` or `hyprphone-keyboard show`.
+- Screen off/on (`hyprphone-screen`) was checked with a stand-in backlight and Hyprland socket, not yet on the phone: the real power key, taking the touchscreen and the panel itself are open.
 - The rescue picker shows a letter instead of each app's icon.
 
 ## License

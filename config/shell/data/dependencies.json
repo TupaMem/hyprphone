@@ -13,6 +13,7 @@
     { "name": "hyprphone-kbd", "command": "~/.local/bin/hyprphone-kbd", "description": "On-screen keyboard (built by install.sh from touch/)", "package": "@hyprphone" },
     { "name": "touch-shell", "command": "~/.local/bin/touch-shell", "description": "Touch gestures daemon (built by install.sh from touch/)", "package": "@hyprphone" },
     { "name": "hyprphone-rescue", "command": "~/.local/bin/hyprphone-rescue", "description": "Rescue app picker that works without the shell", "package": "@hyprphone" },
+    { "name": "hyprphone-screen", "command": "~/.local/bin/hyprphone-screen", "description": "Screen off and on with the power key", "package": "@hyprphone" },
     { "name": "rust", "command": "cargo", "description": "Builds the keyboard, gestures and rescue picker" },
     { "name": "git", "command": "git", "description": "Updates hyprphone from TupaMem/hyprphone" },
     { "name": "fontconfig", "command": "fc-match", "description": "Finds fonts for the keyboard and rescue picker" },
