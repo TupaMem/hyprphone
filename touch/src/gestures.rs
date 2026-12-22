@@ -16,6 +16,7 @@ pub const SWIPE: f64 = 0.12; // minimal swipe length
 pub const SLOP: f64 = 0.02; // movement below this counts as "finger at rest"
 pub const HOLD: f64 = 0.3; // seconds a finger rests before it becomes an anchor or magnet
 pub const RESCUE_HOLD: f64 = 0.8; // seconds both bottom corners are held for the rescue picker
+pub const PULL_REST: f64 = 0.08; // seconds without motion before a lift counts as no fling
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -31,11 +32,13 @@ pub enum Kind {
     /// One finger held still in each bottom corner: opens the rescue app picker,
     /// which works without the shell.
     Rescue,
-    /// One finger moving up from the bottom edge, every frame: `dy` is the finger's
-    /// height as a fraction of the screen (0 top, 1 bottom), so the app drawer can
-    /// follow it.
+    /// One finger moving up, every frame, so the app drawer can follow it: from the bottom
+    /// edge, or from anywhere below the top edge and outside the bottom corners (main.rs
+    /// streams that one only on an empty desktop). `dx` is where the finger came down and
+    /// `dy` where it is now, as fractions of the screen height (0 top, 1 bottom).
     BottomPull,
-    /// That finger lifted: `dy` as above, `dx` its upward speed in screens per second.
+    /// That finger lifted: `dy` as above, `dx` its upward speed in screens per second
+    /// (smoothed over the last frames; 0 when it rested before lifting).
     BottomPullEnd,
     /// Another finger came down during the pull.
     BottomPullCancel,
@@ -77,11 +80,12 @@ struct Contact {
     up: bool,
     py: f64, // previous position and time, for the lift speed
     pt: f64,
+    vy: f64, // upward speed in units per second, smoothed
 }
 
 impl Contact {
     fn new(x: f64, y: f64, t: f64) -> Self {
-        Contact { x0: x, y0: y, t0: t, x, y, t, ax: x, ay: y, at: t, up: false, py: y, pt: t }
+        Contact { x0: x, y0: y, t0: t, x, y, t, ax: x, ay: y, at: t, up: false, py: y, pt: t, vy: 0.0 }
     }
 }
 
@@ -136,6 +140,8 @@ impl Recognizer {
             if t > c.t {
                 c.py = c.y;
                 c.pt = c.t;
+                let inst = (c.y - y) / (t - c.t);
+                c.vy = 0.5 * inst + 0.5 * c.vy;
             }
             c.x = x;
             c.y = y;
@@ -172,6 +178,7 @@ impl Recognizer {
         match self.contacts.get_mut(&id) {
             Some(c) => {
                 c.up = true;
+                c.pt = c.t; // the last motion, for the rest check below
                 c.t = t;
             }
             None => return Vec::new(),
@@ -187,7 +194,8 @@ impl Recognizer {
         if self.pulling {
             self.pulling = false;
             let c = &cs[0];
-            let speed = if c.t > c.pt { (c.py - c.y) / (c.t - c.pt) / self.h } else { 0.0 };
+            // c.t is the lift time now; a finger that rested before lifting flings nothing
+            let speed = if t - c.pt > PULL_REST { 0.0 } else { c.vy / self.h };
             out.push(Gesture { kind: Kind::BottomPullEnd, t, dx: speed, dy: c.y / self.h, edge: None });
         }
         out.extend(self.classify(&cs));
@@ -205,13 +213,22 @@ impl Recognizer {
         if !self.pulling {
             let corner = CORNER * s;
             let (dx, up) = (c.x - c.x0, c.y0 - c.y);
-            let starts = c.y0 >= h - BOTTOM_EDGE * s && c.x0 > corner && c.x0 < w - corner;
-            if !(starts && up > SLOP * s && dx.abs() < up) {
+            let bottom = c.y0 >= h - BOTTOM_EDGE * s;
+            let outside_corners = !(c.y0 >= h - corner && (c.x0 <= corner || c.x0 >= w - corner));
+            let below_top = c.y0 > EDGE * s;
+            // from the edge it starts at once; from the middle of the screen only a clearly
+            // vertical drag, so a sideways or diagonal one stays the app's (or the shell's)
+            let starts = if bottom {
+                outside_corners && up > SLOP * s && dx.abs() < up
+            } else {
+                below_top && outside_corners && up > 1.5 * SLOP * s && dx.abs() < 0.6 * up
+            };
+            if !starts {
                 return Vec::new();
             }
             self.pulling = true;
         }
-        vec![Gesture { kind: Kind::BottomPull, t, dx: 0.0, dy: c.y / h, edge: None }]
+        vec![Gesture { kind: Kind::BottomPull, t, dx: c.y0 / h, dy: c.y / h, edge: None }]
     }
 
     /// Positions of the active contacts (or of all contacts when `all` is set).
@@ -365,11 +382,32 @@ mod tests {
     }
 
     #[test]
-    fn no_pull_from_the_middle_or_the_corners() {
+    fn pull_from_the_middle_carries_where_it_started() {
         let gs = run(vec![quick((540.0, 1500.0), (540.0, 900.0))]);
-        assert!(!gs.iter().any(|g| g.kind == Kind::BottomPull));
+        let p = gs.iter().find(|g| g.kind == Kind::BottomPull).expect("pull");
+        assert!((p.dx - 1500.0 / H).abs() < 1e-9);
+        // and it is no edge swipe
+        assert!(!kinds(&gs).contains(&Kind::EdgeUpBottom));
+    }
+
+    #[test]
+    fn no_pull_from_corners_top_or_sideways() {
         let gs = run(vec![quick((20.0, 2390.0), (300.0, 2100.0))]);
         assert!(!gs.iter().any(|g| g.kind == Kind::BottomPull));
+        let gs = run(vec![quick((540.0, 30.0), (540.0, 10.0))]);
+        assert!(!gs.iter().any(|g| g.kind == Kind::BottomPull));
+        let gs = run(vec![quick((300.0, 1500.0), (800.0, 1300.0))]);
+        assert!(!gs.iter().any(|g| g.kind == Kind::BottomPull));
+    }
+
+    #[test]
+    fn a_rest_before_lifting_ends_with_no_speed() {
+        let mut f = finger((540.0, 2390.0), (540.0, 1500.0), 0.0, 0.0, 0.3, 6);
+        let lift = f.pop().unwrap();
+        f.push((lift.0 + 0.3, 2, lift.2, lift.3));
+        let gs = run(vec![f]);
+        let end = gs.iter().find(|g| g.kind == Kind::BottomPullEnd).unwrap();
+        assert_eq!(end.dx, 0.0);
     }
 
     #[test]

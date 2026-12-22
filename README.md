@@ -25,7 +25,8 @@ After install: reboot, or run `quickshell -c nandoroid` in an existing Hyprland 
 | Text field gets focus | Keyboard opens; leaving the field closes it | hyprphone-kbd |
 | Hold both bottom corners for a second | Rescue app picker (works without the shell) | touch-shell → hyprphone-rescue |
 | Swipe up from bottom edge, window focused | Minimize to `special:minimized` | touch-shell |
-| Swipe up from bottom edge, desktop empty | App launcher, following the finger; it opens on a flick up or past a quarter of its height (rescue picker if the shell is not running) | touch-shell + shell |
+| Swipe up from bottom edge, or from anywhere on an empty desktop | App launcher, as in Android: it moves with the finger from the first pixel and fades in, follows it back down, and on release opens on a flick up or past a quarter of its height, settling at the finger's speed (from the bottom edge, rescue picker if the shell is not running) | touch-shell + shell |
+| Swipe down on the open launcher, list at its top | Closes on a flick down or past 110 px, with the same settling; less springs back | shell |
 | Swipe down from top edge | Notification center | touch-shell |
 | Swipe from a bottom corner, diagonal inward | Overview (Recents) | touch-shell |
 | 1 finger rests, 2nd finger swipes left/right | Next / previous workspace | touch-shell |
@@ -41,6 +42,10 @@ dispatchers over its IPC socket. Its edge and corner actions call the shell thro
 `hyprphone-touch.service`, started with Hyprland and restarted if it stops. It reads the touchscreen
 through evdev, so the user must be in the `input` group (`install.sh` adds it; reboot once after).
 Check it with `systemctl --user status hyprphone-touch` or `journalctl --user -u hyprphone-touch`.
+Each swipe up logs where it went: `journalctl --user -u hyprphone-touch | grep pull` shows
+`Streamed` (the drawer followed the finger), `Window`, `Unheard` (no shell connected: the old
+toggle) or `Ignored`. `touch-shell --replay FILE` plays recorded touches (`size W H`, `down ID X Y`,
+`move ID X Y`, `up ID`, `sleep MS`) through the same path, for testing without a touchscreen.
 ## Keyboard and rescue picker (no Quickshell needed)
 
 Both are small Rust programs in `touch/` that draw their own Wayland layer surfaces, so they keep

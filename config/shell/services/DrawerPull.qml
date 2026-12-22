@@ -4,28 +4,40 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// hyprphone: the swipe up from the bottom edge on an empty desktop, streamed by the
-// touch-shell daemon (touch/src/main.rs) over $XDG_RUNTIME_DIR/hyprphone-touch.sock.
-// The app drawer follows `fingerY` while `active`, then opens or falls back on release.
+// hyprphone: a swipe up on an empty desktop, streamed by the touch-shell daemon
+// (touch/src/main.rs) over $XDG_RUNTIME_DIR/hyprphone-touch.sock. While `active`, the app
+// drawer follows how far the finger has travelled from `startY`; on release it opens or
+// falls back by the finger's speed and position, as in Android's launchers.
 Singleton {
     id: root
 
     // true while a finger pulls the drawer up
     property bool active: false
-    // finger height as a fraction of the screen: 0 top, 1 bottom
+    // where the finger came down and where it is, as fractions of the screen: 0 top, 1 bottom
+    property real startY: 1
     property real fingerY: 1
+    // whether the shell hears touch-shell; without it a swipe falls back to the old toggle
+    readonly property bool connected: sock.connected
     // the finger lifted at `y` moving up at `speed` screens per second (down is negative)
     signal released(real y, real speed)
+
+    function frac(v: string, fallback: real): real {
+        const f = parseFloat(v);
+        return isNaN(f) ? fallback : Math.max(0, Math.min(1, f));
+    }
 
     function handle(line: string): void {
         const p = line.trim().split(" ");
         if (p[0] === "pull" && p.length >= 2) {
-            root.fingerY = Math.max(0, Math.min(1, parseFloat(p[1])));
+            // `pull Y0 Y`; an older touch-shell sends `pull Y` from the bottom edge
+            const y = root.frac(p[p.length - 1], 1);
+            if (!root.active) root.startY = p.length >= 3 ? root.frac(p[1], 1) : 1;
+            root.fingerY = y;
             root.active = true;
         } else if (p[0] === "release" && p.length >= 3) {
-            const y = parseFloat(p[1]), v = parseFloat(p[2]);
+            const v = parseFloat(p[2]);
             // released first: an opening drawer goes straight from the finger to open
-            root.released(isNaN(y) ? 1 : y, isNaN(v) ? 0 : v);
+            root.released(root.frac(p[1], 1), isNaN(v) ? 0 : v);
             root.active = false;
         } else if (p[0] === "cancel") {
             root.released(1, -1);
@@ -41,20 +53,18 @@ Singleton {
             onRead: line => root.handle(line)
         }
         onConnectedChanged: {
-            if (!connected) {
-                if (root.active) root.handle("cancel");
-                retry.restart();
-            }
+            console.info("hyprphone: drawer stream", connected ? "connected" : "lost");
+            if (!connected && root.active) root.handle("cancel");
         }
     }
 
-    // touch-shell starts after the shell or restarts: keep trying
+    // Keep trying while not connected. A failed connect changes nothing, so retrying only
+    // when the connection drops missed the common case: the shell starting before
+    // touch-shell (at login, after a reboot), which left the drawer on the old toggle.
     Timer {
-        id: retry
-        interval: 2000
-        onTriggered: {
-            sock.connected = true;
-            if (!sock.connected) retry.restart();
-        }
+        interval: 1000
+        repeat: true
+        running: !sock.connected
+        onTriggered: sock.connected = true
     }
 }

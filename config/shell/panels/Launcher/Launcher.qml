@@ -10,11 +10,31 @@ PanelWindow {
     
     visible: GlobalStates.launcherOpen || root.dragging || (content && content.opacity > 0)
 
-    // hyprphone: a finger pulls the closed drawer up from the bottom edge (touch-shell
-    // streams it, see services/DrawerPull.qml); the drawer's top follows the finger
+    // hyprphone: a finger pulls the closed drawer up, from the bottom edge or anywhere on
+    // an empty desktop (touch-shell streams it, see services/DrawerPull.qml). As in
+    // Android's launchers the drawer moves by how far the finger has travelled, from the
+    // first pixel, follows it back down, and fades in with how far it is out.
     readonly property bool dragging: PhoneConfig.enabled && DrawerPull.active && !GlobalStates.launcherOpen
     readonly property real openY: screen.height - content.height - root.keyboardInset + 2 * Appearance.effectiveScale
-    readonly property real dragY: Math.max(openY, Math.min(screen.height, DrawerPull.fingerY * screen.height))
+    readonly property real travel: Math.max(0, (DrawerPull.startY - DrawerPull.fingerY) * screen.height)
+    readonly property real dragY: Math.max(openY, screen.height - travel)
+    // 0 closed .. 1 open, from where the drawer actually is, so the shade behind it and the
+    // drawer's own fade follow the finger, the settle after release and the swipe down
+    readonly property real progress: Math.max(0, Math.min(1, (screen.height - content.y) / Math.max(1, screen.height - openY)))
+
+    // How the drawer settles after a finger lets go: an ease-out whose first frames
+    // move at the finger's speed, so the motion carries on instead of restarting.
+    property bool fromFinger: false
+    property int settleMs: 250
+    function settle(remaining: real, speed: real): void {
+        // speed: screens per second towards where the drawer is going
+        const pxPerMs = speed * screen.height / 1000;
+        // OutCubic starts at 3x its average speed
+        root.settleMs = pxPerMs > 0.05 ? Math.max(120, Math.min(400, 3 * remaining / pxPerMs)) : 250;
+        root.fromFinger = true;
+        fingerDone.restart();
+    }
+    Timer { id: fingerDone; interval: 450; onTriggered: root.fromFinger = false }
 
     Connections {
         target: DrawerPull
@@ -22,12 +42,25 @@ PanelWindow {
         // open on a flick up, close on a flick down; otherwise by how far it came up
         function onReleased(y, speed) {
             if (GlobalStates.launcherOpen) return;
-            const shown = screen.height - Math.max(root.openY, Math.min(screen.height, y * screen.height));
-            if (speed > 0.35 || (speed > -0.35 && shown >= content.height * 0.25))
-                GlobalStates.launcherOpen = true;
+            const open = speed > 0.35 || (speed > -0.35 && root.progress >= 0.25);
+            root.settle(open ? content.y - root.openY : screen.height - content.y, open ? speed : -speed);
+            if (open) GlobalStates.launcherOpen = true;
         }
     }
-    
+
+    // hyprphone: the swipe down on the open drawer, with the same rules
+    Connections {
+        target: content
+        enabled: PhoneConfig.enabled
+        function onPullReleased(amount, speed) {
+            // speed: screens per second downwards
+            if (speed > 0.35 || (speed > -0.35 && amount > content.closeThreshold)) {
+                root.settle(screen.height - content.y, speed);
+                GlobalStates.launcherOpen = false;
+            }
+        }
+    }
+
     // Fill the screen with a transparent window to handle clicks outside
     anchors {
         left: true
@@ -63,6 +96,14 @@ PanelWindow {
         }
     }
     
+    // hyprphone: the desktop dims as the drawer comes up
+    Rectangle {
+        visible: PhoneConfig.enabled
+        anchors.fill: parent
+        color: "black"
+        opacity: 0.35 * root.progress
+    }
+
     // Close on click outside (on the window background)
     MouseArea {
         anchors.fill: parent
@@ -98,7 +139,8 @@ PanelWindow {
                 PropertyChanges {
                     target: content
                     y: root.dragY
-                    opacity: 1
+                    // fades in over the first third of the way, like Android's drawer
+                    opacity: Math.min(1, 0.2 + 2.4 * root.progress)
                 }
             },
             State {
@@ -122,14 +164,14 @@ PanelWindow {
                     NumberAnimation {
                         target: content
                         property: "y"
-                        duration: 250
-                        easing.type: Easing.BezierSpline
+                        duration: root.fromFinger ? root.settleMs : 250
+                        easing.type: root.fromFinger ? Easing.OutCubic : Easing.BezierSpline
                         easing.bezierCurve: Appearance.animationCurves.emphasizedDecel
                     }
                     NumberAnimation {
                         target: content
                         property: "opacity"
-                        duration: 200
+                        duration: root.fromFinger ? Math.min(200, root.settleMs) : 200
                     }
                 }
             },
@@ -141,15 +183,17 @@ PanelWindow {
                         target: content
                         property: "y"
                         to: screen.height
-                        duration: 300
-                        easing.type: Easing.BezierSpline
+                        duration: root.fromFinger ? root.settleMs : 300
+                        easing.type: root.fromFinger ? Easing.OutCubic : Easing.BezierSpline
                         easing.bezierCurve: Appearance.animationCurves.emphasized
                     }
                     NumberAnimation {
                         target: content
                         property: "opacity"
                         to: 0
-                        duration: 200
+                        // stays solid until the last part of the way down
+                        duration: root.fromFinger ? root.settleMs : 200
+                        easing.type: root.fromFinger ? Easing.InQuad : Easing.Linear
                     }
                 }
             }

@@ -4,10 +4,13 @@
 //! TS_DRAWER, TS_RESCUE (shell commands), TS_SCALE (window pixels per raw touch unit, default 1).
 //!
 //! The swipe up from the bottom edge on an empty desktop is streamed to the shell over
-//! $XDG_RUNTIME_DIR/hyprphone-touch.sock, one line per frame: `pull Y`, then `release Y V`
-//! or `cancel` (Y: finger height as a fraction of the screen, V: upward speed in screens
-//! per second). The shell's app drawer follows the finger and decides itself whether it
-//! opens; with no shell listening, the swipe runs TS_DRAWER as before.
+//! $XDG_RUNTIME_DIR/hyprphone-touch.sock, one line per frame: `pull Y0 Y`, then
+//! `release Y V` or `cancel` (Y0: where the finger came down, Y: where it is, as fractions
+//! of the screen height; V: upward speed in screens per second). On an empty desktop a
+//! pull up from anywhere below the top edge counts too, as in Android's launchers. The
+//! shell's app drawer follows the finger and decides itself whether it opens; with no
+//! shell listening, the swipe from the bottom edge runs TS_DRAWER as before.
+//! `touch-shell --replay FILE` plays recorded touches instead of the touchscreen.
 use std::env;
 use std::io::{self, Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -18,7 +21,7 @@ use std::time::Instant;
 
 use evdev::{AbsoluteAxisCode, Device, EventType};
 use touch_shell::actions::{Action, Commands, Mapper, to_lua};
-use touch_shell::gestures::{Gesture, Kind, Recognizer};
+use touch_shell::gestures::{BOTTOM_EDGE, Gesture, Kind, Recognizer};
 
 const SLOTS: usize = 10;
 
@@ -118,8 +121,21 @@ impl PullStream {
         }
     }
 
+    /// Whether a shell is connected. Clients never write, so a read that returns 0 bytes
+    /// means the shell went away (it restarted or crashed): drop it here, before a pull is
+    /// promised to nobody.
     fn listening(&mut self) -> bool {
         self.accept();
+        let mut byte = [0u8; 64];
+        self.clients.retain_mut(|c| loop {
+            match c.read(&mut byte) {
+                Ok(0) => break false,
+                Ok(_) => continue,
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => break true,
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                Err(_) => break false,
+            }
+        });
         !self.clients.is_empty()
     }
 
@@ -129,70 +145,141 @@ impl PullStream {
     }
 }
 
-/// Per touch session: where the bottom pull goes, decided on its first frame.
-#[derive(Clone, Copy, PartialEq)]
+/// Per touch session: where the pull up goes, decided on its first frame.
+#[derive(Clone, Copy, PartialEq, Debug)]
 enum Pull {
     Undecided,
-    Window,   // a window has focus: the swipe minimises it, nothing is streamed
+    Window,   // from the bottom edge with a window focused: the swipe minimises it
     Streamed, // the shell follows the finger and opens the drawer itself
-    Unheard,  // no shell listening: the swipe runs TS_DRAWER
+    Unheard,  // from the bottom edge, no shell listening: the swipe runs TS_DRAWER
+    Ignored,  // from the middle of the screen over a window, or with no shell: the app's
 }
 
-fn react(mapper: &mut Mapper, gestures: Vec<Gesture>, lua: bool, stream: &mut PullStream, pull: &mut Pull) {
-    // the lift ends the pull; the swipe that may follow in the same batch still sees it
-    let lifted = gestures.iter().any(|g| g.kind == Kind::BottomPullEnd);
-    react_each(mapper, gestures, lua, stream, pull);
-    if lifted {
-        *pull = Pull::Undecided;
+/// Whether a window has focus, or None when Hyprland could not be asked.
+fn focused_window() -> Option<bool> {
+    let reply = hypr_request("j/activewindow").ok()?;
+    let v: serde_json::Value = serde_json::from_str(&reply).ok()?;
+    Some(v["address"].as_str().is_some_and(|a| a != "0x0" && !a.is_empty()))
+}
+
+struct Session {
+    mapper: Mapper,
+    lua: bool,
+    stream: PullStream,
+    pull: Pull,
+    /// Start heights (fraction of the screen) at or below this are the bottom edge.
+    bottom_from: f64,
+}
+
+impl Session {
+    fn react(&mut self, gestures: Vec<Gesture>) {
+        // the lift ends the pull; the swipe that may follow in the same batch still sees it
+        let lifted = gestures.iter().any(|g| g.kind == Kind::BottomPullEnd);
+        for g in gestures {
+            self.react_one(g);
+        }
+        if lifted {
+            self.pull = Pull::Undecided;
+        }
     }
-}
 
-fn react_each(mapper: &mut Mapper, gestures: Vec<Gesture>, lua: bool, stream: &mut PullStream, pull: &mut Pull) {
-    for g in gestures {
+    fn decide(&mut self, from_y: f64) {
+        let bottom = from_y >= self.bottom_from;
+        let t0 = Instant::now();
+        let focus = focused_window();
+        let took = t0.elapsed().as_millis();
+        let listening = self.stream.listening();
+        self.pull = match (focus, bottom) {
+            (Some(true), true) => Pull::Window,
+            (Some(true), false) => Pull::Ignored,
+            _ if listening => Pull::Streamed,
+            (_, true) => Pull::Unheard,
+            (_, false) => Pull::Ignored,
+        };
+        // one line per pull, so `journalctl --user -u hyprphone-touch` shows which way it went
+        eprintln!(
+            "touch-shell: pull from the {} ({:.2} of the height): {:?} (window focused: {}, {took} ms; shell listening: {listening})",
+            if bottom { "bottom edge" } else { "middle" },
+            from_y,
+            self.pull,
+            match focus { Some(f) => f.to_string(), None => "unknown, Hyprland not answering".into() },
+        );
+    }
+
+    fn react_one(&mut self, g: Gesture) {
         match g.kind {
             Kind::BottomPull => {
-                if *pull == Pull::Undecided {
-                    *pull = if has_window() {
-                        Pull::Window
-                    } else if stream.listening() {
-                        Pull::Streamed
-                    } else {
-                        Pull::Unheard
-                    };
+                if self.pull == Pull::Undecided {
+                    self.decide(g.dx);
                 }
-                if *pull == Pull::Streamed {
-                    stream.send(&format!("pull {:.4}", g.dy));
+                if self.pull == Pull::Streamed {
+                    self.stream.send(&format!("pull {:.4} {:.4}", g.dx, g.dy));
                 }
-                continue;
+                return;
             }
             Kind::BottomPullEnd => {
-                if *pull == Pull::Streamed {
-                    stream.send(&format!("release {:.4} {:.3}", g.dy, g.dx));
+                if self.pull == Pull::Streamed {
+                    self.stream.send(&format!("release {:.4} {:.3}", g.dy, g.dx));
+                    eprintln!("touch-shell: released at {:.2} of the height, {:.2} screens/s up", g.dy, g.dx);
                 }
-                continue;
+                return;
             }
             Kind::BottomPullCancel => {
-                if *pull == Pull::Streamed {
-                    stream.send("cancel");
+                if self.pull == Pull::Streamed {
+                    self.stream.send("cancel");
                 }
-                *pull = Pull::Undecided;
-                continue;
+                self.pull = Pull::Undecided;
+                return;
             }
-            Kind::EdgeUpBottom if *pull == Pull::Streamed => {
-                continue; // the drawer already followed the finger and decided
-            }
+            // the drawer already followed the finger and decided
+            Kind::EdgeUpBottom if self.pull == Pull::Streamed => return,
             _ => {}
         }
         // the focus query is an IPC round trip: only the bottom edge needs it
-        let focused = g.kind == Kind::EdgeUpBottom && match *pull {
-            Pull::Window => true,
-            Pull::Unheard => false,
-            _ => has_window(),
-        };
-        for action in mapper.map(&g, focused) {
-            execute(&action, lua);
+        let focused = g.kind == Kind::EdgeUpBottom
+            && match self.pull {
+                Pull::Window => true,
+                Pull::Unheard | Pull::Ignored => false,
+                _ => has_window(),
+            };
+        for action in self.mapper.map(&g, focused) {
+            execute(&action, self.lua);
         }
     }
+}
+
+/// `touch-shell --replay FILE`: feed the recognizer from a script instead of the
+/// touchscreen, with everything else as in normal use (Hyprland, the shell's stream).
+/// Lines: `size W H` (first), `down ID X Y`, `move ID X Y`, `up ID`, `sleep MS`, `# ...`.
+fn replay(path: &str, session_for: impl FnOnce(f64, f64) -> Session) -> io::Result<()> {
+    let text = std::fs::read_to_string(path)?;
+    let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#'));
+    let size: Vec<f64> = lines
+        .next()
+        .and_then(|l| l.strip_prefix("size "))
+        .map(|l| l.split_whitespace().filter_map(|v| v.parse().ok()).collect())
+        .unwrap_or_default();
+    let [w, h] = size[..] else { return Err(io::Error::other("replay: first line must be `size W H`")) };
+    let mut rec = Recognizer::new(w, h);
+    let mut session = session_for(w, h);
+    let start = Instant::now();
+    for line in lines {
+        let p: Vec<&str> = line.split_whitespace().collect();
+        let num = |i: usize| p.get(i).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
+        let t = start.elapsed().as_secs_f64();
+        let gestures = match p[0] {
+            "down" => rec.down(num(1) as usize, num(2), num(3), t),
+            "move" => rec.motion(num(1) as usize, num(2), num(3), t),
+            "up" => rec.up(num(1) as usize, t),
+            "sleep" => {
+                thread::sleep(std::time::Duration::from_millis(num(1) as u64));
+                Vec::new()
+            }
+            other => return Err(io::Error::other(format!("replay: unknown line `{other}`"))),
+        };
+        session.react(gestures);
+    }
+    Ok(())
 }
 
 fn commands_from_env() -> Commands {
@@ -230,22 +317,37 @@ fn axis_range(dev: &Device, axis: AbsoluteAxisCode) -> io::Result<f64> {
         .ok_or_else(|| io::Error::other(format!("device has no axis {axis:?}")))
 }
 
+fn session(w: f64, h: f64, scale: f64, lua: bool) -> Session {
+    let s = w.min(h);
+    Session {
+        mapper: Mapper::new(commands_from_env(), scale),
+        lua,
+        stream: PullStream::open(),
+        pull: Pull::Undecided,
+        bottom_from: 1.0 - BOTTOM_EDGE * s / h,
+    }
+}
+
 fn main() -> io::Result<()> {
+    let scale = env::var("TS_SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(1.0);
+    let args: Vec<String> = env::args().collect();
+    if args.get(1).map(String::as_str) == Some("--replay") {
+        let path = args.get(2).ok_or_else(|| io::Error::other("usage: touch-shell --replay FILE"))?;
+        let lua = uses_lua();
+        return replay(path, |w, h| session(w, h, scale, lua));
+    }
     let mut dev = open_touchscreen()?;
     let w = axis_range(&dev, AbsoluteAxisCode::ABS_MT_POSITION_X)?;
     let h = axis_range(&dev, AbsoluteAxisCode::ABS_MT_POSITION_Y)?;
     eprintln!("touch-shell: {} ({w} x {h})", dev.name().unwrap_or("unnamed"));
 
     let mut rec = Recognizer::new(w, h);
-    let scale = env::var("TS_SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(1.0);
-    let mut mapper = Mapper::new(commands_from_env(), scale);
     let lua = uses_lua();
     eprintln!("touch-shell: Hyprland dispatch syntax: {}", if lua { "lua" } else { "hyprlang" });
     let start = Instant::now();
     let mut slots: Vec<Slot> = (0..SLOTS).map(|_| Slot::new()).collect();
     let mut cur = 0usize;
-    let mut stream = PullStream::open();
-    let mut pull = Pull::Undecided;
+    let mut session = session(w, h, scale, lua);
 
     loop {
         for ev in dev.fetch_events()? {
@@ -283,7 +385,7 @@ fn main() -> io::Result<()> {
                         if gestures.is_empty() {
                             continue;
                         }
-                        react(&mut mapper, gestures, lua, &mut stream, &mut pull);
+                        session.react(gestures);
                     }
                 }
                 _ => {}
