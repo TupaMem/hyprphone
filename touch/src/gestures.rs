@@ -31,6 +31,14 @@ pub enum Kind {
     /// One finger held still in each bottom corner: opens the rescue app picker,
     /// which works without the shell.
     Rescue,
+    /// One finger moving up from the bottom edge, every frame: `dy` is the finger's
+    /// height as a fraction of the screen (0 top, 1 bottom), so the app drawer can
+    /// follow it.
+    BottomPull,
+    /// That finger lifted: `dy` as above, `dx` its upward speed in screens per second.
+    BottomPullEnd,
+    /// Another finger came down during the pull.
+    BottomPullCancel,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,11 +75,13 @@ struct Contact {
     ay: f64,
     at: f64, // ... and when
     up: bool,
+    py: f64, // previous position and time, for the lift speed
+    pt: f64,
 }
 
 impl Contact {
     fn new(x: f64, y: f64, t: f64) -> Self {
-        Contact { x0: x, y0: y, t0: t, x, y, t, ax: x, ay: y, at: t, up: false }
+        Contact { x0: x, y0: y, t0: t, x, y, t, ax: x, ay: y, at: t, up: false, py: y, pt: t }
     }
 }
 
@@ -87,11 +97,12 @@ pub struct Recognizer {
     s: f64,
     contacts: BTreeMap<usize, Contact>, // all contacts of the current session
     magnet: bool,
+    pulling: bool, // a BottomPull is streaming for the only finger of the session
 }
 
 impl Recognizer {
     pub fn new(width: f64, height: f64) -> Self {
-        Recognizer { w: width, h: height, s: width.min(height), contacts: BTreeMap::new(), magnet: false }
+        Recognizer { w: width, h: height, s: width.min(height), contacts: BTreeMap::new(), magnet: false, pulling: false }
     }
 
     pub fn down(&mut self, id: usize, x: f64, y: f64, t: f64) -> Vec<Gesture> {
@@ -99,8 +110,13 @@ impl Recognizer {
             // first finger of a new session
             self.contacts.clear();
             self.magnet = false;
+            self.pulling = false;
         }
         self.contacts.insert(id, Contact::new(x, y, t));
+        if self.pulling {
+            self.pulling = false;
+            return vec![Gesture::at(Kind::BottomPullCancel, t)];
+        }
         Vec::new()
     }
 
@@ -117,6 +133,10 @@ impl Recognizer {
         let before = centroid(&self.points(false));
         let s = self.s;
         if let Some(c) = self.contacts.get_mut(&id) {
+            if t > c.t {
+                c.py = c.y;
+                c.pt = c.t;
+            }
             c.x = x;
             c.y = y;
             c.t = t;
@@ -127,7 +147,7 @@ impl Recognizer {
             }
         }
         if !self.magnet {
-            return Vec::new();
+            return self.pull(id, t);
         }
         let mut out = Vec::new();
         if entering {
@@ -163,7 +183,35 @@ impl Recognizer {
             return vec![Gesture::at(Kind::MagnetRelease, t)];
         }
         let cs: Vec<Contact> = self.contacts.values().copied().collect();
-        self.classify(&cs)
+        let mut out = Vec::new();
+        if self.pulling {
+            self.pulling = false;
+            let c = &cs[0];
+            let speed = if c.t > c.pt { (c.py - c.y) / (c.t - c.pt) / self.h } else { 0.0 };
+            out.push(Gesture { kind: Kind::BottomPullEnd, t, dx: speed, dy: c.y / self.h, edge: None });
+        }
+        out.extend(self.classify(&cs));
+        out
+    }
+
+    /// The only finger of the session started at the bottom edge (not in a corner) and
+    /// moves up: stream its height so the drawer can follow it.
+    fn pull(&mut self, id: usize, t: f64) -> Vec<Gesture> {
+        if self.contacts.len() != 1 {
+            return Vec::new();
+        }
+        let Some(c) = self.contacts.get(&id) else { return Vec::new() };
+        let (s, w, h) = (self.s, self.w, self.h);
+        if !self.pulling {
+            let corner = CORNER * s;
+            let (dx, up) = (c.x - c.x0, c.y0 - c.y);
+            let starts = c.y0 >= h - BOTTOM_EDGE * s && c.x0 > corner && c.x0 < w - corner;
+            if !(starts && up > SLOP * s && dx.abs() < up) {
+                return Vec::new();
+            }
+            self.pulling = true;
+        }
+        vec![Gesture { kind: Kind::BottomPull, t, dx: 0.0, dy: c.y / h, edge: None }]
     }
 
     /// Positions of the active contacts (or of all contacts when `all` is set).
@@ -282,8 +330,10 @@ mod tests {
         out
     }
 
+    /// The gestures without the drawer's pull stream.
     fn kinds(gs: &[Gesture]) -> Vec<Kind> {
-        gs.iter().map(|g| g.kind).collect()
+        let stream = [Kind::BottomPull, Kind::BottomPullEnd, Kind::BottomPullCancel];
+        gs.iter().map(|g| g.kind).filter(|k| !stream.contains(k)).collect()
     }
 
     #[test]
@@ -296,7 +346,30 @@ mod tests {
         // 90 units above the bottom of 1080x2400: inside the bottom zone (108)
         assert_eq!(kinds(&run(vec![quick((540.0, 2310.0), (540.0, 1950.0))])), [Kind::EdgeUpBottom]);
         // 150 units above: an ordinary scroll in the app
-        assert!(run(vec![quick((540.0, 2250.0), (540.0, 1900.0))]).is_empty());
+        assert!(kinds(&run(vec![quick((540.0, 2250.0), (540.0, 1900.0))])).is_empty());
+    }
+
+    #[test]
+    fn bottom_swipe_streams_the_pull_then_ends_it() {
+        let gs = run(vec![quick((540.0, 2390.0), (540.0, 1200.0))]);
+        let pulls: Vec<&Gesture> = gs.iter().filter(|g| g.kind == Kind::BottomPull).collect();
+        assert!(pulls.len() >= 4);
+        assert!(pulls.windows(2).all(|p| p[1].dy < p[0].dy)); // follows the finger up
+        let end = gs.iter().find(|g| g.kind == Kind::BottomPullEnd).expect("end");
+        assert!((end.dy - 0.5).abs() < 1e-9);
+        assert!(end.dx > 0.0); // moving up
+        // the end comes before the swipe itself
+        let i_end = gs.iter().position(|g| g.kind == Kind::BottomPullEnd).unwrap();
+        let i_swipe = gs.iter().position(|g| g.kind == Kind::EdgeUpBottom).unwrap();
+        assert!(i_end < i_swipe);
+    }
+
+    #[test]
+    fn no_pull_from_the_middle_or_the_corners() {
+        let gs = run(vec![quick((540.0, 1500.0), (540.0, 900.0))]);
+        assert!(!gs.iter().any(|g| g.kind == Kind::BottomPull));
+        let gs = run(vec![quick((20.0, 2390.0), (300.0, 2100.0))]);
+        assert!(!gs.iter().any(|g| g.kind == Kind::BottomPull));
     }
 
     #[test]

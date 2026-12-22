@@ -81,6 +81,9 @@ grep -q 'OnScreenKeyboard.show()' "$REPO/config/shell/panels/Launcher/LauncherSe
 grep -q 'OnScreenKeyboard.touchedRecently' "$REPO/config/shell/services/GlobalFocusGrab.qml"
 grep -q 'hyprphone-rescue' "$REPO/install.sh"
 grep -q 'release = true' "$REPO/config/hypr/nandoroid/nandoroid.lua"
+grep -q 'hyprphone-touch.sock' "$REPO/touch/src/main.rs"
+grep -q 'singleton DrawerPull' "$REPO/config/shell/services/qmldir"
+grep -q 'DrawerPull.active' "$REPO/config/shell/panels/Launcher/Launcher.qml"
 grep -q 'hyprphone-power' "$REPO/install.sh"
 echo "ok:   keyboard, rescue picker and power-button hold wired"
 
@@ -127,7 +130,7 @@ if command -v qmlformat >/dev/null 2>&1; then
     done
     # qmlformat chokes on pragma Singleton/ComponentBehavior; strip pragmas to parse.
     TMPQ="$(mktemp --suffix=.qml)"
-    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml core/Appearance.qml; do
+    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml services/DrawerPull.qml core/Appearance.qml; do
         grep -v '^pragma ' "$REPO/config/shell/$f" > "$TMPQ"
         qmlformat "$TMPQ" >/dev/null
     done

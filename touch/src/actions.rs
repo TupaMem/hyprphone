@@ -85,6 +85,8 @@ impl Mapper {
             }
             Kind::MagnetRelease => Vec::new(),
             Kind::Rescue => spawn(&self.cmds.rescue),
+            // streamed to the shell by main.rs, not turned into commands here
+            Kind::BottomPull | Kind::BottomPullEnd | Kind::BottomPullCancel => Vec::new(),
         }
     }
 

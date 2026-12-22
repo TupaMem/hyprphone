@@ -2,9 +2,15 @@
 //!
 //! Env: TS_DEVICE (evdev path, default: first multitouch device), TS_SHADE, TS_RECENTS,
 //! TS_DRAWER, TS_RESCUE (shell commands), TS_SCALE (window pixels per raw touch unit, default 1).
+//!
+//! The swipe up from the bottom edge on an empty desktop is streamed to the shell over
+//! $XDG_RUNTIME_DIR/hyprphone-touch.sock, one line per frame: `pull Y`, then `release Y V`
+//! or `cancel` (Y: finger height as a fraction of the screen, V: upward speed in screens
+//! per second). The shell's app drawer follows the finger and decides itself whether it
+//! opens; with no shell listening, the swipe runs TS_DRAWER as before.
 use std::env;
 use std::io::{self, Read, Write};
-use std::os::unix::net::UnixStream;
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::process::Command;
 use std::thread;
@@ -80,10 +86,109 @@ fn execute(action: &Action, lua: bool) {
     }
 }
 
-fn react(mapper: &mut Mapper, gestures: Vec<Gesture>, lua: bool) {
+/// Clients (the shell) that follow the drawer pull. Writes never block: a client that
+/// cannot keep up or went away is dropped.
+struct PullStream {
+    listener: Option<UnixListener>,
+    clients: Vec<UnixStream>,
+}
+
+impl PullStream {
+    fn open() -> Self {
+        let listener = env::var("XDG_RUNTIME_DIR").ok().and_then(|dir| {
+            let path = PathBuf::from(dir).join("hyprphone-touch.sock");
+            let _ = std::fs::remove_file(&path);
+            match UnixListener::bind(&path) {
+                Ok(l) => l.set_nonblocking(true).ok().map(|_| l),
+                Err(e) => {
+                    eprintln!("touch-shell: no drawer stream at {}: {e}", path.display());
+                    None
+                }
+            }
+        });
+        PullStream { listener, clients: Vec::new() }
+    }
+
+    fn accept(&mut self) {
+        let Some(l) = &self.listener else { return };
+        while let Ok((c, _)) = l.accept() {
+            if c.set_nonblocking(true).is_ok() {
+                self.clients.push(c);
+            }
+        }
+    }
+
+    fn listening(&mut self) -> bool {
+        self.accept();
+        !self.clients.is_empty()
+    }
+
+    fn send(&mut self, line: &str) {
+        let msg = format!("{line}\n");
+        self.clients.retain_mut(|c| c.write_all(msg.as_bytes()).is_ok());
+    }
+}
+
+/// Per touch session: where the bottom pull goes, decided on its first frame.
+#[derive(Clone, Copy, PartialEq)]
+enum Pull {
+    Undecided,
+    Window,   // a window has focus: the swipe minimises it, nothing is streamed
+    Streamed, // the shell follows the finger and opens the drawer itself
+    Unheard,  // no shell listening: the swipe runs TS_DRAWER
+}
+
+fn react(mapper: &mut Mapper, gestures: Vec<Gesture>, lua: bool, stream: &mut PullStream, pull: &mut Pull) {
+    // the lift ends the pull; the swipe that may follow in the same batch still sees it
+    let lifted = gestures.iter().any(|g| g.kind == Kind::BottomPullEnd);
+    react_each(mapper, gestures, lua, stream, pull);
+    if lifted {
+        *pull = Pull::Undecided;
+    }
+}
+
+fn react_each(mapper: &mut Mapper, gestures: Vec<Gesture>, lua: bool, stream: &mut PullStream, pull: &mut Pull) {
     for g in gestures {
+        match g.kind {
+            Kind::BottomPull => {
+                if *pull == Pull::Undecided {
+                    *pull = if has_window() {
+                        Pull::Window
+                    } else if stream.listening() {
+                        Pull::Streamed
+                    } else {
+                        Pull::Unheard
+                    };
+                }
+                if *pull == Pull::Streamed {
+                    stream.send(&format!("pull {:.4}", g.dy));
+                }
+                continue;
+            }
+            Kind::BottomPullEnd => {
+                if *pull == Pull::Streamed {
+                    stream.send(&format!("release {:.4} {:.3}", g.dy, g.dx));
+                }
+                continue;
+            }
+            Kind::BottomPullCancel => {
+                if *pull == Pull::Streamed {
+                    stream.send("cancel");
+                }
+                *pull = Pull::Undecided;
+                continue;
+            }
+            Kind::EdgeUpBottom if *pull == Pull::Streamed => {
+                continue; // the drawer already followed the finger and decided
+            }
+            _ => {}
+        }
         // the focus query is an IPC round trip: only the bottom edge needs it
-        let focused = g.kind == Kind::EdgeUpBottom && has_window();
+        let focused = g.kind == Kind::EdgeUpBottom && match *pull {
+            Pull::Window => true,
+            Pull::Unheard => false,
+            _ => has_window(),
+        };
         for action in mapper.map(&g, focused) {
             execute(&action, lua);
         }
@@ -139,6 +244,8 @@ fn main() -> io::Result<()> {
     let start = Instant::now();
     let mut slots: Vec<Slot> = (0..SLOTS).map(|_| Slot::new()).collect();
     let mut cur = 0usize;
+    let mut stream = PullStream::open();
+    let mut pull = Pull::Undecided;
 
     loop {
         for ev in dev.fetch_events()? {
@@ -173,7 +280,10 @@ fn main() -> io::Result<()> {
                             }
                             _ => Vec::new(),
                         };
-                        react(&mut mapper, gestures, lua);
+                        if gestures.is_empty() {
+                            continue;
+                        }
+                        react(&mut mapper, gestures, lua, &mut stream, &mut pull);
                     }
                 }
                 _ => {}

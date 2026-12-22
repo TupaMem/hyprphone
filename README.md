@@ -25,7 +25,7 @@ After install: reboot, or run `quickshell -c nandoroid` in an existing Hyprland 
 | Text field gets focus | Keyboard opens; leaving the field closes it | hyprphone-kbd |
 | Hold both bottom corners for a second | Rescue app picker (works without the shell) | touch-shell → hyprphone-rescue |
 | Swipe up from bottom edge, window focused | Minimize to `special:minimized` | touch-shell |
-| Swipe up from bottom edge, desktop empty | App launcher (rescue picker if the shell is not running) | touch-shell |
+| Swipe up from bottom edge, desktop empty | App launcher, following the finger; it opens on a flick up or past a quarter of its height (rescue picker if the shell is not running) | touch-shell + shell |
 | Swipe down from top edge | Notification center | touch-shell |
 | Swipe from a bottom corner, diagonal inward | Overview (Recents) | touch-shell |
 | 1 finger rests, 2nd finger swipes left/right | Next / previous workspace | touch-shell |

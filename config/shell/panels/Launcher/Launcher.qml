@@ -8,7 +8,25 @@ import "../../services"
 PanelWindow {
     id: root
     
-    visible: GlobalStates.launcherOpen || (content && content.opacity > 0)
+    visible: GlobalStates.launcherOpen || root.dragging || (content && content.opacity > 0)
+
+    // hyprphone: a finger pulls the closed drawer up from the bottom edge (touch-shell
+    // streams it, see services/DrawerPull.qml); the drawer's top follows the finger
+    readonly property bool dragging: PhoneConfig.enabled && DrawerPull.active && !GlobalStates.launcherOpen
+    readonly property real openY: screen.height - content.height - root.keyboardInset + 2 * Appearance.effectiveScale
+    readonly property real dragY: Math.max(openY, Math.min(screen.height, DrawerPull.fingerY * screen.height))
+
+    Connections {
+        target: DrawerPull
+        enabled: PhoneConfig.enabled
+        // open on a flick up, close on a flick down; otherwise by how far it came up
+        function onReleased(y, speed) {
+            if (GlobalStates.launcherOpen) return;
+            const shown = screen.height - Math.max(root.openY, Math.min(screen.height, y * screen.height));
+            if (speed > 0.35 || (speed > -0.35 && shown >= content.height * 0.25))
+                GlobalStates.launcherOpen = true;
+        }
+    }
     
     // Fill the screen with a transparent window to handle clicks outside
     anchors {
@@ -75,6 +93,15 @@ PanelWindow {
 
         states: [
             State {
+                name: "dragging"
+                when: root.dragging
+                PropertyChanges {
+                    target: content
+                    y: root.dragY
+                    opacity: 1
+                }
+            },
+            State {
                 name: "active"
                 when: GlobalStates.launcherOpen
                 PropertyChanges {
@@ -87,8 +114,9 @@ PanelWindow {
         ]
 
         transitions: [
+            // from closed, or from where the finger left it
             Transition {
-                from: ""
+                from: "*"
                 to: "active"
                 ParallelAnimation {
                     NumberAnimation {
@@ -106,7 +134,7 @@ PanelWindow {
                 }
             },
             Transition {
-                from: "active"
+                from: "*"
                 to: ""
                 ParallelAnimation {
                     NumberAnimation {
