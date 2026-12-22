@@ -18,6 +18,7 @@
     { "name": "git", "command": "git", "description": "Updates hyprphone from TupaMem/hyprphone" },
     { "name": "fontconfig", "command": "fc-match", "description": "Finds fonts for the keyboard and rescue picker" },
     { "name": "wtype", "command": "wtype", "description": "Back gesture (sends Escape)" },
+    { "name": "squeekboard", "command": "squeekboard", "description": "Phosh's on-screen keyboard, the other choice (hyprphone-keyboard use squeekboard)" },
     { "name": "modemmanager", "command": "mmcli", "description": "Mobile network icon in the status bar" }
   ],
   "services": [

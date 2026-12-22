@@ -1,0 +1,15 @@
+# squeekboard as hyprphone's on-screen keyboard (scripts/hyprphone-squeekboard.sh), chosen
+# with `hyprphone-keyboard use squeekboard`; `hyprphone-keyboard use hyprphone-kbd` goes back.
+# Only one input method can hold the seat, so it and hyprphone-kbd never run together.
+[Unit]
+Description=hyprphone on-screen keyboard (squeekboard)
+After=graphical-session-pre.target
+Conflicts=hyprphone-kbd.service
+StartLimitIntervalSec=60
+StartLimitBurst=20
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/hyprphone-squeekboard
+Restart=always
+RestartSec=1

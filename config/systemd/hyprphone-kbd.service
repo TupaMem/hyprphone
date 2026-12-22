@@ -4,6 +4,7 @@
 [Unit]
 Description=hyprphone on-screen keyboard
 After=graphical-session-pre.target
+Conflicts=hyprphone-squeekboard.service
 StartLimitIntervalSec=60
 StartLimitBurst=20
 

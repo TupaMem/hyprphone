@@ -67,6 +67,18 @@ working when the Quickshell shell crashes or hangs.
   When another input method (fcitx5, ibus, wvkbd) holds the seat it opens only on request and
   takes over within 3 s of the other one quitting. `hyprphone-kbd-report` logs a minute of text
   field activity into `~/hyprphone-kbd-report.txt`.
+- squeekboard (Phosh's keyboard) is the other choice: `hyprphone-keyboard use squeekboard`
+  (after `sudo pacman -S squeekboard`), and `hyprphone-keyboard use hyprphone-kbd` goes back;
+  `hyprphone-keyboard which` says which one is on. Only one input method can hold the seat, so
+  the two services conflict and the choice (`~/.config/hyprphone/keyboard`) decides which one
+  Hyprland starts. It runs as `hyprphone-squeekboard.service`, outside the shell, takes English
+  and Russian from `org.gnome.desktop.input-sources` (set to us + ru when empty; the globe key
+  switches) and gets the Russian terminal layout it lacks from
+  `config/squeekboard/keyboards/terminal/ru.yaml`. Its runner writes the same
+  `hyprphone-kbd.visible` file, so the drawer stays above it, and the drawer leaves the keyboard's
+  strip out of its input region so key taps reach it. Stevia (`phosh-osk-stevia`) does not run
+  on Hyprland: it creates its keyboard only when phoc's private `zphoc_device_state_v1` protocol
+  is there.
 - `hyprphone-rescue` — an app picker for when the shell is gone: search with its own keyboard,
   the installed apps (`.desktop` files), Restart shell, Terminal, and Reboot / Power off. Open it by
   holding a finger in each bottom corner for about a second, with `SUPER + Escape`, or with the

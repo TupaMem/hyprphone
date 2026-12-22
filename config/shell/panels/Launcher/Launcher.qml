@@ -63,6 +63,18 @@ PanelWindow {
         }
     }
     
+    // hyprphone: the window leaves the on-screen keyboard's strip out of its input region,
+    // so key taps reach a keyboard drawn below this layer (squeekboard) instead of the
+    // tap-outside handler, which would close the drawer
+    mask: Region { item: inputArea }
+    Item {
+        id: inputArea
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        height: parent.height - root.keyboardInset
+    }
+
     // Close on click outside (on the window background)
     MouseArea {
         anchors.fill: parent
