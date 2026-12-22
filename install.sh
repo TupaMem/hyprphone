@@ -273,8 +273,8 @@ do_uninstall() {
         "$HOME/.config/hypr/nandoroid" \
         "$HOME/.local/bin/hyprphone-power" \
         "$HOME/.local/bin/hyprphone-kbd-report" \
-        "$HOME/.local/bin/hyprphone-squeekboard" \
-        "$HOME/.config/systemd/user/hyprphone-squeekboard.service" \
+        "$HOME/.local/bin/hyprphone-osk" \
+        "$HOME/.config/systemd/user/hyprphone-osk@.service" \
         "$HOME/.local/share/squeekboard/keyboards/terminal/ru.yaml" \
         "$HOME/.config/hyprphone/keyboard" \
         "$HOME/.local/bin/hyprphone-keyboard" \
@@ -439,12 +439,12 @@ fi
 info "Installing hyprphone-keyboard helper"
 run install -Dm755 "$REPO_DIR/scripts/hyprphone-keyboard.sh" "$HOME/.local/bin/hyprphone-keyboard"
 ok "hyprphone-keyboard -> ~/.local/bin/hyprphone-keyboard"
-# squeekboard, the other keyboard (hyprphone-keyboard use squeekboard): its runner, its
-# service and the Russian terminal layout it lacks
-run install -Dm755 "$REPO_DIR/scripts/hyprphone-squeekboard.sh" "$HOME/.local/bin/hyprphone-squeekboard"
-run install -Dm644 "$REPO_DIR/config/systemd/hyprphone-squeekboard.service" "$HOME/.config/systemd/user/hyprphone-squeekboard.service"
+# Phosh's keyboards, the other choices (hyprphone-keyboard use squeekboard|stevia): their
+# runner, its service and the Russian terminal layout squeekboard lacks
+run install -Dm755 "$REPO_DIR/scripts/hyprphone-osk.sh" "$HOME/.local/bin/hyprphone-osk"
+run install -Dm644 "$REPO_DIR/config/systemd/hyprphone-osk@.service" "$HOME/.config/systemd/user/hyprphone-osk@.service"
 run install -Dm644 "$REPO_DIR/config/squeekboard/keyboards/terminal/ru.yaml" "$HOME/.local/share/squeekboard/keyboards/terminal/ru.yaml"
-ok "squeekboard runner, service and Russian terminal layout (keyboard in use: $(cat "$HOME/.config/hyprphone/keyboard" 2>/dev/null || echo hyprphone-kbd))"
+ok "squeekboard/Stevia runner, service and Russian terminal layout (keyboard in use: $(cat "$HOME/.config/hyprphone/keyboard" 2>/dev/null || echo hyprphone-kbd))"
 run install -Dm755 "$REPO_DIR/scripts/hyprphone-power.sh" "$HOME/.local/bin/hyprphone-power"
 ok "hyprphone-power -> ~/.local/bin/hyprphone-power (power menu)"
 run install -Dm755 "$REPO_DIR/scripts/hyprphone-kbd-report.sh" "$HOME/.local/bin/hyprphone-kbd-report"

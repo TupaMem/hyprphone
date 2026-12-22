@@ -85,9 +85,9 @@ grep -q 'hyprphone-rescue' "$REPO/install.sh"
 grep -q 'release = true' "$REPO/config/hypr/nandoroid/nandoroid.lua"
 grep -q 'hyprphone-touch.sock' "$REPO/touch/src/main.rs"
 sh -n "$REPO/scripts/hyprphone-kbd-report.sh"
-sh -n "$REPO/scripts/hyprphone-squeekboard.sh"
-grep -q 'Conflicts=hyprphone-kbd.service' "$REPO/config/systemd/hyprphone-squeekboard.service"
-grep -q 'Conflicts=hyprphone-squeekboard.service' "$REPO/config/systemd/hyprphone-kbd.service"
+sh -n "$REPO/scripts/hyprphone-osk.sh"
+grep -q 'Conflicts=hyprphone-kbd.service' "$REPO/config/systemd/hyprphone-osk@.service"
+grep -q 'Conflicts=hyprphone-osk@squeekboard.service hyprphone-osk@stevia.service' "$REPO/config/systemd/hyprphone-kbd.service"
 grep -q '"й ц у к е н г ш щ з х"' "$REPO/config/squeekboard/keyboards/terminal/ru.yaml"
 grep -q 'keyboard .. " start"' "$REPO/config/hypr/nandoroid/nandoroid.lua"
 grep -q 'enable-wayland-ime' "$REPO/install.sh"
@@ -173,7 +173,7 @@ HOME="$TMP" "$REPO/install.sh" --yes --no-packages --no-build --no-autologin --s
 [ -x "$TMP/.local/bin/hyprphone-keyboard" ]
 [ -x "$TMP/.local/bin/hyprphone-power" ]
 [ -x "$TMP/.local/bin/hyprphone-kbd-report" ]
-[ -x "$TMP/.local/bin/hyprphone-squeekboard" ]
+[ -x "$TMP/.local/bin/hyprphone-osk" ]
 [ -f "$TMP/.local/share/squeekboard/keyboards/terminal/ru.yaml" ]
 [ "$(HOME="$TMP" "$TMP/.local/bin/hyprphone-keyboard" which)" = hyprphone-kbd ]
 grep -qxF -- --enable-wayland-ime "$TMP/.config/electron-flags.conf"

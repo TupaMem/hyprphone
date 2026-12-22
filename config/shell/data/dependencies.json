@@ -18,7 +18,7 @@
     { "name": "git", "command": "git", "description": "Updates hyprphone from TupaMem/hyprphone" },
     { "name": "fontconfig", "command": "fc-match", "description": "Finds fonts for the keyboard and rescue picker" },
     { "name": "wtype", "command": "wtype", "description": "Back gesture (sends Escape)" },
-    { "name": "squeekboard", "command": "squeekboard", "description": "Phosh's on-screen keyboard, the other choice (hyprphone-keyboard use squeekboard)" },
+    { "name": "squeekboard", "command": "squeekboard", "description": "Phosh's on-screen keyboard, a choice (hyprphone-keyboard use squeekboard)" },
     { "name": "modemmanager", "command": "mmcli", "description": "Mobile network icon in the status bar" }
   ],
   "services": [
@@ -72,6 +72,7 @@
     { "name": "linux-wallpaperengine-git", "command": "linux-wallpaperengine", "description": "Steam Wallpaper Engine support", "deprecated": true, "replacement": "mpvpaper" }
   ],
   "optional": [
+    { "name": "stevia", "command": "phosh-osk-stevia", "description": "Phosh's newer on-screen keyboard, a choice (hyprphone-keyboard use stevia; needs a build after 0.59.0 on Hyprland)" },
     { "name": "kitty", "command": "kitty", "description": "Terminal emulator" },
     { "name": "fish", "command": "fish", "description": "Interactive shell" },
     { "name": "starship", "command": "starship", "description": "Shell prompt" },

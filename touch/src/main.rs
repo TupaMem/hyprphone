@@ -132,7 +132,7 @@ impl PullStream {
 /// A finger landing on the on-screen keyboard: write its time to hyprphone-kbd.touch, which
 /// the shell reads to tell a key tap from a tap outside its panels (a tap on another
 /// program's surface ends Hyprland's focus grab). hyprphone-kbd writes the file itself;
-/// for squeekboard, hyprphone-squeekboard puts the keyboard's top edge, as a fraction of
+/// for squeekboard and Stevia, hyprphone-osk puts the keyboard's top edge, as a fraction of
 /// the screen, on the third line of hyprphone-kbd.visible.
 fn note_keyboard_touch(y_frac: f64) {
     let Ok(dir) = env::var("XDG_RUNTIME_DIR") else { return };

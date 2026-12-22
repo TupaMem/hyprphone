@@ -1,20 +1,29 @@
 #!/bin/sh
-# hyprphone: run squeekboard (Phosh's on-screen keyboard) as hyprphone's keyboard.
-# Started by hyprphone-squeekboard.service when `hyprphone-keyboard use squeekboard`
-# chose it. Besides squeekboard it keeps $XDG_RUNTIME_DIR/hyprphone-kbd.visible up to
-# date ("1", height in logical px, top edge as a fraction of the screen; or "0"), which
-# the shell watches to keep the app drawer above the keyboard, as with hyprphone-kbd.
+# hyprphone: run one of Phosh's on-screen keyboards as hyprphone's keyboard.
+# Usage: hyprphone-osk squeekboard|stevia
+# Started by hyprphone-osk@NAME.service when `hyprphone-keyboard use NAME` chose it. Both
+# take the D-Bus name sm.puri.OSK0 and draw a layer surface named "osk". Besides the
+# keyboard it keeps $XDG_RUNTIME_DIR/hyprphone-kbd.visible up to date ("1", height in
+# logical px, top edge as a fraction of the screen; or "0"), which the shell watches to
+# keep the app drawer above the keyboard, as with hyprphone-kbd.
 set -u
+case "${1:-squeekboard}" in
+    squeekboard) PROG=squeekboard ;;
+    stevia) PROG="$(command -v phosh-osk-stevia || echo /usr/libexec/phosh-osk-stevia)" ;;
+    *) echo "usage: $0 squeekboard|stevia" >&2; exit 2 ;;
+esac
 RT="${XDG_RUNTIME_DIR:-/tmp}"
 VIS="$RT/hyprphone-kbd.visible"
 
-# squeekboard opens only when this is on; layouts come from the GNOME input sources
+# both open only when this is on; layouts come from the GNOME input sources
 gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true 2>/dev/null
+# Stevia folds itself only with GTK's own input method off (it talks text-input-v3 then)
+gsettings set org.gnome.desktop.interface gtk-im-module '' 2>/dev/null
 case "$(gsettings get org.gnome.desktop.input-sources sources 2>/dev/null)" in
     ""|"@a(ss) []"|"[]") gsettings set org.gnome.desktop.input-sources sources "[('xkb', 'us'), ('xkb', 'ru')]" 2>/dev/null ;;
 esac
 
-squeekboard &
+"$PROG" &
 SQ=$!
 trap 'kill $SQ 2>/dev/null; echo 0 > "$VIS"; exit 0' TERM INT
 
@@ -36,7 +45,7 @@ refresh() {
 }
 
 echo 0 > "$VIS"
-# wait for squeekboard's D-Bus name, then follow its Visible property
+# wait for the keyboard's D-Bus name, then follow its Visible property
 i=0
 while [ $i -lt 50 ] && ! busctl --user status sm.puri.OSK0 >/dev/null 2>&1; do sleep 0.1; i=$((i + 1)); done
 stdbuf -oL gdbus monitor --session --dest sm.puri.OSK0 --object-path /sm/puri/OSK0 2>/dev/null | while read -r _; do refresh; done &

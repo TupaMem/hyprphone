@@ -1,13 +1,14 @@
 #!/bin/sh
 # hyprphone: the on-screen keyboard.
 # Usage: hyprphone-keyboard [toggle|show|hide|status]
-#        hyprphone-keyboard use hyprphone-kbd|squeekboard   switch keyboards (kept across reboots)
+#        hyprphone-keyboard use hyprphone-kbd|squeekboard|stevia   switch keyboards (kept across reboots)
 #        hyprphone-keyboard which                           print the keyboard in use
 #        hyprphone-keyboard start                           start the keyboard in use (Hyprland runs this)
 #
-# Two keyboards can sit on the seat, one at a time (Wayland allows a single input method):
+# Three keyboards can sit on the seat, one at a time (Wayland allows a single input method):
 # - hyprphone-kbd (touch/, ours), the default, service hyprphone-kbd.service;
-# - squeekboard (Phosh's keyboard, package squeekboard), service hyprphone-squeekboard.service.
+# - squeekboard (Phosh's keyboard, package squeekboard), service hyprphone-osk@squeekboard;
+# - Stevia (Phosh's newer keyboard, package stevia), service hyprphone-osk@stevia.
 # Both run outside the Quickshell shell, so they keep working when it crashes. The choice
 # is in ~/.config/hyprphone/keyboard.
 set -u
@@ -15,28 +16,39 @@ set -u
 CHOICE="${XDG_CONFIG_HOME:-$HOME/.config}/hyprphone/keyboard"
 KBD="$(command -v hyprphone-kbd 2>/dev/null || true)"
 [ -n "$KBD" ] || { [ -x "$HOME/.local/bin/hyprphone-kbd" ] && KBD="$HOME/.local/bin/hyprphone-kbd"; }
-SQB="$HOME/.local/bin/hyprphone-squeekboard"
+OSK="$HOME/.local/bin/hyprphone-osk"
+
+installed() {
+    case "$1" in
+        squeekboard) command -v squeekboard >/dev/null 2>&1 ;;
+        stevia) command -v phosh-osk-stevia >/dev/null 2>&1 || [ -x /usr/libexec/phosh-osk-stevia ] ;;
+        *) [ -n "$KBD" ] ;;
+    esac
+}
 
 which_kbd() {
     k="$(cat "$CHOICE" 2>/dev/null | tr -d '[:space:]')"
     case "$k" in
-        squeekboard) command -v squeekboard >/dev/null 2>&1 && { echo squeekboard; return; } ;;
+        squeekboard|stevia) installed "$k" && { echo "$k"; return; } ;;
     esac
     echo hyprphone-kbd
 }
 
-# start the chosen keyboard and stop the other one, which would hold the seat
+unit() {
+    case "$1" in hyprphone-kbd) echo hyprphone-kbd.service ;; *) echo "hyprphone-osk@$1.service" ;; esac
+}
+
+# start the chosen keyboard and stop the others, which would hold the seat
 start() {
-    if [ "$(which_kbd)" = squeekboard ]; then
-        on=hyprphone-squeekboard; off=hyprphone-kbd; run="$SQB"
-    else
-        on=hyprphone-kbd; off=hyprphone-squeekboard; run="$KBD"
-    fi
-    systemctl --user stop "$off.service" >/dev/null 2>&1
-    if ! systemctl --user restart "$on.service" >/dev/null 2>&1; then
+    k="$(which_kbd)"
+    for o in hyprphone-kbd squeekboard stevia; do
+        [ "$o" = "$k" ] || systemctl --user stop "$(unit "$o")" >/dev/null 2>&1
+    done
+    if ! systemctl --user restart "$(unit "$k")" >/dev/null 2>&1; then
         # no systemd user session: a restart loop of our own
-        pkill -f "hyprphone-kbd$" 2>/dev/null; pkill -x squeekboard 2>/dev/null
-        [ -n "$run" ] && setsid -f sh -c "while pgrep -x Hyprland >/dev/null; do '$run'; sleep 1; done" >/dev/null 2>&1
+        pkill -f "hyprphone-kbd$" 2>/dev/null; pkill -x squeekboard 2>/dev/null; pkill -f phosh-osk-stevia 2>/dev/null
+        if [ "$k" = hyprphone-kbd ]; then run="'$KBD'"; else run="'$OSK' $k"; fi
+        setsid -f sh -c "while pgrep -x Hyprland >/dev/null; do $run; sleep 1; done" >/dev/null 2>&1
     fi
 }
 
@@ -53,11 +65,11 @@ case "$cmd" in
     start) start; exit 0 ;;
     use)
         case "${2:-}" in
-            hyprphone-kbd|squeekboard) ;;
-            *) echo "usage: $0 use hyprphone-kbd|squeekboard" >&2; exit 2 ;;
+            hyprphone-kbd|squeekboard|stevia) ;;
+            *) echo "usage: $0 use hyprphone-kbd|squeekboard|stevia" >&2; exit 2 ;;
         esac
-        if [ "$2" = squeekboard ] && ! command -v squeekboard >/dev/null 2>&1; then
-            echo "squeekboard is not installed: sudo pacman -S squeekboard" >&2; exit 1
+        if ! installed "$2"; then
+            echo "$2 is not installed: sudo pacman -S $2" >&2; exit 1
         fi
         mkdir -p "$(dirname "$CHOICE")"
         echo "$2" > "$CHOICE"
@@ -68,7 +80,7 @@ case "$cmd" in
     *) echo "usage: $0 [toggle|show|hide|status|which|start|use NAME]" >&2; exit 2 ;;
 esac
 
-if [ "$(which_kbd)" = squeekboard ]; then
+if [ "$(which_kbd)" != hyprphone-kbd ]; then
     if ! busctl --user status sm.puri.OSK0 >/dev/null 2>&1; then
         case "$cmd" in hide) exit 0 ;; status) echo hidden; exit 0 ;; esac
         start
@@ -98,6 +110,6 @@ if [ -n "$KBD" ]; then
     exec "$KBD" ctl "$cmd"
 fi
 
-command -v notify-send >/dev/null 2>&1 && notify-send "hyprphone" "no on-screen keyboard installed (hyprphone-kbd or squeekboard)"
-echo "hyprphone-keyboard: neither hyprphone-kbd nor squeekboard is installed" >&2
+command -v notify-send >/dev/null 2>&1 && notify-send "hyprphone" "no on-screen keyboard installed (hyprphone-kbd, squeekboard or stevia)"
+echo "hyprphone-keyboard: no on-screen keyboard is installed" >&2
 exit 1

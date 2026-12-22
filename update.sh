@@ -75,7 +75,7 @@ bash "$DIR/install.sh" "${args[@]}" || die "install.sh failed"
 
 if [ "$TYPE" = all ]; then
     systemctl --user daemon-reload >/dev/null 2>&1 || true
-    for svc in hyprphone-kbd hyprphone-squeekboard hyprphone-touch; do
+    for svc in hyprphone-kbd hyprphone-osk@squeekboard hyprphone-osk@stevia hyprphone-touch; do
         systemctl --user try-restart "$svc.service" >/dev/null 2>&1 || true
     done
     # new in Dec 2026: an install from before has it only after this update, so start it here
