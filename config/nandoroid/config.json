@@ -26,7 +26,7 @@
             "statusIconsGroup",
             "battery"
         ],
-        "backgroundStyle": 3,
+        "backgroundStyle": 0,
         "useGradient": true,
         "roundedCorners": false,
         "autoHide": false,
