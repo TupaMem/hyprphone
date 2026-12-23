@@ -145,6 +145,26 @@ impl PullStream {
     }
 }
 
+/// A finger landing on the on-screen keyboard: write its time to hyprphone-kbd.touch, which
+/// the shell reads to tell a key tap from a tap outside its panels (a tap on another
+/// program's surface ends Hyprland's focus grab). hyprphone-kbd writes the file itself;
+/// for squeekboard and Stevia, hyprphone-osk puts the keyboard's top edge, as a fraction of
+/// the screen, on the third line of hyprphone-kbd.visible.
+fn note_keyboard_touch(y_frac: f64) {
+    let Ok(dir) = env::var("XDG_RUNTIME_DIR") else { return };
+    let dir = PathBuf::from(dir);
+    let Ok(vis) = std::fs::read_to_string(dir.join("hyprphone-kbd.visible")) else { return };
+    let mut lines = vis.lines();
+    if lines.next() != Some("1") {
+        return;
+    }
+    let top = lines.nth(1).and_then(|l| l.trim().parse::<f64>().ok());
+    if top.is_some_and(|t| y_frac >= t) {
+        let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+        let _ = std::fs::write(dir.join("hyprphone-kbd.touch"), format!("{ms}\n"));
+    }
+}
+
 /// Per touch session: where the pull up goes, decided on its first frame.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Pull {
@@ -268,7 +288,10 @@ fn replay(path: &str, session_for: impl FnOnce(f64, f64) -> Session) -> io::Resu
         let num = |i: usize| p.get(i).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
         let t = start.elapsed().as_secs_f64();
         let gestures = match p[0] {
-            "down" => rec.down(num(1) as usize, num(2), num(3), t),
+            "down" => {
+                note_keyboard_touch(num(3) / h);
+                rec.down(num(1) as usize, num(2), num(3), t)
+            }
             "move" => rec.motion(num(1) as usize, num(2), num(3), t),
             "up" => rec.up(num(1) as usize, t),
             "sleep" => {
@@ -370,6 +393,7 @@ fn main() -> io::Result<()> {
                         let gestures = match (s.sent, s.tracking >= 0) {
                             (None, true) => {
                                 s.sent = Some(pos);
+                                note_keyboard_touch(f64::from(pos.1) / h);
                                 rec.down(id, f64::from(pos.0), f64::from(pos.1), t)
                             }
                             (Some(prev), true) if prev != pos => {

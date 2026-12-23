@@ -4,6 +4,7 @@
 [Unit]
 Description=hyprphone on-screen keyboard
 After=graphical-session-pre.target
+Conflicts=hyprphone-osk@squeekboard.service hyprphone-osk@stevia.service
 StartLimitIntervalSec=60
 StartLimitBurst=20
 

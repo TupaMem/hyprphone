@@ -72,6 +72,21 @@ working when the Quickshell shell crashes or hangs.
   When another input method (fcitx5, ibus, wvkbd) holds the seat it opens only on request and
   takes over within 3 s of the other one quitting. `hyprphone-kbd-report` logs a minute of text
   field activity into `~/hyprphone-kbd-report.txt`.
+- Phosh's keyboards are the other choices: `hyprphone-keyboard use stevia` or
+  `hyprphone-keyboard use squeekboard`, and `hyprphone-keyboard use hyprphone-kbd` goes back;
+  `hyprphone-keyboard which` says which one is on. Only one input method can hold the seat, so
+  their services conflict and the choice (`~/.config/hyprphone/keyboard`) decides which one
+  Hyprland starts. Each runs as `hyprphone-osk@NAME.service` (`scripts/hyprphone-osk.sh`),
+  outside the shell, takes English and Russian from `org.gnome.desktop.input-sources` (set to
+  us + ru when empty; the globe key switches) and writes the same `hyprphone-kbd.visible` file,
+  so the drawer stays above it; the drawer leaves the keyboard's strip out of its input region
+  so key taps reach it.
+  - Stevia (`phosh-osk-stevia`): word completion (with `hunspell-en_us`, `hunspell-ru`),
+    long-press for ё, ъ and accents, a Terminal layout with Esc, Ctrl, Alt and arrows. Arch
+    Linux ARM's stevia 0.59.0 does not run on Hyprland (it needs phoc's `zphoc_device_state_v1`);
+    upstream main does, so until the next release build Eidolon's `packages/eidolon-stevia`.
+  - squeekboard (`sudo pacman -S squeekboard`): ready-made in Arch Linux ARM, no completion;
+    `config/squeekboard/keyboards/terminal/ru.yaml` adds the Russian terminal layout it lacks.
 - `hyprphone-rescue` — an app picker for when the shell is gone: search with its own keyboard,
   the installed apps (`.desktop` files), Restart shell, Terminal, and Reboot / Power off. Open it by
   holding a finger in each bottom corner for about a second, with `SUPER + Escape`, or with the

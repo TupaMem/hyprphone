@@ -1,0 +1,17 @@
+# One of Phosh's keyboards as hyprphone's on-screen keyboard (scripts/hyprphone-osk.sh):
+# hyprphone-osk@squeekboard or hyprphone-osk@stevia, chosen with `hyprphone-keyboard use
+# squeekboard|stevia`; `hyprphone-keyboard use hyprphone-kbd` goes back.
+# Only one input method can hold the seat, so these and hyprphone-kbd never run together
+# (hyprphone-keyboard stops the others before it starts one).
+[Unit]
+Description=hyprphone on-screen keyboard (%i)
+After=graphical-session-pre.target
+Conflicts=hyprphone-kbd.service
+StartLimitIntervalSec=60
+StartLimitBurst=20
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/hyprphone-osk %i
+Restart=always
+RestartSec=1

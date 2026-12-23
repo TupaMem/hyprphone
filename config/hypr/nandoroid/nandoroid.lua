@@ -31,10 +31,10 @@ hl.on("hyprland.start", function()
         .. "systemctl --user restart hyprphone-touch.service || "
         .. "env " .. touch_env .. " sh -c \"while pgrep -x Hyprland >/dev/null; do ~/.local/bin/touch-shell; sleep 2; done\"")
     -- on-screen keyboard: opens when a text field gets focus, closes when focus leaves.
-    -- A program of its own (not part of Quickshell), run as a user service that restarts it.
+    -- A program of its own (not part of Quickshell), run as a user service that restarts it:
+    -- hyprphone-kbd, or squeekboard after `hyprphone-keyboard use squeekboard`.
     hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR HYPRLAND_INSTANCE_SIGNATURE; "
-        .. "systemctl --user restart hyprphone-kbd.service || "
-        .. "sh -c 'while pgrep -x Hyprland >/dev/null; do ~/.local/bin/hyprphone-kbd; sleep 1; done'")
+        .. keyboard .. " start")
     -- screen off/on with the power key; also its own program, so a dark screen always comes back
     hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR HYPRLAND_INSTANCE_SIGNATURE; "
         .. "systemctl --user restart hyprphone-screen.service || "

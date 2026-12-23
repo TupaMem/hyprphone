@@ -48,6 +48,14 @@ Rectangle {
             // hyprphone: on the phone the drawer opens on the apps, not on the keyboard
             focus: !PhoneConfig.enabled
 
+            // hyprphone: a tap on the text line itself; the field takes that press, so the
+            // pill's tap area behind it never saw it, and squeekboard and Stevia (unlike
+            // hyprphone-kbd) did not always come up from the field's focus alone
+            TapHandler {
+                enabled: PhoneConfig.enabled
+                onTapped: OnScreenKeyboard.show()
+            }
+
             Timer {
                 id: focusTimer
                 interval: 100

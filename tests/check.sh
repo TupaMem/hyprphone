@@ -66,7 +66,7 @@ grep -q 'MobileNetwork.materialSymbol' "$REPO/config/shell/panels/StatusBar/Stat
 echo "ok:   phone window layouts wired"
 
 # Keyboard and rescue picker run outside Quickshell (touch/), started by Hyprland.
-grep -q 'hyprphone-kbd.service' "$REPO/config/hypr/nandoroid/nandoroid.lua"
+grep -q 'hyprphone-kbd.service' "$REPO/scripts/hyprphone-keyboard.sh"
 grep -q 'SUPER + Escape' "$REPO/config/hypr/nandoroid/nandoroid.lua"
 grep -q 'TS_RESCUE' "$REPO/config/hypr/nandoroid/nandoroid.lua"
 grep -q 'hyprphone-touch.service' "$REPO/config/hypr/nandoroid/nandoroid.lua"
@@ -85,6 +85,11 @@ grep -q 'hyprphone-rescue' "$REPO/install.sh"
 grep -q 'release = true' "$REPO/config/hypr/nandoroid/nandoroid.lua"
 grep -q 'hyprphone-touch.sock' "$REPO/touch/src/main.rs"
 sh -n "$REPO/scripts/hyprphone-kbd-report.sh"
+sh -n "$REPO/scripts/hyprphone-osk.sh"
+grep -q 'Conflicts=hyprphone-kbd.service' "$REPO/config/systemd/hyprphone-osk@.service"
+grep -q 'Conflicts=hyprphone-osk@squeekboard.service hyprphone-osk@stevia.service' "$REPO/config/systemd/hyprphone-kbd.service"
+grep -q '"й ц у к е н г ш щ з х"' "$REPO/config/squeekboard/keyboards/terminal/ru.yaml"
+grep -q 'keyboard .. " start"' "$REPO/config/hypr/nandoroid/nandoroid.lua"
 grep -q 'enable-wayland-ime' "$REPO/install.sh"
 grep -q 'IME_RETRY' "$REPO/touch/src/bin/hyprphone_kbd.rs"
 grep -q 'singleton DrawerPull' "$REPO/config/shell/services/qmldir"
@@ -173,6 +178,9 @@ HOME="$TMP" "$REPO/install.sh" --yes --no-packages --no-build --no-autologin --s
 [ -x "$TMP/.local/bin/hyprphone-keyboard" ]
 [ -x "$TMP/.local/bin/hyprphone-power" ]
 [ -x "$TMP/.local/bin/hyprphone-kbd-report" ]
+[ -x "$TMP/.local/bin/hyprphone-osk" ]
+[ -f "$TMP/.local/share/squeekboard/keyboards/terminal/ru.yaml" ]
+[ "$(HOME="$TMP" "$TMP/.local/bin/hyprphone-keyboard" which)" = hyprphone-kbd ]
 grep -qxF -- --enable-wayland-ime "$TMP/.config/electron-flags.conf"
 [ -x "$TMP/.local/bin/hyprphone-update" ]
 jq -e '.install_dir != "" and .channel == "canary"' "$TMP/.config/nandoroid/install_state.json" >/dev/null
