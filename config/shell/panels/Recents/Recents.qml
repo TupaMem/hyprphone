@@ -45,7 +45,7 @@ Variants {
         onVisibleChanged: {
             grow.stop(); slideIn.stop(); homing.stop(); back.stop(); away.stop(); enter.stop();
             if (!visible) return;
-            zoom = 1 / part; drop = 0; fade = 1; veil = 1; leaving = false; ready = false; waiting = false;
+            zoom = 1 / part; drop = 0; fade = 1; veil = 1; leaving = false; frozen = null; ready = false; waiting = false;
             cover.restart();
             HyprlandData.updateAll();
             Qt.callLater(settle);
@@ -105,6 +105,7 @@ Variants {
                     const w = panel.windows.filter(w => w.workspace.id === HyprlandData.activeWorkspace?.id)
                         .sort((a, b) => a.focusHistoryID - b.focusHistoryID)[0];
                     panel.leaving = true;
+                    panel.frozen = panel.windows;
                     if (w) Hyprland.dispatch(HyprlandCompat.dspMoveToWsSilent("special:minimized", `address:${w.address}`));
                     away.start();
                 } else if (up > 0.08 && speed > -0.5) {
@@ -125,8 +126,8 @@ Variants {
         SequentialAnimation {
             id: away
             ParallelAnimation {
-                NumberAnimation { target: panel; property: "zoom"; to: 0.25; duration: 250; easing.type: Easing.InCubic }
-                NumberAnimation { target: panel; property: "drop"; to: 0.45; duration: 250; easing.type: Easing.InCubic }
+                NumberAnimation { target: panel; property: "zoom"; to: 0.25; duration: 250; easing.type: Easing.OutCubic }
+                NumberAnimation { target: panel; property: "drop"; to: 0.45; duration: 250; easing.type: Easing.OutCubic }
                 NumberAnimation { target: panel; property: "fade"; to: 0; duration: 250 }
             }
             PauseAnimation { duration: 450 } // the window has left by now
@@ -165,7 +166,9 @@ Variants {
             }
         }
 
-        readonly property var windows: HyprlandData.windowList.filter(
+        // held still while a window leaves: its card would be rebuilt under the animation
+        property var frozen: null
+        readonly property var windows: frozen ?? HyprlandData.windowList.filter(
             w => w.mapped && (w.workspace.id > 0 || w.workspace.name === "special:minimized"))
         function cardOf(w) { return w.workspace.id > 0 ? String(w.workspace.id) : w.address }
         // workspaces in order, then the windows put away
