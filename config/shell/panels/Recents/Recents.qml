@@ -13,9 +13,8 @@ import "../../widgets"
  * (or brings it back), a tap beside the cards leaves.
  *
  * The swipe up from the bottom edge is this same surface: the current card starts as
- * the whole screen and follows the finger. Flick and the window is put away; go
- * slower and recents opens (at once if the finger rests); barely move and it springs
- * back. The panel is always loaded, so no part of a gesture is lost.
+ * the whole screen and follows the finger. It follows until the lift: a flick puts the window
+ * away, anything slower opens recents, a barely moved one springs back. The panel is always loaded, so no part of a gesture is lost.
  */
 Variants {
     model: Quickshell.screens
@@ -41,13 +40,12 @@ Variants {
         // nothing is covered before there is a picture to show instead
         property bool ready: false
         readonly property real pulled: Math.max(0, DrawerPull.startY - DrawerPull.fingerY)
-        property real restY: 1
         Timer { id: cover; interval: 200; onTriggered: panel.ready = true }
         // every opening starts from the full screen
         onVisibleChanged: {
-            grow.stop(); slideIn.stop(); homing.stop(); back.stop(); away.stop(); enter.stop(); hold.stop();
+            grow.stop(); slideIn.stop(); homing.stop(); back.stop(); away.stop(); enter.stop();
             if (!visible) return;
-            zoom = 1 / part; drop = 0; fade = 1; veil = 1; leaving = false; ready = false; restY = 1; waiting = false;
+            zoom = 1 / part; drop = 0; fade = 1; veil = 1; leaving = false; ready = false; waiting = false;
             cover.restart();
             HyprlandData.updateAll();
             Qt.callLater(settle);
@@ -56,8 +54,6 @@ Variants {
             if (!pulling && fromEmpty) zoom = 1;
             if (!pulling) settleTo(1, 280); // zoom out of the screen
         }
-        // the card came to rest where the finger is: recents proper
-        function expand() { release(); settleTo(1, 260); }
         // a pull on an empty desktop shows nothing until it is held
         readonly property bool empty: pulling && !windows.some(w => w.workspace.id === HyprlandData.activeWorkspace?.id)
         // zoom and drop while the finger holds the card
@@ -98,15 +94,8 @@ Variants {
                 panel.pulling = true;
                 GlobalStates.recentsOpen = true;
             }
-            function onFingerYChanged() {
-                if (panel.pulling && Math.abs(DrawerPull.fingerY - panel.restY) > 0.008) {
-                    panel.restY = DrawerPull.fingerY;
-                    hold.restart();
-                }
-            }
             function onAppReleased(y, speed) {
                 if (!panel.pulling) return; // held: recents is open already
-                hold.stop();
                 const up = DrawerPull.startY - y;
                 // nothing on screen to put away or to spring back
                 if (panel.fromEmpty && (speed > 0.8 || up <= 0.08 || speed <= -0.5)) { panel.close(); return; }
@@ -124,13 +113,6 @@ Variants {
             }
         }
         property bool leaving: false
-        Timer {
-            id: hold
-            interval: 180
-            onTriggered: {
-                if (panel.pulling && panel.pulled >= 0.08) panel.expand();
-            }
-        }
         NumberAnimation { id: homing; target: panel; property: "drop"; to: 0; duration: 220; easing.type: Easing.OutCubic }
         SequentialAnimation {
             id: back
