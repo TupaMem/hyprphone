@@ -20,6 +20,9 @@ Singleton {
     readonly property bool connected: sock.connected
     // the finger lifted at `y` moving up at `speed` screens per second (down is negative)
     signal released(real y, real speed)
+    // the same pull over a window (AppPull.qml); it uses startY and fingerY too
+    property bool appActive: false
+    signal appReleased(real y, real speed)
 
     function frac(v: string, fallback: real): real {
         const f = parseFloat(v);
@@ -28,7 +31,16 @@ Singleton {
 
     function handle(line: string): void {
         const p = line.trim().split(" ");
-        if (p[0] === "pull" && p.length >= 2) {
+        if (p[0] === "app" && p.length >= 3) {
+            if (!root.appActive) root.startY = root.frac(p[1], 1);
+            root.fingerY = root.frac(p[2], 1);
+            root.appActive = true;
+        } else if (root.appActive && (p[0] === "release" || p[0] === "cancel")) {
+            const v = parseFloat(p[2]);
+            if (p[0] === "release") root.appReleased(root.frac(p[1], 1), isNaN(v) ? 0 : v);
+            else root.appReleased(1, -1);
+            root.appActive = false;
+        } else if (p[0] === "pull" && p.length >= 2) {
             // `pull Y0 Y`; an older touch-shell sends `pull Y` from the bottom edge
             const y = root.frac(p[p.length - 1], 1);
             if (!root.active) root.startY = p.length >= 3 ? root.frac(p[1], 1) : 1;

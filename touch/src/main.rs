@@ -169,7 +169,8 @@ fn note_keyboard_touch(y_frac: f64) {
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Pull {
     Undecided,
-    Window,   // from the bottom edge with a window focused: the swipe minimises it
+    Window,   // from the bottom edge with a window focused, no shell: the swipe minimises it
+    App,      // the same with a shell: it follows the finger and decides itself
     Streamed, // the shell follows the finger and opens the drawer itself
     Unheard,  // from the bottom edge, no shell listening: the swipe runs TS_DRAWER
     Ignored,  // from the middle of the screen over a window, or with no shell: the app's
@@ -211,6 +212,7 @@ impl Session {
         let listening = self.stream.listening();
         // The bottom edge is for home only; the drawer is pulled from above it.
         self.pull = match (focus, bottom) {
+            (Some(true), true) if listening => Pull::App,
             (Some(true), true) => Pull::Window,
             (Some(true), false) => Pull::Ignored,
             (_, true) if listening => Pull::Ignored,
@@ -236,25 +238,27 @@ impl Session {
                 }
                 if self.pull == Pull::Streamed {
                     self.stream.send(&format!("pull {:.4} {:.4}", g.dx, g.dy));
+                } else if self.pull == Pull::App {
+                    self.stream.send(&format!("app {:.4} {:.4}", g.dx, g.dy));
                 }
                 return;
             }
             Kind::BottomPullEnd => {
-                if self.pull == Pull::Streamed {
+                if matches!(self.pull, Pull::Streamed | Pull::App) {
                     self.stream.send(&format!("release {:.4} {:.3}", g.dy, g.dx));
                     eprintln!("touch-shell: released at {:.2} of the height, {:.2} screens/s up", g.dy, g.dx);
                 }
                 return;
             }
             Kind::BottomPullCancel => {
-                if self.pull == Pull::Streamed {
+                if matches!(self.pull, Pull::Streamed | Pull::App) {
                     self.stream.send("cancel");
                 }
                 self.pull = Pull::Undecided;
                 return;
             }
             // the drawer already followed the finger and decided
-            Kind::EdgeUpBottom | Kind::EdgeHoldBottom if self.pull == Pull::Streamed => return,
+            Kind::EdgeUpBottom | Kind::EdgeHoldBottom if matches!(self.pull, Pull::Streamed | Pull::App) => return,
             // already home
             Kind::EdgeUpBottom if self.pull == Pull::Ignored => return,
             _ => {}

@@ -61,6 +61,9 @@ Variants {
 
         ListView {
             id: cards
+            scale: 1.25
+            Component.onCompleted: scale = 1
+            Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
             readonly property real cardWidth: panel.width * 0.68
             readonly property real ratio: cardWidth / panel.width
             anchors.verticalCenter: parent.verticalCenter

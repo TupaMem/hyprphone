@@ -256,6 +256,17 @@ ShellRoot {
 
     Loader { active: GlobalStates.recentsOpen; sourceComponent: Recents {} }
 
+    // lives from the first move of a pull over a window until its animation ends
+    Loader {
+        id: appPull
+        active: false
+        sourceComponent: AppPull { onDone: appPull.active = false }
+        Connections {
+            target: DrawerPull
+            function onAppActiveChanged() { if (DrawerPull.appActive) { appPull.active = false; appPull.active = true; } }
+        }
+    }
+
     IpcHandler {
         target: "recents"
         function open() { GlobalStates.closeAllPanels(); GlobalStates.recentsOpen = true }
