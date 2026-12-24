@@ -997,7 +997,7 @@
     "Update Shell Only": "Update Shell Only",
     "Update Status": "Update Status",
     "Update available": "Update available",
-    "Update system unavailable. Installation state missing.": "Update system unavailable. Installation state missing.",
+    "No update checkout yet. Run hyprphone-update in a terminal, it fetches one.": "No update checkout yet. Run hyprphone-update in a terminal, it fetches one.",
     "Updating...": "Updating...",
     "Uptime": "Uptime",
     "Usage Rate": "Usage Rate",

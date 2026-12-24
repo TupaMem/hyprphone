@@ -194,4 +194,27 @@ HOME="$TMP" "$REPO/install.sh" --uninstall --no-autologin >/dev/null
 ! grep -q 'hyprphone' "$TMP/.bash_profile"
 echo "ok:   fake-HOME uninstall"
 
+# Eidolon's way: an unpacked archive, and here also a repository that cannot be reached.
+# hyprphone-update has to be there all the same and fetch the checkout when run later.
+ARC="$TMP/archive"; H2="$TMP/home2"; BARE="$TMP/TupaMem/hyprphone"
+mkdir -p "$ARC" "$H2" "$TMP/TupaMem"
+tar -C "$REPO" --exclude=./.git --exclude=./touch/target -cf - . | tar -C "$ARC" -xf -
+HOME="$H2" GIT_CEILING_DIRECTORIES="$TMP" HYPRPHONE_REPO="$TMP/nowhere" "$ARC/install.sh" --yes --no-packages --no-build --no-autologin --scale 3 $FORCE >/dev/null 2>&1
+[ -x "$H2/.local/bin/hyprphone-update" ]
+[ ! -e "$H2/.config/nandoroid/install_state.json" ]
+[ ! -e "$H2/.local/share/hyprphone/source" ]
+cp -a "$ARC" "$BARE"
+git -C "$BARE" init -q -b main
+git -C "$BARE" add -A
+git -C "$BARE" -c user.name=t -c user.email=t@localhost -c commit.gpgsign=false commit -q -m test
+# stand-ins: nothing is built, and no service or shell of this machine is touched
+mkdir -p "$TMP/fake"
+printf '#!/bin/sh\ncase "$1" in -Dm755) [ -e "$2" ] || exit 0 ;; esac\nexec /usr/bin/install "$@"\n' > "$TMP/fake/install"
+printf '#!/bin/sh\nexit 0\n' > "$TMP/fake/cargo"; printf '#!/bin/sh\nexit 1\n' > "$TMP/fake/pgrep"
+printf '#!/bin/sh\nexit 0\n' > "$TMP/fake/systemctl"; chmod 755 "$TMP"/fake/*
+HOME="$H2" HYPRPHONE_REPO="$BARE" PATH="$TMP/fake:$PATH" "$H2/.local/bin/hyprphone-update" shell > "$TMP/update.log" 2>&1 || { tail -n 20 "$TMP/update.log"; false; }
+[ -d "$H2/.local/share/hyprphone/source/.git" ]
+jq -e --arg d "$H2/.local/share/hyprphone/source" '.install_dir == $d' "$H2/.config/nandoroid/install_state.json" >/dev/null
+echo "ok:   hyprphone-update fetches a missing checkout"
+
 exit "$fail"

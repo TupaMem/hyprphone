@@ -2,6 +2,7 @@
 # hyprphone installer — Hyprland phone shell (nandoroid adaptation) for Arch Linux ARM.
 # Non-interactive friendly: safe defaults, timestamped backups, --dry-run, --uninstall.
 set -euo pipefail
+USER="${USER:-$(id -un)}"   # not set in every service or container
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STATE_DIR="$HOME/.local/state/hyprphone"
@@ -514,24 +515,26 @@ HYPRPHONE_REPO_URL="${HYPRPHONE_REPO:-https://github.com/TupaMem/hyprphone}"
 UPDATE_SRC="$HOME/.local/share/hyprphone/source"
 UPDATE_DIR=""
 info "Setting up the updater"
+if [ "$SHELL_ONLY" != "1" ]; then
+    # always there, also without git or a network: it clones by itself when first run
+    run install -Dm755 "$REPO_DIR/scripts/hyprphone-update.sh" "$HOME/.local/bin/hyprphone-update"
+fi
 if [ "$SHELL_ONLY" = "1" ]; then
     : # an update itself runs with --shell-only; it keeps what was set up before
-elif ! command -v git >/dev/null 2>&1 && [ "$DRY_RUN" != "1" ]; then
-    warn "git not found: updates from Settings will not work (sudo pacman -S git, then run ./install.sh again)"
-    FAILED_PKGS+=("git (for the updater)")
 else
     origin="$(git -C "$REPO_DIR" remote get-url origin 2>/dev/null || true)"
     case "$origin" in
         *TupaMem/hyprphone*) UPDATE_DIR="$REPO_DIR" ;;
         *)
-            UPDATE_DIR="$UPDATE_SRC"
-            if [ -d "$UPDATE_SRC/.git" ]; then
+            if [ -f "$UPDATE_SRC/update.sh" ]; then
+                UPDATE_DIR="$UPDATE_SRC"
                 ok "updater checkout already in ${UPDATE_SRC#"$HOME"/}"
-            elif run git clone -q --filter=blob:none "$HYPRPHONE_REPO_URL" "$UPDATE_SRC"; then
+            elif run env HYPRPHONE_REPO="$HYPRPHONE_REPO_URL" bash "$REPO_DIR/scripts/hyprphone-update.sh" --clone-only; then
+                UPDATE_DIR="$UPDATE_SRC"
                 ok "cloned $HYPRPHONE_REPO_URL -> ${UPDATE_SRC#"$HOME"/}"
             else
-                warn "could not clone $HYPRPHONE_REPO_URL (no network?); updates from Settings stay off until ./install.sh runs again online"
-                UPDATE_DIR=""
+                warn "no updater checkout yet (the reason is above); run hyprphone-update online and it fetches one"
+                FAILED_PKGS+=("updater checkout (run hyprphone-update)")
             fi
             ;;
     esac
@@ -544,12 +547,10 @@ if [ -n "$UPDATE_DIR" ]; then
         channel="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("channel","canary"))' "$STATE_JSON" 2>/dev/null || echo canary)"
     fi
     if [ "$DRY_RUN" = "1" ]; then
-        echo "${C_DIM}  [dry-run] write $STATE_JSON (install_dir $UPDATE_DIR) and ~/.local/bin/hyprphone-update${C_RST}"
+        echo "${C_DIM}  [dry-run] write $STATE_JSON (install_dir $UPDATE_DIR)${C_RST}"
     else
-        mkdir -p "$(dirname "$STATE_JSON")" "$HOME/.local/bin"
+        mkdir -p "$(dirname "$STATE_JSON")"
         printf '{\n    "inject": false,\n    "install_dir": "%s",\n    "channel": "%s"\n}\n' "$UPDATE_DIR" "$channel" > "$STATE_JSON"
-        printf '#!/bin/sh\n# hyprphone: update from %s (see update.sh)\nexec "%s/update.sh" "$@"\n' "$HYPRPHONE_REPO_URL" "$UPDATE_DIR" > "$HOME/.local/bin/hyprphone-update"
-        chmod 755 "$HOME/.local/bin/hyprphone-update"
     fi
     ok "updates from $HYPRPHONE_REPO_URL ($channel): Settings > About > Shell Update, or hyprphone-update"
 fi

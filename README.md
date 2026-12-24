@@ -103,6 +103,7 @@ need hyprgrass (`install.sh` adds it via `hyprpm` when available). If 3-finger g
   `~/.config/nandoroid/install_state.json`. Settings > About > Shell Update, or `hyprphone-update`,
   then runs `update.sh`: it fetches main (Latest) or the newest tag (Release), re-runs the installer
   without touching packages, rebuilds the keyboard, gestures and rescue picker, and restarts the shell.
+  If the checkout is missing (no git or network during the install), `hyprphone-update` clones it first.
 - **Dependency Check** (Settings > About) lists every package the installer puts in, with a Phone
   section for the keyboard, gestures, rescue picker and what builds them. Install opens a terminal
   with paru, yay or pacman; the hyprphone parts are rebuilt with `hyprphone-update`.

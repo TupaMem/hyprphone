@@ -1596,7 +1596,7 @@ ColumnLayout {
 
     StyledText {
         visible: installState.install_dir === ""
-        text: I18nService.tr("Update system unavailable. Installation state missing.")
+        text: I18nService.tr("No update checkout yet. Run hyprphone-update in a terminal, it fetches one.")
         color: Appearance.colors.colError
         Layout.alignment: Qt.AlignHCenter
     }
