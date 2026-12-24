@@ -3,12 +3,13 @@ import "../../../core"
 import "../../../core/functions/quickToggles.js" as Tiles
 import "../../../services"
 import "../../../widgets"
+import "../../../widgets/phone"
 
 /**
  * One quick settings tile, drawn from a QuickToggles.Toggle.
  *   size 2: icon, name and state in one pill, an arrow when it has a page
  *   size 1: a round-cornered icon with its name below
- *   the player: QsMedia, with its own buttons
+ *   the player: PhoneMedia, with its own buttons
  * Tap switches, long press opens the page. A tile that cannot work now is an outline and
  * says why when tapped.
  * In edit mode a tap on the badge adds or removes, the corner arrow resizes and the tile
@@ -141,7 +142,7 @@ Item {
             anchors.fill: parent
             active: root.player
             enabled: !root.editMode
-            sourceComponent: QsMedia { wide: root.size === 4; onOpenApp: root.closeThen(() => MprisController.raisePlayer()) }
+            sourceComponent: PhoneMedia { wide: root.size === 4; onOpenApp: root.closeThen(() => MprisController.raisePlayer()) }
         }
 
         // ── Edit mode ──

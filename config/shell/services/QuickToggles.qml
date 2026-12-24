@@ -90,7 +90,7 @@ Singleton {
             icon: "flight"; iconOff: "flight"
         },
 
-        // Drawn by QsMedia instead of an icon and a name; those are for the list of
+        // Drawn by PhoneMedia instead of an icon and a name; those are for the list of
         // tiles that can be added.
         Toggle {
             type: "media"; name: I18nService.tr("Media player")

@@ -5,6 +5,7 @@ import "../../../core"
 import "../../../core/functions" as Functions
 import "../../../services"
 import "../../../widgets"
+import "../../../widgets/phone"
 
 /** Hotspot: on or off, and the name and password to type on the other device. */
 Item {

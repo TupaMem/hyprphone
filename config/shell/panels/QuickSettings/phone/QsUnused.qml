@@ -2,6 +2,7 @@ import QtQuick
 import "../../../core"
 import "../../../services"
 import "../../../widgets"
+import "../../../widgets/phone"
 import "../../../core/functions/quickToggles.js" as Tiles
 
 /** Edit mode: the tiles that are not in the list, one tap to add. */

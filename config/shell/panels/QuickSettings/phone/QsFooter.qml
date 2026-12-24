@@ -3,17 +3,19 @@ import QtQuick.Layouts
 import "../../../core"
 import "../../../services"
 import "../../../widgets"
+import "../../../widgets/phone"
 
-/** Edit, settings and power, at the bottom of the panel where the thumb is. */
+/** Edit, notifications, settings and power, at the bottom of the panel where the thumb is. */
 RowLayout {
     id: root
     property bool editMode: false
     signal settings()
     signal power()
+    signal notifications()
 
     spacing: 8 * Appearance.effectiveScale
 
-    QsRoundButton {
+    PhoneRoundButton {
         symbol: root.editMode ? "check" : "edit"
         toggled: root.editMode
         onClicked: GlobalStates.quickSettingsEditMode = !GlobalStates.quickSettingsEditMode
@@ -26,7 +28,7 @@ RowLayout {
         color: Appearance.colors.colSubtext
         wrapMode: Text.Wrap
     }
-    QsRoundButton {
+    PhoneRoundButton {
         visible: root.editMode
         symbol: "restart_alt"
         onClicked: {
@@ -36,6 +38,7 @@ RowLayout {
                 () => QuickToggles.save(before), SnackbarService.undoDuration);
         }
     }
-    QsRoundButton { visible: !root.editMode; symbol: "settings"; onClicked: root.settings() }
-    QsRoundButton { visible: !root.editMode; symbol: "power_settings_new"; onClicked: root.power() }
+    PhoneRoundButton { visible: !root.editMode; symbol: "notifications"; onClicked: root.notifications() }
+    PhoneRoundButton { visible: !root.editMode; symbol: "settings"; onClicked: root.settings() }
+    PhoneRoundButton { visible: !root.editMode; symbol: "power_settings_new"; onClicked: root.power() }
 }

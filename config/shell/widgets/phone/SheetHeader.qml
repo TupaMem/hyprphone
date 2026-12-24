@@ -1,14 +1,17 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../../core"
-import "../../../services"
-import "../../../widgets"
+import "../../core"
+import "../../services"
+import ".."
 
 /** The date, and how much battery is left. The time is right above, in the status bar. */
 RowLayout {
     id: root
     readonly property real s: Appearance.effectiveScale
     property real dateSize: Appearance.font.pixelSize.larger
+    // the temperature outside, once there is one
+    property bool showWeather: false
+    readonly property bool weather: showWeather && Weather.serviceEnabled && String(Weather.current.temp) !== "--"
 
     function duration(seconds) {
         const h = Math.floor(seconds / 3600), m = Math.round(seconds % 3600 / 60);
@@ -28,6 +31,20 @@ RowLayout {
         font.weight: Font.Medium
         color: Appearance.colors.colOnLayer0
         elide: Text.ElideRight
+    }
+    CustomIcon {
+        visible: root.weather
+        source: Weather.current.icon
+        iconFolder: "assets/icons/google-weather"
+        width: 20 * root.s
+        height: 20 * root.s
+    }
+    StyledText {
+        visible: root.weather
+        Layout.rightMargin: 6 * root.s
+        text: `${Weather.current.temp}°`
+        font.pixelSize: Appearance.font.pixelSize.small
+        color: Appearance.colors.colSubtext
     }
     MaterialSymbol {
         visible: Battery.available

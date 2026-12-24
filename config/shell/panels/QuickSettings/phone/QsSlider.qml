@@ -1,6 +1,7 @@
 import QtQuick
 import "../../../core"
 import "../../../widgets"
+import "../../../widgets/phone"
 
 /**
  * A slider as thick as a finger. The whole bar is the handle: the value goes to where it

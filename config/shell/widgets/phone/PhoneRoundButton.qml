@@ -1,6 +1,6 @@
 import QtQuick
-import "../../../core"
-import "../../../widgets"
+import "../../core"
+import ".."
 
 RippleButton {
     id: root

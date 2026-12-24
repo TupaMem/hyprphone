@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import "../../../core"
 import "../../../services"
 import "../../../widgets"
+import "../../../widgets/phone"
 
 /** Which app has the microphone or the screen right now; no height when none has. */
 Column {

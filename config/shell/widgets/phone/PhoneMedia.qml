@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
-import "../../../core"
-import "../../../services"
-import "../../../widgets"
+import "../../core"
+import "../../services"
+import ".."
 
 /**
  * The media player as a tile. Across the whole width: cover, title, all buttons and the
@@ -20,7 +20,7 @@ Item {
     readonly property real s: Appearance.effectiveScale
     readonly property real coverSize: active && wide ? 56 * s : 44 * s
 
-    component Control: QsRoundButton {
+    component Control: PhoneRoundButton {
         filled: false
         implicitWidth: 44 * root.s
     }
@@ -86,7 +86,7 @@ Item {
                 symbol: "skip_previous"
                 onClicked: MprisController.previous()
             }
-            QsRoundButton {
+            PhoneRoundButton {
                 visible: root.active
                 implicitWidth: (root.wide ? 52 : 44) * root.s
                 toggled: true

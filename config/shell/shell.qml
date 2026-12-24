@@ -233,6 +233,12 @@ ShellRoot {
         function toggle() { GlobalStates.notificationCenterOpen = !GlobalStates.notificationCenterOpen }
     }
 
+    // for touch-shell: a pull from the top edge, x from 0 (left) to 1 (right)
+    IpcHandler {
+        target: "shade"
+        function pull(x: real): void { GlobalStates.pullShade(x) }
+    }
+
     IpcHandler {
         target: "quicksettings"
         function open() { GlobalStates.quickSettingsOpen = true }

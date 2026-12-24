@@ -256,7 +256,8 @@ Singleton {
             // Add to list and handle popup state
             root.list = [...root.list, newNotif];
 
-            if (root.mode !== 2) {
+            // with the list itself open the new one is already in view
+            if (root.mode !== 2 && !GlobalStates.notificationCenterOpen) {
                 newNotif.popup = true;
                 root.activePopup = newNotif;
                 // Play sound only in normal mode, and only for internal
@@ -278,6 +279,13 @@ Singleton {
             }
 
             notifFileView.setText(stringifyList(root.list));
+        }
+    }
+
+    Connections {
+        target: GlobalStates
+        function onNotificationCenterOpenChanged() {
+            if (GlobalStates.notificationCenterOpen && root.activePopup) root.timeoutNotification(root.activePopup.notificationId);
         }
     }
 

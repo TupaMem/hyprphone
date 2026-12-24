@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../../../core"
 import "../../../services"
+import "../../../widgets/phone"
 import ".."
 
 /**
@@ -26,7 +27,7 @@ Item {
         anchors.topMargin: 8 * root.s
         spacing: 12 * root.s
 
-        QsHeader { Layout.fillWidth: true; Layout.leftMargin: 6 * root.s; Layout.rightMargin: 6 * root.s }
+        SheetHeader { Layout.fillWidth: true; Layout.leftMargin: 6 * root.s; Layout.rightMargin: 6 * root.s }
 
         QsSlider {
             Layout.fillWidth: true
@@ -43,7 +44,7 @@ Item {
                 value: levels.volume
                 onMoved: value => levels.setVolume(value)
             }
-            QsRoundButton {
+            PhoneRoundButton {
                 implicitWidth: 56 * root.s
                 symbol: "tune"
                 onClicked: root.openPage("audioOutput")
