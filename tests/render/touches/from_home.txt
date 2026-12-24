@@ -1,0 +1,8 @@
+# On the empty home desktop the drawer follows the finger; a rest turns it into Recents.
+size 1440 3168
+sleep 400
+down 0 720 3150
+drag 0 720 2300 420
+sleep 500
+up 0
+sleep 1100

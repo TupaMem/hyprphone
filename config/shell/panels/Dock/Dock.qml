@@ -287,7 +287,7 @@ Scope {
                                             readonly property bool useIconShape: Config.ready && Config.options.dock.monochromeIcons && (Config.options.search?.iconShape ?? "Circle") !== "None"
                                             visible: Config.ready && (Config.options.dock.showOverview ?? true)
                                             pointingHandCursor: true
-                                            onClicked: GlobalStates.overviewOpen = !GlobalStates.overviewOpen
+                                            onClicked: PhoneConfig.enabled ? NavGesture.toggleRecents() : GlobalStates.overviewOpen = !GlobalStates.overviewOpen
                                             toggled: GlobalStates.overviewOpen
                                             dockTopInset: 6 * Appearance.effectiveScale; dockBottomInset: 6 * Appearance.effectiveScale
                                             colBackgroundToggled: "transparent"

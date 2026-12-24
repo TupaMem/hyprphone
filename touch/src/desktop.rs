@@ -1,0 +1,145 @@
+//! What Hyprland shows: which desktop is active, which have windows, which app has focus.
+//! Read by a thread of its own, on Hyprland's events, so a finger never waits for Hyprland.
+use std::env;
+use std::io::{BufRead, BufReader};
+use std::os::unix::net::UnixStream;
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::Duration;
+
+use crate::hypr;
+
+/// Desktops the status bar shows and the home desktop is chosen from.
+const MAX_DESKTOPS: i64 = 10;
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Desktop {
+    pub active: i64,
+    /// Numbered desktops with windows, ascending.
+    pub occupied: Vec<i64>,
+    /// app_id of the focused window, empty when none has focus.
+    pub app: String,
+}
+
+impl Desktop {
+    /// The active desktop has no windows: it is the home screen.
+    pub fn is_home(&self) -> bool {
+        !self.occupied.contains(&self.active)
+    }
+
+    /// Home is an empty desktop, right of all the others, as on Android. With the last one
+    /// in use, the first empty one.
+    pub fn home(&self) -> i64 {
+        if self.is_home() && self.active > 0 {
+            return self.active;
+        }
+        let next = self.occupied.last().map_or(1, |l| l + 1);
+        if next <= MAX_DESKTOPS {
+            return next;
+        }
+        (1..).find(|i| !self.occupied.contains(i)).unwrap_or(next)
+    }
+
+    /// The nearest desktop with windows to the right (or left).
+    pub fn neighbour(&self, right: bool) -> Option<i64> {
+        if right {
+            self.occupied.iter().copied().find(|i| *i > self.active)
+        } else {
+            self.occupied.iter().rev().copied().find(|i| *i < self.active)
+        }
+    }
+
+    fn read() -> Option<Self> {
+        let active = hypr::json("j/activeworkspace")?["id"].as_i64()?;
+        let mut occupied: Vec<i64> = hypr::json("j/workspaces")?
+            .as_array()?
+            .iter()
+            .filter(|w| w["windows"].as_i64().unwrap_or(0) > 0)
+            .filter_map(|w| w["id"].as_i64())
+            .filter(|id| *id > 0)
+            .collect();
+        occupied.sort_unstable();
+        let app = hypr::json("j/activewindow").and_then(|w| w["class"].as_str().map(str::to_string)).unwrap_or_default();
+        Some(Desktop { active, occupied, app })
+    }
+}
+
+/// None until Hyprland has answered, and when it stops answering.
+#[derive(Clone, Default)]
+pub struct Watch(Arc<Mutex<Option<Desktop>>>);
+
+impl Watch {
+    pub fn start() -> Self {
+        let watch = Watch::default();
+        let shared = watch.clone();
+        thread::spawn(move || {
+            loop {
+                shared.follow();
+                thread::sleep(Duration::from_secs(1));
+            }
+        });
+        watch
+    }
+
+    pub fn now(&self) -> Option<Desktop> {
+        self.0.lock().ok().and_then(|d| d.clone())
+    }
+
+    fn set(&self, d: Option<Desktop>) {
+        if let Ok(mut now) = self.0.lock() {
+            *now = d;
+        }
+    }
+
+    /// Reads once, then again after every event that can change the answer.
+    fn follow(&self) {
+        let Ok(path) = hypr::socket_path(".socket2.sock") else { return };
+        let Ok(sock) = UnixStream::connect(path) else {
+            self.set(None);
+            return;
+        };
+        self.set(Desktop::read());
+        for line in BufReader::new(sock).lines() {
+            let Ok(line) = line else { break };
+            let name = line.split(">>").next().unwrap_or("");
+            let matters = ["workspace", "activewindow", "openwindow", "closewindow", "movewindow", "focusedmon", "createworkspace", "destroyworkspace"];
+            if matters.contains(&name) {
+                self.set(Desktop::read());
+            }
+        }
+        self.set(None);
+    }
+}
+
+/// Whether there is a Hyprland session to ask at all.
+pub fn in_session() -> bool {
+    env::var("HYPRLAND_INSTANCE_SIGNATURE").is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn desk(active: i64, occupied: &[i64]) -> Desktop {
+        Desktop { active, occupied: occupied.to_vec(), app: String::new() }
+    }
+
+    #[test]
+    fn home_is_right_of_the_apps() {
+        assert_eq!(desk(1, &[1]).home(), 2);
+        assert_eq!(desk(2, &[1, 2, 5]).home(), 6);
+        assert_eq!(desk(1, &[]).home(), 1);
+        assert_eq!(desk(4, &[1, 2]).home(), 4); // already there
+        assert_eq!(desk(10, &[1, 3, 10]).home(), 2); // no room on the right
+        assert!(desk(4, &[1, 2]).is_home());
+    }
+
+    #[test]
+    fn neighbours_skip_empty_desktops() {
+        let d = desk(3, &[1, 3, 6]);
+        assert_eq!(d.neighbour(true), Some(6));
+        assert_eq!(d.neighbour(false), Some(1));
+        assert_eq!(desk(6, &[1, 3, 6]).neighbour(true), None);
+        assert_eq!(desk(7, &[1, 3, 6]).neighbour(false), Some(6)); // from home
+    }
+}

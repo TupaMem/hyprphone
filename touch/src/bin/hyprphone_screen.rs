@@ -1,7 +1,8 @@
 //! hyprphone-screen: turns the phone's screen off and on with the power key.
 //!
 //! Off is backlight 0 with the touchscreen taken away from everyone else, and Hyprland keeps
-//! running. It is not DPMS off on purpose: on the OnePlus 13 the panel did not come back
+//! running. touch-shell holds the touchscreen itself, so it is asked over its socket to
+//! pass nothing on; when it is not there, this takes the touchscreen directly. It is not DPMS off on purpose: on the OnePlus 13 the panel did not come back
 //! after DPMS and the phone reset itself (2026-12-18, EidolonProject eidolon-ui.c).
 //!
 //! A program of its own, reading the power key itself, so the screen comes back whatever
@@ -30,6 +31,8 @@ use touch_shell::screen::{Act, Backlight, PowerKey};
 /// to leave a screen that has just gone dark.
 const KEY_RESCAN: Duration = Duration::from_secs(3);
 const LIFT_POLL: Duration = Duration::from_millis(50);
+/// touch-shell answers within a frame; without an answer the touchscreen is taken directly.
+const ASK_TIMEOUT: Duration = Duration::from_millis(200);
 
 static QUIT: AtomicBool = AtomicBool::new(false);
 
@@ -50,6 +53,40 @@ enum Touch {
     Wait(Device),
     /// Held only so the grab lasts.
     Taken(#[allow(dead_code)] Device),
+    /// touch-shell passes nothing on while this connection is open.
+    Asked(UnixStream),
+}
+
+/// Asks touch-shell to keep all touches to itself. None: it is not running, or it does not
+/// hold the touchscreen (then it can be taken directly).
+fn ask_touch_shell() -> Option<UnixStream> {
+    let sock = UnixStream::connect(touch_shell::stream::path()).ok()?;
+    sock.set_read_timeout(Some(ASK_TIMEOUT)).ok()?;
+    (&sock).write_all(b"hold\n").ok()?;
+    // it greets first, and may be sending gestures too
+    for line in BufReader::new(&sock).lines().take(20) {
+        match line.ok()?.as_str() {
+            "held" => {
+                sock.set_nonblocking(true).ok()?;
+                return Some(sock);
+            }
+            "watching" => return None,
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Whether the other end closed (touch-shell died: the touchscreen is free again).
+fn hung_up(mut sock: &UnixStream) -> bool {
+    let mut buf = [0u8; 256];
+    loop {
+        match sock.read(&mut buf) {
+            Ok(0) => return true,
+            Ok(_) => {}
+            Err(e) => return e.kind() != io::ErrorKind::WouldBlock,
+        }
+    }
 }
 
 fn finger_down(dev: &Device) -> bool {
@@ -70,14 +107,7 @@ impl Screen {
             Act::Off if self.on => match self.backlight.off() {
                 Ok(()) => {
                     self.on = false;
-                    self.touch = match open_touchscreen() {
-                        Ok(dev) => Touch::Wait(dev),
-                        Err(e) => {
-                            eprintln!("hyprphone-screen: touch stays on: {e}");
-                            Touch::Free
-                        }
-                    };
-                    self.take_touch();
+                    self.block_touch();
                     eprintln!("hyprphone-screen: off");
                     redraw();
                 }
@@ -97,7 +127,27 @@ impl Screen {
         }
     }
 
+    /// Through touch-shell, else directly.
+    fn block_touch(&mut self) {
+        self.touch = match ask_touch_shell() {
+            Some(sock) => Touch::Asked(sock),
+            None => match open_touchscreen() {
+                Ok(dev) => Touch::Wait(dev),
+                Err(e) => {
+                    eprintln!("hyprphone-screen: touch stays on: {e}");
+                    Touch::Free
+                }
+            },
+        };
+        self.take_touch();
+    }
+
     fn take_touch(&mut self) {
+        if matches!(&self.touch, Touch::Asked(sock) if hung_up(sock)) {
+            self.touch = Touch::Free;
+            self.block_touch();
+            return;
+        }
         self.touch = match std::mem::replace(&mut self.touch, Touch::Free) {
             Touch::Wait(dev) if finger_down(&dev) => Touch::Wait(dev),
             Touch::Wait(mut dev) => match dev.grab() {
@@ -122,7 +172,7 @@ impl Screen {
         let touch = match self.touch {
             Touch::Free => "touch free",
             Touch::Wait(_) => "touch waits for a finger to lift",
-            Touch::Taken(_) => "touch off",
+            Touch::Taken(_) | Touch::Asked(_) => "touch off",
         };
         let key = if self.keys.is_empty() { "no power key" } else { "power key ok" };
         format!("{}, {touch}, {key}\n", if self.on { "on" } else { "off" })
@@ -276,9 +326,14 @@ fn main() -> io::Result<()> {
     while !QUIT.load(Ordering::SeqCst) {
         let mut fds = vec![listener.as_raw_fd()];
         fds.extend(screen.keys.iter().map(|k| k.as_raw_fd()));
+        let keys = 1..fds.len();
+        // wakes the loop when touch-shell goes away; take_touch looks after it
+        if let Touch::Asked(sock) = &screen.touch {
+            fds.push(sock.as_raw_fd());
+        }
         let ready = poll(&fds, screen.timeout());
         // from the last: a failing device is removed from the list
-        for i in (1..ready.len()).rev().filter(|&i| ready[i]) {
+        for i in keys.rev().filter(|&i| ready[i]) {
             screen.read_key(i - 1);
         }
         if ready[0] {

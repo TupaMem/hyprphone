@@ -10,6 +10,8 @@ pub enum Action {
     Dispatch(String),
     /// Shell command run with `sh -c`.
     Spawn(String),
+    /// A key for the focused window, e.g. `Alt+Left`.
+    Key(String),
 }
 
 /// Commands for the shell-owned panels. `None` means no action.
@@ -19,6 +21,7 @@ pub struct Commands {
     pub recents: Option<String>,
     pub drawer: Option<String>,
     pub rescue: Option<String>,
+    pub quick_settings: Option<String>,
 }
 
 /// The same dispatcher in Hyprland's Lua syntax (0.55+, `configProvider: lua`), where
@@ -54,17 +57,15 @@ impl Mapper {
         Mapper { cmds, scale, last_step: None }
     }
 
-    /// `has_window`: whether a window is focused, needed only for the bottom edge swipe.
-    pub fn map(&mut self, g: &Gesture, has_window: bool) -> Vec<Action> {
+    pub fn map(&mut self, g: &Gesture) -> Vec<Action> {
         let dispatch = |s: &str| vec![Action::Dispatch(s.to_string())];
         let spawn = |c: &Option<String>| c.iter().map(|s| Action::Spawn(s.clone())).collect::<Vec<_>>();
         match g.kind {
-            Kind::EdgeUpBottom if has_window => dispatch("movetoworkspacesilent special:minimized"),
-            Kind::EdgeUpBottom => spawn(&self.cmds.drawer),
             Kind::EdgeDownTop => spawn(&self.cmds.shade),
-            Kind::CornerLeft | Kind::CornerRight => spawn(&self.cmds.recents),
-            Kind::AnchorNext => dispatch("workspace e+1"),
-            Kind::AnchorPrev => dispatch("workspace e-1"),
+            Kind::AnchorNext | Kind::ThreeLeft => dispatch("workspace e+1"),
+            Kind::AnchorPrev | Kind::ThreeRight => dispatch("workspace e-1"),
+            Kind::ThreeUp => spawn(&self.cmds.drawer),
+            Kind::ThreeDown => spawn(&self.cmds.quick_settings),
             Kind::MagnetStart => {
                 self.last_step = None;
                 dispatch("setfloating")
@@ -85,8 +86,8 @@ impl Mapper {
             }
             Kind::MagnetRelease => Vec::new(),
             Kind::Rescue => spawn(&self.cmds.rescue),
-            // streamed to the shell by main.rs, not turned into commands here
-            Kind::BottomPull | Kind::BottomPullEnd | Kind::BottomPullCancel => Vec::new(),
+            // engine.rs passes these to the shell
+            Kind::CornerLeft | Kind::CornerRight | Kind::BottomPull | Kind::BottomPullEnd | Kind::BottomPullCancel => Vec::new(),
         }
     }
 
@@ -104,11 +105,11 @@ mod tests {
     }
 
     #[test]
-    fn bottom_swipe_minimizes_or_opens_drawer() {
-        let mut m = Mapper::new(Commands { drawer: Some("drawer".into()), ..Default::default() }, 1.0);
-        let g = gest(Kind::EdgeUpBottom, 0.0, None);
-        assert_eq!(m.map(&g, true), vec![Action::Dispatch("movetoworkspacesilent special:minimized".into())]);
-        assert_eq!(m.map(&g, false), vec![Action::Spawn("drawer".into())]);
+    fn three_fingers() {
+        let mut m = Mapper::new(Commands { drawer: Some("drawer".into()), quick_settings: Some("qs".into()), ..Default::default() }, 1.0);
+        assert_eq!(m.map(&gest(Kind::ThreeUp, 0.0, None)), vec![Action::Spawn("drawer".into())]);
+        assert_eq!(m.map(&gest(Kind::ThreeDown, 0.0, None)), vec![Action::Spawn("qs".into())]);
+        assert_eq!(m.map(&gest(Kind::ThreeLeft, 0.0, None)), vec![Action::Dispatch("workspace e+1".into())]);
     }
 
     #[test]
@@ -122,20 +123,20 @@ mod tests {
     #[test]
     fn unset_commands_do_nothing() {
         let mut m = Mapper::new(Commands::default(), 1.0);
-        assert!(m.map(&gest(Kind::EdgeDownTop, 0.0, None), false).is_empty());
+        assert!(m.map(&gest(Kind::EdgeDownTop, 0.0, None)).is_empty());
     }
 
     #[test]
     fn magnet_steps_are_throttled() {
         let mut m = Mapper::new(Commands::default(), 2.0);
-        m.map(&gest(Kind::MagnetStart, 0.0, None), false);
+        m.map(&gest(Kind::MagnetStart, 0.0, None));
         let right = Some(Edge::Right);
-        assert_eq!(m.map(&gest(Kind::MagnetDrag, 1.0, right), false), vec![Action::Dispatch("movetoworkspace e+1".into())]);
-        assert!(m.map(&gest(Kind::MagnetDrag, 1.1, right), false).is_empty());
+        assert_eq!(m.map(&gest(Kind::MagnetDrag, 1.0, right)), vec![Action::Dispatch("movetoworkspace e+1".into())]);
+        assert!(m.map(&gest(Kind::MagnetDrag, 1.1, right)).is_empty());
         let mut d = gest(Kind::MagnetDrag, 1.2, None);
         d.dx = 3.0;
         d.dy = -1.5;
-        assert_eq!(m.map(&d, false), vec![Action::Dispatch("movewindowpixel +6 -3,activewindow".into())]);
-        assert_eq!(m.map(&gest(Kind::MagnetDrag, 1.5, Some(Edge::Left)), false).last(), Some(&Action::Dispatch("movetoworkspace e-1".into())));
+        assert_eq!(m.map(&d), vec![Action::Dispatch("movewindowpixel +6 -3,activewindow".into())]);
+        assert_eq!(m.map(&gest(Kind::MagnetDrag, 1.5, Some(Edge::Left))).last(), Some(&Action::Dispatch("movetoworkspace e-1".into())));
     }
 }

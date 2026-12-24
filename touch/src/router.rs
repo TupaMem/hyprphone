@@ -1,0 +1,569 @@
+//! Who gets a finger: the app under it, or a gesture.
+//!
+//! touch-shell holds the touchscreen alone and passes touches on through a virtual one
+//! (virt.rs). A finger that lands where a gesture could start is held back until its first
+//! movement shows which it is, so an app never sees the beginning of a gesture that is then
+//! taken from it. That is on purpose: Hyprland has no way to call a touch off for the app
+//! (its onTouchCancel does not reach the client, 0.55 to 0.57), so a touch once passed on can only be
+//! ended with a lift, which an app may take for a tap.
+//!
+//! Pure: events and times in, touches for the app and events for the shell out.
+use std::collections::BTreeMap;
+
+use crate::gestures::{BOTTOM_EDGE, CORNER, EDGE, Gesture, Kind, Recognizer, SLOP};
+use crate::nav::{Back, End, Home, HomeEvent};
+
+/// A held finger that has not moved for this long is the app's: a long press, a key held
+/// down. Shorter than a long press, longer than people rest before they swipe.
+pub const HOLD_BACK: f64 = 0.3;
+/// Sideways along the bottom edge counts only from this close to it (24 px): a slider or a
+/// row of tabs just above stays the app's.
+const SIDE_EDGE: f64 = 0.05;
+/// The bottom zone while the on-screen keyboard is up (19 px), so its lowest row types
+/// without delay.
+const KEYBOARD_EDGE: f64 = 0.04;
+
+/// What is on the screen when a finger lands.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Scene {
+    /// The on-screen keyboard is visible.
+    pub keyboard: bool,
+    /// Width of the Back strips as a fraction of the shorter side; 0 leaves that edge to the app.
+    pub back_left: f64,
+    pub back_right: f64,
+}
+
+/// For the app (the virtual touchscreen).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Touch {
+    Down { id: usize, x: f64, y: f64 },
+    Move { id: usize, x: f64, y: f64 },
+    Up { id: usize },
+}
+
+/// For the shell and Hyprland. Lengths as in nav.rs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Event {
+    /// A finger landed on the bottom edge: Recents may be needed in a moment. Off: it was a tap.
+    HomeReady(bool),
+    /// `side`: it began sideways, along the edge.
+    HomeStart { side: bool },
+    HomeMove { dx: f64, up: f64 },
+    HomePause(bool),
+    HomeEnd { end: End, vx: f64, vy: f64 },
+    BackStart { left: bool, y: f64 },
+    BackMove { pulled: f64, y: f64 },
+    BackArmed(bool),
+    BackEnd { fire: bool },
+    Gesture(Gesture),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Zone {
+    Bottom,
+    Left,
+    Right,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum State {
+    Held(Zone),
+    App,
+    /// Swallowed: the finger of a gesture, or one that landed during it.
+    Taken,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Finger {
+    x0: f64,
+    y0: f64,
+    t0: f64,
+    x: f64,
+    y: f64,
+    state: State,
+}
+
+#[derive(Debug)]
+enum Active {
+    Home(usize, Home),
+    Back(usize, Back),
+}
+
+pub struct Router {
+    w: f64,
+    h: f64,
+    s: f64,
+    fingers: BTreeMap<usize, Finger>,
+    active: Option<Active>,
+    rec: Recognizer,
+    pub touches: Vec<Touch>,
+    pub events: Vec<Event>,
+}
+
+impl Router {
+    pub fn new(w: f64, h: f64) -> Self {
+        Router {
+            w,
+            h,
+            s: w.min(h),
+            fingers: BTreeMap::new(),
+            active: None,
+            rec: Recognizer::new(w, h),
+            touches: Vec::new(),
+            events: Vec::new(),
+        }
+    }
+
+    pub fn down(&mut self, id: usize, x: f64, y: f64, t: f64, scene: &Scene) {
+        let alone = self.fingers.is_empty();
+        let gs = self.rec.down(id, x, y, t);
+        let state = if self.active.is_some() {
+            State::Taken
+        } else if alone {
+            self.zone(x, y, scene).map_or(State::App, State::Held)
+        } else {
+            // more fingers: the app's, or a gesture the recognizer watches for
+            self.release_held();
+            // a swallowed session stays swallowed until every finger is up
+            if self.fingers.values().any(|f| f.state == State::Taken) { State::Taken } else { State::App }
+        };
+        self.fingers.insert(id, Finger { x0: x, y0: y, t0: t, x, y, state });
+        match state {
+            State::App => self.touches.push(Touch::Down { id, x, y }),
+            State::Held(Zone::Bottom) => self.events.push(Event::HomeReady(true)),
+            _ => {}
+        }
+        self.recognized(gs);
+    }
+
+    pub fn motion(&mut self, id: usize, x: f64, y: f64, t: f64) {
+        let Some(f) = self.fingers.get_mut(&id) else { return };
+        f.x = x;
+        f.y = y;
+        let f = *f;
+        let gs = self.rec.motion(id, x, y, t);
+        match f.state {
+            State::App => self.touches.push(Touch::Move { id, x, y }),
+            State::Held(zone) => self.resolve(id, f, zone, t),
+            State::Taken => {}
+        }
+        self.follow(id, x, y, t);
+        self.recognized(gs);
+    }
+
+    pub fn up(&mut self, id: usize, t: f64) {
+        let Some(f) = self.fingers.get(&id).copied() else { return };
+        match f.state {
+            State::Held(_) => {
+                self.release_held(); // a tap: it reaches the app now, as a whole
+                self.touches.push(Touch::Up { id });
+            }
+            State::App => self.touches.push(Touch::Up { id }),
+            State::Taken => {}
+        }
+        match &self.active {
+            Some(Active::Home(i, home)) if *i == id => {
+                let (end, vx, vy) = home.end(t);
+                self.events.push(Event::HomeEnd { end, vx, vy });
+                self.active = None;
+            }
+            Some(Active::Back(i, back)) if *i == id => {
+                self.events.push(Event::BackEnd { fire: back.end(t) });
+                self.active = None;
+            }
+            _ => {}
+        }
+        self.fingers.remove(&id);
+        let gs = self.rec.up(id, t);
+        self.recognized(gs);
+    }
+
+    /// Time passing without a touch event; call it at `deadline`.
+    pub fn tick(&mut self, t: f64) {
+        if self.fingers.values().any(|f| matches!(f.state, State::Held(_)) && t - f.t0 >= HOLD_BACK) {
+            self.release_held();
+        }
+        if let Some(Active::Home(_, home)) = &mut self.active
+            && let Some(HomeEvent::Pause(p)) = home.tick(t)
+        {
+            self.events.push(Event::HomePause(p));
+        }
+    }
+
+    /// Seconds until `tick` may have something to do.
+    pub fn deadline(&self, t: f64) -> Option<f64> {
+        if let Some(Active::Home(_, home)) = &self.active
+            && home.waits()
+        {
+            return Some(0.015);
+        }
+        self.fingers
+            .values()
+            .filter(|f| matches!(f.state, State::Held(_)))
+            .map(|f| (f.t0 + HOLD_BACK - t).max(0.0))
+            .reduce(f64::min)
+    }
+
+    /// Ends everything: the app's fingers lift, a gesture is called off. For the screen
+    /// going dark. Fingers still down stay swallowed until they lift.
+    pub fn abandon(&mut self) {
+        self.lift_all();
+        self.rec.mute();
+        match self.active.take() {
+            Some(Active::Home(..)) => self.events.push(Event::HomeEnd { end: End::Cancel, vx: 0.0, vy: 0.0 }),
+            Some(Active::Back(..)) => self.events.push(Event::BackEnd { fire: false }),
+            None => {}
+        }
+    }
+
+    fn zone(&self, x: f64, y: f64, scene: &Scene) -> Option<Zone> {
+        let s = self.s;
+        let bottom = if scene.keyboard { KEYBOARD_EDGE } else { BOTTOM_EDGE };
+        if y >= self.h - bottom * s {
+            Some(Zone::Bottom)
+        } else if y <= 2.0 * EDGE * s || y >= self.h - CORNER * s {
+            None // the status bar; the corners, for the rescue hold
+        } else if x < scene.back_left * s {
+            Some(Zone::Left)
+        } else if x > self.w - scene.back_right * s {
+            Some(Zone::Right)
+        } else {
+            None
+        }
+    }
+
+    /// The held finger moved: a gesture, the app's, or not clear yet.
+    fn resolve(&mut self, id: usize, f: Finger, zone: Zone, t: f64) {
+        let s = self.s;
+        let (dx, up) = ((f.x - f.x0) / s, (f.y0 - f.y) / s);
+        if dx.hypot(up) < SLOP {
+            return;
+        }
+        match zone {
+            Zone::Bottom => {
+                let corner = f.x0 <= CORNER * s && dx >= 0.5 * up || f.x0 >= self.w - CORNER * s && -dx >= 0.5 * up;
+                let side = dx.abs() > up;
+                if up > 0.0 && corner && !side {
+                    // a corner's diagonal: the recognizer names it at the lift
+                    self.take(id);
+                    self.events.push(Event::HomeReady(false));
+                } else if up > 0.0 && !side || side && f.y0 >= self.h - SIDE_EDGE * s && up > -0.5 * dx.abs() {
+                    self.take(id);
+                    self.rec.mute();
+                    self.active = Some(Active::Home(id, Home::new(f.x0 / s, f.y0 / s, f.t0)));
+                    self.events.push(Event::HomeStart { side });
+                } else {
+                    self.release_held();
+                }
+            }
+            Zone::Left | Zone::Right => {
+                let left = zone == Zone::Left;
+                if (if left { dx } else { -dx }) > up.abs() {
+                    self.take(id);
+                    self.rec.mute();
+                    self.active = Some(Active::Back(id, Back::new(left, f.x0 / s, f.y0 / s, t)));
+                    self.events.push(Event::BackStart { left, y: f.y0 / self.h });
+                } else {
+                    self.release_held();
+                }
+            }
+        }
+    }
+
+    fn follow(&mut self, id: usize, x: f64, y: f64, t: f64) {
+        let s = self.s;
+        match &mut self.active {
+            Some(Active::Home(i, home)) if *i == id => {
+                let pause = home.motion(x / s, y / s, t);
+                let (dx, up) = home.travel();
+                self.events.push(Event::HomeMove { dx, up });
+                if let Some(HomeEvent::Pause(p)) = pause {
+                    self.events.push(Event::HomePause(p));
+                }
+            }
+            Some(Active::Back(i, back)) if *i == id => {
+                let armed = back.motion(x / s, y / s, t);
+                let pulled = back.pulled();
+                self.events.push(Event::BackMove { pulled, y: y / self.h });
+                if let Some(a) = armed {
+                    self.events.push(Event::BackArmed(a));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn take(&mut self, id: usize) {
+        if let Some(f) = self.fingers.get_mut(&id) {
+            f.state = State::Taken;
+        }
+    }
+
+    /// Held fingers go to the app after all, from where they landed.
+    fn release_held(&mut self) {
+        let mut bottom = false;
+        for (&id, f) in self.fingers.iter_mut() {
+            if let State::Held(zone) = f.state {
+                bottom |= zone == Zone::Bottom;
+                f.state = State::App;
+                self.touches.push(Touch::Down { id, x: f.x0, y: f.y0 });
+                if (f.x, f.y) != (f.x0, f.y0) {
+                    self.touches.push(Touch::Move { id, x: f.x, y: f.y });
+                }
+            }
+        }
+        if bottom {
+            self.events.push(Event::HomeReady(false));
+        }
+    }
+
+    fn lift_all(&mut self) {
+        let mut bottom = false;
+        for (&id, f) in self.fingers.iter_mut() {
+            if f.state == State::App {
+                self.touches.push(Touch::Up { id });
+            }
+            bottom |= f.state == State::Held(Zone::Bottom);
+            f.state = State::Taken;
+        }
+        if bottom {
+            self.events.push(Event::HomeReady(false));
+        }
+    }
+
+    fn recognized(&mut self, gs: Vec<Gesture>) {
+        for g in gs {
+            // several fingers became a gesture while the app was following them
+            if matches!(g.kind, Kind::MagnetStart | Kind::ThreeLeft | Kind::ThreeRight | Kind::ThreeUp | Kind::ThreeDown) {
+                self.lift_all();
+            }
+            self.events.push(Event::Gesture(g));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const W: f64 = 1440.0;
+    const H: f64 = 3168.0;
+    const APP: Scene = Scene { keyboard: false, back_left: 20.0 / 480.0, back_right: 20.0 / 480.0 };
+
+    struct Hand {
+        r: Router,
+        t: f64,
+        scene: Scene,
+    }
+
+    impl Hand {
+        fn new(scene: Scene) -> Self {
+            Hand { r: Router::new(W, H), t: 0.0, scene }
+        }
+
+        fn down(&mut self, id: usize, x: f64, y: f64) {
+            self.r.down(id, x, y, self.t, &self.scene);
+        }
+
+        fn rest(&mut self, dur: f64) {
+            let end = self.t + dur;
+            while self.t < end {
+                self.t += 0.01;
+                self.r.tick(self.t);
+            }
+        }
+
+        /// From -> to in `dur` seconds, 120 frames per second.
+        fn drag(&mut self, id: usize, a: (f64, f64), b: (f64, f64), dur: f64) {
+            let n = (dur * 120.0).ceil();
+            for i in 1..=n as usize {
+                let f = i as f64 / n;
+                self.t += dur / n;
+                self.r.motion(id, a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f, self.t);
+            }
+        }
+
+        fn up(&mut self, id: usize) {
+            self.r.up(id, self.t);
+        }
+
+        fn end(&self) -> Option<End> {
+            self.r.events.iter().find_map(|e| if let Event::HomeEnd { end, .. } = e { Some(*end) } else { None })
+        }
+    }
+
+    #[test]
+    fn the_app_sees_nothing_of_a_home_swipe() {
+        let mut h = Hand::new(APP);
+        h.down(0, 700.0, 3150.0);
+        h.drag(0, (700.0, 3150.0), (700.0, 2000.0), 0.15);
+        h.up(0);
+        assert!(h.r.touches.is_empty());
+        assert_eq!(h.r.events[0], Event::HomeReady(true));
+        assert_eq!(h.r.events[1], Event::HomeStart { side: false });
+        assert_eq!(h.end(), Some(End::Home));
+    }
+
+    #[test]
+    fn home_becomes_recents_in_the_same_swipe() {
+        let mut h = Hand::new(APP);
+        h.down(0, 700.0, 3150.0);
+        h.drag(0, (700.0, 3150.0), (700.0, 2200.0), 0.2);
+        h.rest(0.3);
+        assert!(h.r.events.contains(&Event::HomePause(true)));
+        assert_eq!(h.end(), None); // the finger is still down
+        h.up(0);
+        assert_eq!(h.end(), Some(End::Recents));
+        assert!(h.r.touches.is_empty());
+    }
+
+    #[test]
+    fn a_tap_on_the_edge_reaches_the_app_whole() {
+        let mut h = Hand::new(APP);
+        h.down(0, 700.0, 3150.0);
+        assert!(h.r.touches.is_empty());
+        h.rest(0.05);
+        h.up(0);
+        assert_eq!(h.r.touches, [Touch::Down { id: 0, x: 700.0, y: 3150.0 }, Touch::Up { id: 0 }]);
+        assert_eq!(h.r.events, [Event::HomeReady(true), Event::HomeReady(false)]);
+    }
+
+    #[test]
+    fn a_long_press_on_the_edge_reaches_the_app_while_held() {
+        let mut h = Hand::new(APP);
+        h.down(0, 700.0, 3150.0);
+        assert!(h.r.deadline(h.t).unwrap() <= HOLD_BACK);
+        h.rest(0.35);
+        assert_eq!(h.r.touches, [Touch::Down { id: 0, x: 700.0, y: 3150.0 }]);
+        // and stays the app's, wherever it goes
+        h.drag(0, (700.0, 3150.0), (700.0, 2000.0), 0.2);
+        h.up(0);
+        assert_eq!(h.end(), None);
+        assert_eq!(h.r.touches.last(), Some(&Touch::Up { id: 0 }));
+    }
+
+    #[test]
+    fn a_scroll_along_the_side_edge_is_the_apps_and_back_is_not() {
+        let mut h = Hand::new(APP);
+        h.down(0, 20.0, 1500.0);
+        h.drag(0, (20.0, 1500.0), (30.0, 900.0), 0.2);
+        h.up(0);
+        assert_eq!(h.r.touches[0], Touch::Down { id: 0, x: 20.0, y: 1500.0 });
+        assert!(!h.r.events.iter().any(|e| matches!(e, Event::BackStart { .. })));
+
+        let mut h = Hand::new(APP);
+        h.down(0, 1430.0, 1500.0);
+        h.drag(0, (1430.0, 1500.0), (1100.0, 1520.0), 0.2);
+        h.up(0);
+        assert!(h.r.touches.is_empty());
+        assert!(h.r.events.contains(&Event::BackArmed(true)));
+        assert_eq!(h.r.events.last(), Some(&Event::BackEnd { fire: true }));
+    }
+
+    #[test]
+    fn an_edge_the_app_keeps_is_passed_on_at_once() {
+        let mut h = Hand::new(Scene { back_left: 0.0, ..APP });
+        h.down(0, 5.0, 1500.0);
+        assert_eq!(h.r.touches.len(), 1);
+    }
+
+    #[test]
+    fn sideways_along_the_edge_but_not_a_slider_above_it() {
+        let mut h = Hand::new(APP);
+        h.down(0, 500.0, 3150.0);
+        h.drag(0, (500.0, 3150.0), (1100.0, 3140.0), 0.12);
+        h.up(0);
+        assert_eq!(h.r.events[1], Event::HomeStart { side: true });
+        assert_eq!(h.end(), Some(End::Prev));
+        let mut h = Hand::new(APP);
+        h.down(0, 500.0, 3060.0);
+        h.drag(0, (500.0, 3060.0), (1100.0, 3055.0), 0.12);
+        h.up(0);
+        assert_eq!(h.end(), None);
+        assert!(h.r.touches.len() > 2);
+    }
+
+    #[test]
+    fn the_keyboards_lowest_row_types_without_delay() {
+        let mut h = Hand::new(Scene { keyboard: true, ..APP });
+        h.down(0, 700.0, 3080.0);
+        assert_eq!(h.r.touches.len(), 1);
+    }
+
+    #[test]
+    fn typing_with_two_thumbs_keeps_the_order() {
+        let mut h = Hand::new(Scene { keyboard: true, ..APP });
+        h.down(0, 700.0, 3160.0); // held
+        h.down(1, 300.0, 2800.0);
+        let downs: Vec<usize> = h.r.touches.iter().map(|t| if let Touch::Down { id, .. } = t { *id } else { 9 }).collect();
+        assert_eq!(downs, [0, 1]);
+    }
+
+    #[test]
+    fn a_second_finger_during_a_swipe_is_ignored() {
+        let mut h = Hand::new(APP);
+        h.down(0, 700.0, 3150.0);
+        h.drag(0, (700.0, 3150.0), (700.0, 2400.0), 0.1);
+        h.down(1, 300.0, 1000.0);
+        h.up(1);
+        h.drag(0, (700.0, 2400.0), (700.0, 1800.0), 0.1);
+        h.up(0);
+        assert!(h.r.touches.is_empty());
+        assert_eq!(h.end(), Some(End::Home));
+    }
+
+    #[test]
+    fn the_rescue_hold_and_the_corner_diagonal_still_work() {
+        let mut h = Hand::new(APP);
+        h.down(0, 60.0, 3120.0);
+        h.down(1, 1400.0, 3120.0);
+        h.rest(1.0);
+        h.up(0);
+        h.up(1);
+        assert!(h.r.events.iter().any(|e| matches!(e, Event::Gesture(g) if g.kind == Kind::Rescue)));
+
+        let mut h = Hand::new(APP);
+        h.down(0, 40.0, 3150.0);
+        h.drag(0, (40.0, 3150.0), (400.0, 2750.0), 0.15);
+        h.up(0);
+        assert!(h.r.events.iter().any(|e| matches!(e, Event::Gesture(g) if g.kind == Kind::CornerLeft)));
+        assert!(h.r.touches.is_empty());
+        assert_eq!(h.end(), None);
+    }
+
+    #[test]
+    fn three_fingers_leave_the_app_lifted_not_stuck() {
+        let mut h = Hand::new(APP);
+        for (id, x) in [(0, 400.0), (1, 700.0), (2, 1000.0)] {
+            h.down(id, x, 1500.0);
+        }
+        for i in 1..=20 {
+            h.t += 0.008;
+            for (id, x) in [(0, 400.0), (1, 700.0), (2, 1000.0)] {
+                h.r.motion(id, x, 1500.0 + 20.0 * i as f64, h.t);
+            }
+        }
+        for id in 0..3 {
+            h.up(id);
+        }
+        let ups = h.r.touches.iter().filter(|t| matches!(t, Touch::Up { .. })).count();
+        assert_eq!(ups, 3); // once each
+        assert_eq!(h.r.events.iter().filter(|e| matches!(e, Event::Gesture(_))).count(), 1);
+    }
+
+    #[test]
+    fn going_dark_lifts_the_apps_fingers_and_calls_a_swipe_off() {
+        let mut h = Hand::new(APP);
+        h.down(0, 700.0, 1500.0);
+        h.r.abandon();
+        h.drag(0, (700.0, 1500.0), (700.0, 1000.0), 0.1);
+        h.up(0);
+        assert_eq!(h.r.touches.len(), 2); // down, up
+        assert_eq!(h.r.touches[1], Touch::Up { id: 0 });
+        h.r.events.clear();
+        h.down(0, 700.0, 3150.0);
+        h.drag(0, (700.0, 3150.0), (700.0, 2400.0), 0.1);
+        h.r.abandon();
+        assert_eq!(h.end(), Some(End::Cancel));
+    }
+}

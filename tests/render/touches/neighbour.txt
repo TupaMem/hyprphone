@@ -1,0 +1,11 @@
+# Along the edge: the desktop on the left, then back again.
+size 1440 3168
+sleep 400
+down 0 400 3150
+drag 0 1050 3140 260
+up 0
+sleep 1000
+down 0 1050 3150
+drag 0 400 3140 260
+up 0
+sleep 900

@@ -49,7 +49,10 @@ singleton CurrencyService 1.0 CurrencyService.qml
 singleton GitHubService 1.0 GitHubService.qml
 singleton GlobalFocusGrab GlobalFocusGrab.qml
 singleton OnScreenKeyboard OnScreenKeyboard.qml
+singleton TouchStream TouchStream.qml
 singleton DrawerPull DrawerPull.qml
+singleton NavGesture NavGesture.qml
+singleton BackNavigation BackNavigation.qml
 singleton MobileNetwork MobileNetwork.qml
 singleton VersionService VersionService.qml
 singleton DialogService DialogService.qml

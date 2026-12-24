@@ -1,51 +1,19 @@
 -- ─────────────────────────────────────────────────────────────────────────────
 --  Hyprphone: touch gestures
---  Native workspace swipe works without plugins. Edge / multi-finger actions
---  need hyprgrass (install.sh installs it via hyprpm when available).
+--  touch-shell (touch/, service hyprphone-touch) reads all of them and is the only one
+--  that does: it holds the touchscreen and gives Hyprland the touches that are no gesture.
+--  What the desktops do with new apps is in desktops.lua.
 -- ─────────────────────────────────────────────────────────────────────────────
 
+require("nandoroid/desktops")
+
+-- Touchpad (a laptop, a docked phone): Hyprland's own workspace swipe
 if hl.gesture then
     hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 end
 
+-- hyprgrass, where an earlier version installed it: loaded, but with nothing to do. A
+-- second program answering the same swipes ran every action twice.
 if hl.plugin and hl.plugin.hyprgrass then
-    local qs = "quickshell -c nandoroid ipc call"
-
-    hl.config({
-        plugin = {
-            hyprgrass = {
-                sensitivity = 4.0,
-                long_press_delay = 400,
-                edge_margin = 10,
-                hold_touches = true,
-                hold_touches_delay = 40,
-                resize_on_border_long_press = false
-            }
-        }
-    })
-
-    hl.plugin.hyprgrass.gesture({
-        pattern = { kind = "swipe", fingers = 3, direction = "horizontal" },
-        action = "workspace"
-    })
-
-    -- 3 fingers down: quick settings, up: app launcher
-    hl.plugin.hyprgrass.bind({
-        pattern = { kind = "swipe", fingers = 3, direction = "down" },
-        action = hl.dsp.exec_cmd(qs .. " quicksettings toggle")
-    })
-    hl.plugin.hyprgrass.bind({
-        pattern = { kind = "swipe", fingers = 3, direction = "up" },
-        action = hl.dsp.exec_cmd(qs .. " launcher toggle")
-    })
-
-    -- Edge swipes: left/right inward = Back. Bottom up and top down belong to touch-shell.
-    hl.plugin.hyprgrass.bind({
-        pattern = { kind = "edge", origin = "left", direction = "right" },
-        action = hl.dsp.exec_cmd("wtype -k Escape")
-    })
-    hl.plugin.hyprgrass.bind({
-        pattern = { kind = "edge", origin = "right", direction = "left" },
-        action = hl.dsp.exec_cmd("wtype -k Escape")
-    })
+    hl.config({ plugin = { hyprgrass = { resize_on_border_long_press = false } } })
 end

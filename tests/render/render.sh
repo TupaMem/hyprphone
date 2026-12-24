@@ -156,6 +156,7 @@ shot() {
 case "${1:-}" in
     setup) setup ;;
     start) start ;;
+    mounts | deploy) "$1" ;; # for nav.sh
     shot) shift; shot "$@" ;;
     ipc) shift; ipc "$@" ;;
     *) sed -n '2,25p' "$0"; exit 1 ;;

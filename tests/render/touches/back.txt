@@ -1,0 +1,12 @@
+# Back from the left edge: past the threshold, returned, past it again, lifted.
+size 1440 3168
+sleep 400
+down 0 12 1700
+drag 0 320 1710 300
+sleep 150
+drag 0 60 1705 250
+sleep 100
+drag 0 380 1700 250
+sleep 200
+up 0
+sleep 600

@@ -26,6 +26,7 @@ import "panels/Dialog"
 import "panels/RegionSelector"
 import "panels/ScreenCorners"
 import "panels/Overview"
+import "panels/Recents"
 import "panels/Dock"
 import "panels/Gestures"
 import "panels/Onboarding"
@@ -46,6 +47,7 @@ ShellRoot {
     // Reference singletons to ensure they are instantiated at startup
     readonly property var _caffeine: Caffeine
     readonly property var _versionService: VersionService
+    readonly property var _backNavigation: BackNavigation
 
     Component.onCompleted: {
         MaterialThemeLoader.reapplyTheme()
@@ -145,6 +147,9 @@ ShellRoot {
 
     SpotlightLauncher {}
 
+    // hyprphone: the swipe from the bottom edge and the recent apps
+    Recents {}
+
     // ── Phase 10: Settings ──
     Loader {
         active: Config.ready && Config.options.system
@@ -172,6 +177,13 @@ ShellRoot {
     TimePickerPanel {}
     AddNetworkPanel {}
     NetworkPasswordPanel {}
+
+    IpcHandler {
+        target: "recents"
+        function open() { NavGesture.recentsOpen = true }
+        function close() { NavGesture.recentsOpen = false }
+        function toggle() { NavGesture.toggleRecents() }
+    }
 
     IpcHandler {
         target: "launcher"

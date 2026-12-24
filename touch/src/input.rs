@@ -11,6 +11,8 @@ pub fn open_touchscreen() -> io::Result<Device> {
     }
     evdev::enumerate()
         .map(|(_, dev)| dev)
+        // not the copy that touch-shell makes for the apps
+        .filter(|dev| dev.name() != Some(crate::virt::NAME))
         .find(|dev| {
             dev.supported_absolute_axes()
                 .is_some_and(|axes| axes.contains(AbsoluteAxisCode::ABS_MT_POSITION_X))

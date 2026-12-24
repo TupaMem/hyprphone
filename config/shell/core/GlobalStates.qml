@@ -368,8 +368,8 @@ Singleton {
                 # Pull it here! Get current workspace name
                 CUR_WS=$(hyprctl activeworkspace -j | jq -r .name)
                 
-                # Move window to current workspace silently
-                ${moveCmd}
+                # Move window to current workspace silently (on the phone it keeps its own desktop)
+                ${PhoneConfig.enabled ? "" : moveCmd}
                 
                 # Micro-delay to let Hyprland update internal state, then focus
                 sleep 0.05
@@ -406,8 +406,8 @@ Singleton {
                 # Pull it here! Get current workspace name
                 CUR_WS=$(hyprctl activeworkspace -j | jq -r .name)
                 
-                # Move window to current workspace silently
-                ${moveCmd}
+                # Move window to current workspace silently (on the phone it keeps its own desktop)
+                ${PhoneConfig.enabled ? "" : moveCmd}
                 
                 # Micro-delay
                 sleep 0.05

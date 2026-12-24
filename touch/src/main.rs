@@ -1,277 +1,196 @@
-//! touch-shell daemon: reads a multitouch digitizer (evdev) and drives Hyprland.
+//! touch-shell: the only program that turns touches into gestures. It holds the touchscreen
+//! alone, keeps the touches of a gesture and passes the rest on to Hyprland through a
+//! virtual touchscreen. See router.rs for who gets a finger, engine.rs for what follows and
+//! for the socket the shell listens on.
+//!
+//! Touch must never be lost with it. If touch-shell dies, the kernel gives the real
+//! touchscreen back to Hyprland in the same moment; if one round of its loop hangs for
+//! longer than WATCHDOG, a timer kills it, to the same effect. Without /dev/uinput it does
+//! not take the touchscreen and only reads along: gestures work, and the app under the
+//! finger sees them too.
 //!
 //! Env: TS_DEVICE (evdev path, default: first multitouch device), TS_SHADE, TS_RECENTS,
-//! TS_DRAWER, TS_RESCUE (shell commands), TS_SCALE (window pixels per raw touch unit, default 1).
-//!
-//! The swipe up from the bottom edge on an empty desktop is streamed to the shell over
-//! $XDG_RUNTIME_DIR/hyprphone-touch.sock, one line per frame: `pull Y0 Y`, then
-//! `release Y V` or `cancel` (Y0: where the finger came down, Y: where it is, as fractions
-//! of the screen height; V: upward speed in screens per second). On an empty desktop a
-//! pull up from anywhere below the top edge counts too, as in Android's launchers. The
-//! shell's app drawer follows the finger and decides itself whether it opens; with no
-//! shell listening, the swipe from the bottom edge runs TS_DRAWER as before.
+//! TS_DRAWER, TS_RESCUE, TS_QUICK_SETTINGS (shell commands), TS_SCALE (window pixels per raw
+//! touch unit, default 1), TS_WATCH=1 (never take the touchscreen).
 //! `touch-shell --replay FILE` plays recorded touches instead of the touchscreen.
 use std::env;
-use std::io::{self, Read, Write};
-use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::PathBuf;
-use std::process::Command;
+use std::io;
+use std::os::fd::{AsRawFd, RawFd};
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use evdev::{AbsoluteAxisCode, Device, EventType};
-use touch_shell::actions::{Action, Commands, Mapper, to_lua};
-use touch_shell::gestures::{BOTTOM_EDGE, Gesture, Kind, Recognizer};
+use evdev::{AbsoluteAxisCode, Device, EventType, InputEvent, KeyCode};
+use touch_shell::actions::Commands;
+use touch_shell::desktop::Watch;
+use touch_shell::engine::Engine;
+use touch_shell::input::open_touchscreen;
+use touch_shell::virt::{Extras, Virtual};
 
 const SLOTS: usize = 10;
+/// Longest time one round of the loop may take. Nothing in it waits for another program.
+const WATCHDOG: Duration = Duration::from_millis(500);
+/// Between attempts to take the touchscreen; also gives Hyprland time to open the virtual one.
+const GRAB_RETRY: Duration = Duration::from_secs(1);
 
-/// One multitouch slot (protocol B). `sent` is the position last given to the recognizer.
+/// Kills this program (SIGALRM's default) unless called again with zero in time.
+fn watchdog(after: Duration) {
+    let value = libc::timeval { tv_sec: after.as_secs() as _, tv_usec: after.subsec_micros() as _ };
+    let once = libc::itimerval { it_interval: libc::timeval { tv_sec: 0, tv_usec: 0 }, it_value: value };
+    unsafe { libc::setitimer(libc::ITIMER_REAL, &once, std::ptr::null_mut()) };
+}
+
+/// One multitouch slot (protocol B). `sent` is the position the engine knows.
+#[derive(Clone, Default)]
 struct Slot {
-    tracking: i32, // tracking id, -1 when lifted
+    down: bool,
     x: i32,
     y: i32,
     sent: Option<(i32, i32)>,
+    extras: Extras,
 }
 
-impl Slot {
-    fn new() -> Self {
-        Slot { tracking: -1, x: 0, y: 0, sent: None }
-    }
+/// The real touchscreen and its copy for the apps.
+struct Screen {
+    dev: Device,
+    copy: Option<Virtual>,
+    grabbed: bool,
+    next_try: Instant,
+    slots: Vec<Slot>,
+    cur: usize,
+    keys: Vec<InputEvent>,
 }
 
-fn socket_path() -> io::Result<PathBuf> {
-    let runtime = env::var("XDG_RUNTIME_DIR").map_err(|_| io::Error::other("XDG_RUNTIME_DIR is not set"))?;
-    let sig = env::var("HYPRLAND_INSTANCE_SIGNATURE")
-        .map_err(|_| io::Error::other("HYPRLAND_INSTANCE_SIGNATURE is not set: run inside a Hyprland session"))?;
-    Ok(PathBuf::from(runtime).join("hypr").join(sig).join(".socket.sock"))
-}
-
-/// One request to the Hyprland IPC socket; the reply is read until the server closes it.
-fn hypr_request(req: &str) -> io::Result<String> {
-    let mut sock = UnixStream::connect(socket_path()?)?;
-    sock.write_all(req.as_bytes())?;
-    let mut reply = String::new();
-    sock.read_to_string(&mut reply)?;
-    Ok(reply)
-}
-
-/// Whether a window has focus: `j/activewindow` reports address 0x0 (or nothing) when none does.
-fn has_window() -> bool {
-    hypr_request("j/activewindow")
-        .ok()
-        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-        .and_then(|v| v["address"].as_str().map(|a| a != "0x0" && !a.is_empty()))
-        .unwrap_or(false)
-}
-
-/// Hyprland 0.55+ with a Lua config takes dispatchers in Lua syntax only.
-fn uses_lua() -> bool {
-    hypr_request("j/status")
-        .ok()
-        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-        .is_some_and(|v| v["configProvider"] == "lua")
-}
-
-fn execute(action: &Action, lua: bool) {
-    match action {
-        Action::Dispatch(cmd) => match hypr_request(&format!("dispatch {}", if lua { to_lua(cmd) } else { cmd.clone() })) {
-            Ok(reply) if reply.trim() == "ok" => {}
-            Ok(reply) => eprintln!("dispatch {cmd}: {}", reply.trim()),
-            Err(e) => eprintln!("dispatch {cmd}: {e}"),
-        },
-        Action::Spawn(cmd) => match Command::new("sh").args(["-c", cmd]).spawn() {
-            // wait on a thread so finished children are reaped, not left as zombies
-            Ok(mut child) => {
-                thread::spawn(move || child.wait());
-            }
-            Err(e) => eprintln!("spawn {cmd}: {e}"),
-        },
-    }
-}
-
-/// Clients (the shell) that follow the drawer pull. Writes never block: a client that
-/// cannot keep up or went away is dropped.
-struct PullStream {
-    listener: Option<UnixListener>,
-    clients: Vec<UnixStream>,
-}
-
-impl PullStream {
-    fn open() -> Self {
-        let listener = env::var("XDG_RUNTIME_DIR").ok().and_then(|dir| {
-            let path = PathBuf::from(dir).join("hyprphone-touch.sock");
-            let _ = std::fs::remove_file(&path);
-            match UnixListener::bind(&path) {
-                Ok(l) => l.set_nonblocking(true).ok().map(|_| l),
-                Err(e) => {
-                    eprintln!("touch-shell: no drawer stream at {}: {e}", path.display());
-                    None
-                }
-            }
-        });
-        PullStream { listener, clients: Vec::new() }
-    }
-
-    fn accept(&mut self) {
-        let Some(l) = &self.listener else { return };
-        while let Ok((c, _)) = l.accept() {
-            if c.set_nonblocking(true).is_ok() {
-                self.clients.push(c);
-            }
-        }
-    }
-
-    /// Whether a shell is connected. Clients never write, so a read that returns 0 bytes
-    /// means the shell went away (it restarted or crashed): drop it here, before a pull is
-    /// promised to nobody.
-    fn listening(&mut self) -> bool {
-        self.accept();
-        let mut byte = [0u8; 64];
-        self.clients.retain_mut(|c| loop {
-            match c.read(&mut byte) {
-                Ok(0) => break false,
-                Ok(_) => continue,
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock => break true,
-                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                Err(_) => break false,
-            }
-        });
-        !self.clients.is_empty()
-    }
-
-    fn send(&mut self, line: &str) {
-        let msg = format!("{line}\n");
-        self.clients.retain_mut(|c| c.write_all(msg.as_bytes()).is_ok());
-    }
-}
-
-/// A finger landing on the on-screen keyboard: write its time to hyprphone-kbd.touch, which
-/// the shell reads to tell a key tap from a tap outside its panels (a tap on another
-/// program's surface ends Hyprland's focus grab). hyprphone-kbd writes the file itself;
-/// for squeekboard and Stevia, hyprphone-osk puts the keyboard's top edge, as a fraction of
-/// the screen, on the third line of hyprphone-kbd.visible.
-fn note_keyboard_touch(y_frac: f64) {
-    let Ok(dir) = env::var("XDG_RUNTIME_DIR") else { return };
-    let dir = PathBuf::from(dir);
-    let Ok(vis) = std::fs::read_to_string(dir.join("hyprphone-kbd.visible")) else { return };
-    let mut lines = vis.lines();
-    if lines.next() != Some("1") {
-        return;
-    }
-    let top = lines.nth(1).and_then(|l| l.trim().parse::<f64>().ok());
-    if top.is_some_and(|t| y_frac >= t) {
-        let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
-        let _ = std::fs::write(dir.join("hyprphone-kbd.touch"), format!("{ms}\n"));
-    }
-}
-
-/// Per touch session: where the pull up goes, decided on its first frame.
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Pull {
-    Undecided,
-    Window,   // from the bottom edge with a window focused: the swipe minimises it
-    Streamed, // the shell follows the finger and opens the drawer itself
-    Unheard,  // from the bottom edge, no shell listening: the swipe runs TS_DRAWER
-    Ignored,  // from the middle of the screen over a window, or with no shell: the app's
-}
-
-/// Whether a window has focus, or None when Hyprland could not be asked.
-fn focused_window() -> Option<bool> {
-    let reply = hypr_request("j/activewindow").ok()?;
-    let v: serde_json::Value = serde_json::from_str(&reply).ok()?;
-    Some(v["address"].as_str().is_some_and(|a| a != "0x0" && !a.is_empty()))
-}
-
-struct Session {
-    mapper: Mapper,
-    lua: bool,
-    stream: PullStream,
-    pull: Pull,
-    /// Start heights (fraction of the screen) at or below this are the bottom edge.
-    bottom_from: f64,
-}
-
-impl Session {
-    fn react(&mut self, gestures: Vec<Gesture>) {
-        // the lift ends the pull; the swipe that may follow in the same batch still sees it
-        let lifted = gestures.iter().any(|g| g.kind == Kind::BottomPullEnd);
-        for g in gestures {
-            self.react_one(g);
-        }
-        if lifted {
-            self.pull = Pull::Undecided;
-        }
-    }
-
-    fn decide(&mut self, from_y: f64) {
-        let bottom = from_y >= self.bottom_from;
-        let t0 = Instant::now();
-        let focus = focused_window();
-        let took = t0.elapsed().as_millis();
-        let listening = self.stream.listening();
-        self.pull = match (focus, bottom) {
-            (Some(true), true) => Pull::Window,
-            (Some(true), false) => Pull::Ignored,
-            _ if listening => Pull::Streamed,
-            (_, true) => Pull::Unheard,
-            (_, false) => Pull::Ignored,
+impl Screen {
+    fn open() -> io::Result<Self> {
+        let dev = open_touchscreen()?;
+        dev.set_nonblocking(true)?;
+        let copy = if env::var("TS_WATCH").is_ok_and(|v| v == "1") {
+            None
+        } else {
+            Virtual::like(&dev)
+                .inspect_err(|e| eprintln!("touch-shell: no virtual touchscreen (/dev/uinput: {e}); reading along only, apps see the gestures too"))
+                .ok()
         };
-        // one line per pull, so `journalctl --user -u hyprphone-touch` shows which way it went
-        eprintln!(
-            "touch-shell: pull from the {} ({:.2} of the height): {:?} (window focused: {}, {took} ms; shell listening: {listening})",
-            if bottom { "bottom edge" } else { "middle" },
-            from_y,
-            self.pull,
-            match focus { Some(f) => f.to_string(), None => "unknown, Hyprland not answering".into() },
-        );
+        let slots = vec![Slot::default(); SLOTS];
+        Ok(Screen { dev, copy, grabbed: false, next_try: Instant::now() + GRAB_RETRY, slots, cur: 0, keys: Vec::new() })
     }
 
-    fn react_one(&mut self, g: Gesture) {
-        match g.kind {
-            Kind::BottomPull => {
-                if self.pull == Pull::Undecided {
-                    self.decide(g.dx);
+    /// Size of one absolute axis in raw device units (all of the engine works in these).
+    fn range(&self, axis: AbsoluteAxisCode) -> io::Result<f64> {
+        self.dev
+            .get_absinfo()?
+            .find(|(a, _)| *a == axis)
+            .map(|(_, info)| f64::from(info.maximum() - info.minimum()))
+            .ok_or_else(|| io::Error::other(format!("device has no axis {axis:?}")))
+    }
+
+    fn wants_grab(&self) -> bool {
+        self.copy.is_some() && !self.grabbed
+    }
+
+    /// Takes the touchscreen, once no finger is down: Hyprland would never hear of its lift.
+    /// Fails while hyprphone-screen holds it in the dark; tried again until it works.
+    fn try_grab(&mut self) {
+        if !self.wants_grab() || Instant::now() < self.next_try {
+            return;
+        }
+        self.next_try = Instant::now() + GRAB_RETRY;
+        if self.slots.iter().any(|s| s.down) || self.dev.get_key_state().is_ok_and(|k| k.contains(KeyCode::BTN_TOUCH)) {
+            return;
+        }
+        if self.dev.grab().is_ok() {
+            self.grabbed = true;
+            eprintln!("touch-shell: holds the touchscreen");
+        }
+    }
+
+    /// One batch of events; the engine hears of each completed frame.
+    fn read(&mut self, engine: &mut Engine, t: f64) -> io::Result<()> {
+        let events: Vec<InputEvent> = match self.dev.fetch_events() {
+            Ok(evs) => evs.collect(),
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => return Ok(()),
+            Err(e) => return Err(e),
+        };
+        for ev in events {
+            match ev.event_type() {
+                EventType::ABSOLUTE => self.absolute(AbsoluteAxisCode(ev.code()), ev.value()),
+                EventType::KEY if ![KeyCode::BTN_TOUCH.0, KeyCode::BTN_TOOL_FINGER.0].contains(&ev.code()) => self.keys.push(ev),
+                EventType::SYNCHRONIZATION => {
+                    self.frame(engine, t);
+                    self.pass_on(engine);
                 }
-                if self.pull == Pull::Streamed {
-                    self.stream.send(&format!("pull {:.4} {:.4}", g.dx, g.dy));
-                }
-                return;
+                _ => {}
             }
-            Kind::BottomPullEnd => {
-                if self.pull == Pull::Streamed {
-                    self.stream.send(&format!("release {:.4} {:.3}", g.dy, g.dx));
-                    eprintln!("touch-shell: released at {:.2} of the height, {:.2} screens/s up", g.dy, g.dx);
-                }
-                return;
+        }
+        Ok(())
+    }
+
+    fn absolute(&mut self, axis: AbsoluteAxisCode, v: i32) {
+        let slot = &mut self.slots[self.cur];
+        match axis {
+            AbsoluteAxisCode::ABS_MT_SLOT => self.cur = (v.max(0) as usize).min(SLOTS - 1),
+            AbsoluteAxisCode::ABS_MT_TRACKING_ID => slot.down = v >= 0,
+            AbsoluteAxisCode::ABS_MT_POSITION_X => slot.x = v,
+            AbsoluteAxisCode::ABS_MT_POSITION_Y => slot.y = v,
+            a if a.0 > AbsoluteAxisCode::ABS_MT_SLOT.0 => {
+                slot.extras.insert(a.0, v);
             }
-            Kind::BottomPullCancel => {
-                if self.pull == Pull::Streamed {
-                    self.stream.send("cancel");
-                }
-                self.pull = Pull::Undecided;
-                return;
-            }
-            // the drawer already followed the finger and decided
-            Kind::EdgeUpBottom if self.pull == Pull::Streamed => return,
             _ => {}
         }
-        // the focus query is an IPC round trip: only the bottom edge needs it
-        let focused = g.kind == Kind::EdgeUpBottom
-            && match self.pull {
-                Pull::Window => true,
-                Pull::Unheard | Pull::Ignored => false,
-                _ => has_window(),
-            };
-        for action in self.mapper.map(&g, focused) {
-            execute(&action, self.lua);
+    }
+
+    fn frame(&mut self, engine: &mut Engine, t: f64) {
+        for (id, s) in self.slots.iter_mut().enumerate() {
+            let pos = (s.x, s.y);
+            let (x, y) = (f64::from(pos.0), f64::from(pos.1));
+            match (s.sent, s.down) {
+                (None, true) => {
+                    s.sent = Some(pos);
+                    engine.down(id, x, y, t);
+                }
+                (Some(prev), true) if prev != pos => {
+                    s.sent = Some(pos);
+                    engine.motion(id, x, y, t);
+                }
+                (Some(_), false) => {
+                    s.sent = None;
+                    engine.up(id, t);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// The apps' share, through the copy; without the grab they have it from the real one.
+    fn pass_on(&mut self, engine: &mut Engine) {
+        let touches = engine.take_touches();
+        let keys = std::mem::take(&mut self.keys);
+        let (true, Some(copy)) = (self.grabbed, &mut self.copy) else { return };
+        let slots = &self.slots;
+        let sent = keys.into_iter().try_for_each(|k| copy.key(k)).and_then(|_| copy.send(&touches, |id| slots[id].extras.clone()));
+        if let Err(e) = sent {
+            // the apps would be left without touch: give the real one back
+            eprintln!("touch-shell: virtual touchscreen: {e}; giving the touchscreen back");
+            let _ = self.dev.ungrab();
+            self.grabbed = false;
+            self.copy = None;
         }
     }
 }
 
-/// `touch-shell --replay FILE`: feed the recognizer from a script instead of the
-/// touchscreen, with everything else as in normal use (Hyprland, the shell's stream).
-/// Lines: `size W H` (first), `down ID X Y`, `move ID X Y`, `up ID`, `sleep MS`, `# ...`.
-fn replay(path: &str, session_for: impl FnOnce(f64, f64) -> Session) -> io::Result<()> {
+fn poll(fds: &[RawFd], timeout: Option<Duration>) {
+    let mut p: Vec<libc::pollfd> = fds.iter().map(|&fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 }).collect();
+    let ms = timeout.map_or(-1, |t| t.as_millis() as i32 + 1);
+    unsafe { libc::poll(p.as_mut_ptr(), p.len() as libc::nfds_t, ms) };
+}
+
+/// `touch-shell --replay FILE`: feed the engine from a script instead of the touchscreen,
+/// with everything else as in normal use (Hyprland, the shell's stream). Lines: `size W H`
+/// (first), `down ID X Y`, `move ID X Y`, `up ID`, `sleep MS`, `# ...`.
+/// `drag ID X Y MS`: from where the finger is to X Y in MS, at 120 events per second.
+/// TS_REPLAY_SLOW=N plays N times slower, the engine's clock too: the same gesture, for
+/// filming it where the screen is drawn slowly.
+fn replay(path: &str, engine_for: impl FnOnce(f64, f64) -> Engine) -> io::Result<()> {
     let text = std::fs::read_to_string(path)?;
     let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#'));
     let size: Vec<f64> = lines
@@ -280,140 +199,120 @@ fn replay(path: &str, session_for: impl FnOnce(f64, f64) -> Session) -> io::Resu
         .map(|l| l.split_whitespace().filter_map(|v| v.parse().ok()).collect())
         .unwrap_or_default();
     let [w, h] = size[..] else { return Err(io::Error::other("replay: first line must be `size W H`")) };
-    let mut rec = Recognizer::new(w, h);
-    let mut session = session_for(w, h);
+    let mut engine = engine_for(w, h);
+    engine.stream.set_owner(true);
+    let slow = env::var("TS_REPLAY_SLOW").ok().and_then(|s| s.parse::<f64>().ok()).filter(|s| *s >= 1.0).unwrap_or(1.0);
     let start = Instant::now();
+    let now = || start.elapsed().as_secs_f64() / slow;
+    let mut at = vec![(0.0, 0.0); SLOTS];
+    // waits in small steps, so time-based parts (a rest, the shell connecting) work as live
+    let wait = |engine: &mut Engine, until: f64| {
+        while now() < until {
+            thread::sleep(Duration::from_secs_f64(((until - now()).max(0.0) * slow).min(0.008)));
+            engine.serve();
+            engine.tick(now());
+        }
+    };
+    // the shell looks for the socket once a second; give it time to find this one
+    while !engine.stream.listening() && start.elapsed() < Duration::from_millis(2500) {
+        wait(&mut engine, now() + 0.02);
+    }
     for line in lines {
         let p: Vec<&str> = line.split_whitespace().collect();
         let num = |i: usize| p.get(i).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
-        let t = start.elapsed().as_secs_f64();
-        let gestures = match p[0] {
+        let id = (num(1) as usize).min(SLOTS - 1);
+        engine.serve();
+        match p[0] {
             "down" => {
-                note_keyboard_touch(num(3) / h);
-                rec.down(num(1) as usize, num(2), num(3), t)
+                at[id] = (num(2), num(3));
+                engine.down(id, num(2), num(3), now());
             }
-            "move" => rec.motion(num(1) as usize, num(2), num(3), t),
-            "up" => rec.up(num(1) as usize, t),
-            "sleep" => {
-                thread::sleep(std::time::Duration::from_millis(num(1) as u64));
-                Vec::new()
+            "move" => {
+                at[id] = (num(2), num(3));
+                engine.motion(id, num(2), num(3), now());
             }
+            "drag" => {
+                let (from, to, t0) = (at[id], (num(2), num(3)), now());
+                let n = (num(4) / 1000.0 * 120.0).ceil().max(1.0);
+                for i in 1..=n as u32 {
+                    let f = f64::from(i) / n;
+                    wait(&mut engine, t0 + num(4) / 1000.0 * f);
+                    engine.motion(id, from.0 + (to.0 - from.0) * f, from.1 + (to.1 - from.1) * f, now());
+                }
+                at[id] = to;
+            }
+            "up" => engine.up(id, now()),
+            "sleep" => wait(&mut engine, now() + num(1) / 1000.0),
             other => return Err(io::Error::other(format!("replay: unknown line `{other}`"))),
-        };
-        session.react(gestures);
+        }
+        for touch in engine.take_touches() {
+            println!("app: {touch:?}");
+        }
     }
+    thread::sleep(Duration::from_millis(100)); // the last dispatch, on its own thread
     Ok(())
 }
 
 fn commands_from_env() -> Commands {
     let var = |k: &str| env::var(k).ok().filter(|s| !s.is_empty());
-    Commands { shade: var("TS_SHADE"), recents: var("TS_RECENTS"), drawer: var("TS_DRAWER"), rescue: var("TS_RESCUE") }
-}
-
-fn open_touchscreen() -> io::Result<Device> {
-    if let Ok(path) = env::var("TS_DEVICE") {
-        return Device::open(path);
-    }
-    evdev::enumerate()
-        .map(|(_, dev)| dev)
-        .find(|dev| {
-            dev.supported_absolute_axes()
-                .is_some_and(|axes| axes.contains(AbsoluteAxisCode::ABS_MT_POSITION_X))
-        })
-        .ok_or_else(|| {
-            // evdev::enumerate skips devices it may not open, so a missing permission looks
-            // like no device at all
-            let readable = std::fs::read_dir("/dev/input").map(|d| d.flatten().any(|e| std::fs::File::open(e.path()).is_ok())).unwrap_or(false);
-            io::Error::other(if readable {
-                "no multitouch device found; set TS_DEVICE"
-            } else {
-                "cannot open /dev/input/event*: add your user to the input group (sudo usermod -aG input $USER) and reboot"
-            })
-        })
-}
-
-/// Size of one absolute axis in raw device units (the recognizer works in these).
-fn axis_range(dev: &Device, axis: AbsoluteAxisCode) -> io::Result<f64> {
-    dev.get_absinfo()?
-        .find(|(a, _)| *a == axis)
-        .map(|(_, info)| f64::from(info.maximum() - info.minimum()))
-        .ok_or_else(|| io::Error::other(format!("device has no axis {axis:?}")))
-}
-
-fn session(w: f64, h: f64, scale: f64, lua: bool) -> Session {
-    let s = w.min(h);
-    Session {
-        mapper: Mapper::new(commands_from_env(), scale),
-        lua,
-        stream: PullStream::open(),
-        pull: Pull::Undecided,
-        bottom_from: 1.0 - BOTTOM_EDGE * s / h,
+    Commands {
+        shade: var("TS_SHADE"),
+        recents: var("TS_RECENTS"),
+        drawer: var("TS_DRAWER"),
+        rescue: var("TS_RESCUE"),
+        quick_settings: var("TS_QUICK_SETTINGS"),
     }
 }
 
 fn main() -> io::Result<()> {
     let scale = env::var("TS_SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(1.0);
     let args: Vec<String> = env::args().collect();
+    let engine = |w, h| Engine::new(w, h, commands_from_env(), scale, Watch::start());
     if args.get(1).map(String::as_str) == Some("--replay") {
         let path = args.get(2).ok_or_else(|| io::Error::other("usage: touch-shell --replay FILE"))?;
-        let lua = uses_lua();
-        return replay(path, |w, h| session(w, h, scale, lua));
+        return replay(path, engine);
     }
-    let mut dev = open_touchscreen()?;
-    let w = axis_range(&dev, AbsoluteAxisCode::ABS_MT_POSITION_X)?;
-    let h = axis_range(&dev, AbsoluteAxisCode::ABS_MT_POSITION_Y)?;
-    eprintln!("touch-shell: {} ({w} x {h})", dev.name().unwrap_or("unnamed"));
 
-    let mut rec = Recognizer::new(w, h);
-    let lua = uses_lua();
-    eprintln!("touch-shell: Hyprland dispatch syntax: {}", if lua { "lua" } else { "hyprlang" });
+    let mut screen = Screen::open()?;
+    let w = screen.range(AbsoluteAxisCode::ABS_MT_POSITION_X)?;
+    let h = screen.range(AbsoluteAxisCode::ABS_MT_POSITION_Y)?;
+    eprintln!("touch-shell: {} ({w} x {h})", screen.dev.name().unwrap_or("unnamed"));
+    let mut engine = engine(w, h);
     let start = Instant::now();
-    let mut slots: Vec<Slot> = (0..SLOTS).map(|_| Slot::new()).collect();
-    let mut cur = 0usize;
-    let mut session = session(w, h, scale, lua);
-
+    let now = || start.elapsed().as_secs_f64();
     loop {
-        for ev in dev.fetch_events()? {
-            match ev.event_type() {
-                EventType::ABSOLUTE => {
-                    let slot = &mut slots[cur];
-                    match AbsoluteAxisCode(ev.code()) {
-                        AbsoluteAxisCode::ABS_MT_SLOT => cur = (ev.value().max(0) as usize).min(SLOTS - 1),
-                        AbsoluteAxisCode::ABS_MT_TRACKING_ID => slot.tracking = ev.value(),
-                        AbsoluteAxisCode::ABS_MT_POSITION_X => slot.x = ev.value(),
-                        AbsoluteAxisCode::ABS_MT_POSITION_Y => slot.y = ev.value(),
-                        _ => {}
-                    }
-                }
-                EventType::SYNCHRONIZATION => {
-                    // one frame is complete: turn slot changes into recognizer events
-                    let t = start.elapsed().as_secs_f64();
-                    for (id, s) in slots.iter_mut().enumerate() {
-                        let pos = (s.x, s.y);
-                        let gestures = match (s.sent, s.tracking >= 0) {
-                            (None, true) => {
-                                s.sent = Some(pos);
-                                note_keyboard_touch(f64::from(pos.1) / h);
-                                rec.down(id, f64::from(pos.0), f64::from(pos.1), t)
-                            }
-                            (Some(prev), true) if prev != pos => {
-                                s.sent = Some(pos);
-                                rec.motion(id, f64::from(pos.0), f64::from(pos.1), t)
-                            }
-                            (Some(_), false) => {
-                                s.sent = None;
-                                rec.up(id, t)
-                            }
-                            _ => Vec::new(),
-                        };
-                        if gestures.is_empty() {
-                            continue;
-                        }
-                        session.react(gestures);
-                    }
-                }
-                _ => {}
+        let mut fds = vec![screen.dev.as_raw_fd()];
+        fds.extend(engine.stream.fds());
+        let tick = engine.deadline(now()).map(Duration::from_secs_f64);
+        let grab = screen.wants_grab().then_some(GRAB_RETRY);
+        watchdog(Duration::ZERO);
+        poll(&fds, [tick, grab].into_iter().flatten().min());
+        watchdog(WATCHDOG);
+        engine.serve();
+        screen.read(&mut engine, now())?;
+        engine.tick(now());
+        screen.pass_on(&mut engine);
+        screen.try_grab();
+        engine.stream.set_owner(screen.grabbed);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_hang_ends_the_program() {
+        let pid = unsafe { libc::fork() };
+        if pid == 0 {
+            watchdog(Duration::from_millis(50));
+            loop {
+                std::hint::spin_loop();
             }
         }
+        let mut status = 0;
+        unsafe { libc::waitpid(pid, &mut status, 0) };
+        assert!(libc::WIFSIGNALED(status));
+        assert_eq!(libc::WTERMSIG(status), libc::SIGALRM);
     }
 }

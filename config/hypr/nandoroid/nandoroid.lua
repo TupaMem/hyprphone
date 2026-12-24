@@ -16,7 +16,8 @@ local touch_env = table.concat({
     -- the shell's drawer, or the rescue picker when the shell is not running
     "TS_DRAWER='pgrep -x quickshell >/dev/null && " .. nandoroid .. " launcher toggle || " .. rescue .. "'",
     "TS_RESCUE='" .. rescue .. "'",
-    "TS_RECENTS='" .. nandoroid .. " overview toggle'",
+    "TS_RECENTS='" .. nandoroid .. " recents toggle'",
+    "TS_QUICK_SETTINGS='" .. nandoroid .. " quicksettings toggle'",
 }, " ")
 
 -- Start the shell and load Hyprland plugins (hyprgrass) at session start
@@ -24,12 +25,12 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE")
     hl.exec_cmd("command -v hyprpm >/dev/null 2>&1 && hyprpm reload -n || true")
     hl.exec_cmd("quickshell -c nandoroid")
-    -- touch-shell: edge/corner swipes, anchor swipe, magnet, rescue hold. Run as a user
+    -- touch-shell: every touch gesture, and the touches of the apps. Run as a user
     -- service (its gesture commands are in hyprphone-touch.service) by full path, since
     -- ~/.local/bin is often not on Hyprland's PATH; a restart loop when systemd is absent.
     hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR HYPRLAND_INSTANCE_SIGNATURE; "
         .. "systemctl --user restart hyprphone-touch.service || "
-        .. "env " .. touch_env .. " sh -c \"while pgrep -x Hyprland >/dev/null; do ~/.local/bin/touch-shell; sleep 2; done\"")
+        .. "env " .. touch_env .. " sh -c \"while pgrep -x Hyprland >/dev/null; do ~/.local/bin/touch-shell; sleep 0.5; done\"")
     -- on-screen keyboard: opens when a text field gets focus, closes when focus leaves.
     -- A program of its own (not part of Quickshell), run as a user service that restarts it:
     -- hyprphone-kbd, or squeekboard after `hyprphone-keyboard use squeekboard`.
@@ -49,7 +50,7 @@ hl.bind("SUPER + Return", hl.dsp.exec_cmd(scripts .. "/launch_first_available.sh
 hl.bind("SUPER + Space", hl.dsp.exec_cmd(nandoroid .. " launcher toggle"))
 hl.bind("SUPER + N", hl.dsp.exec_cmd(nandoroid .. " quicksettings toggle"))
 hl.bind("SUPER + A", hl.dsp.exec_cmd(nandoroid .. " notifications toggle"))
-hl.bind("SUPER + Tab", hl.dsp.exec_cmd(nandoroid .. " overview toggle"))
+hl.bind("SUPER + Tab", hl.dsp.exec_cmd(nandoroid .. " recents toggle"))
 hl.bind("SUPER + I", hl.dsp.exec_cmd(nandoroid .. " settings toggle"))
 hl.bind("SUPER + P", hl.dsp.exec_cmd(nandoroid .. " session toggle"))
 hl.bind("SUPER + SHIFT + S", hl.dsp.global("quickshell:regionScreenshot"))
@@ -74,6 +75,7 @@ hl.bind("XF86PowerOff", hl.dsp.exec_cmd(power .. " up"), { locked = true, releas
 hl.layer_rule({ match = { namespace = "quickshell:.*" }, blur = 0 })
 hl.layer_rule({ match = { namespace = "nandoroid:.*" }, blur = 0 })
 hl.layer_rule({ match = { namespace = "overview" }, no_anim = 1 })
+hl.layer_rule({ match = { namespace = "hyprphone:.*" }, no_anim = 1 })
 hl.layer_rule({ match = { namespace = "quickshell:regionSelector" }, no_anim = 1 })
 hl.layer_rule({ match = { namespace = "quickshell:recordingMarker" }, no_anim = 1 })
 hl.layer_rule({ match = { namespace = "quickshell:background" }, blur = 0 })

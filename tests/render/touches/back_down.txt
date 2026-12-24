@@ -1,0 +1,8 @@
+# Up and back down again: the app returns to its place.
+size 1440 3168
+sleep 400
+down 0 720 3150
+drag 0 740 2300 400
+drag 0 720 3120 450
+up 0
+sleep 700

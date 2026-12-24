@@ -1,7 +1,8 @@
-# hyprphone touch gestures (touch/src/main.rs): edge and corner swipes, anchor
-# swipe, magnet, rescue hold. Started by ~/.config/hypr/nandoroid/nandoroid.lua when
-# Hyprland starts and restarted if it stops. Reads the touchscreen through evdev,
-# so the user has to be in the "input" group (install.sh adds it).
+# hyprphone touch gestures (touch/src/main.rs): all of them, and the apps' touches, which it
+# passes on through a virtual touchscreen. Started by ~/.config/hypr/nandoroid/nandoroid.lua
+# when Hyprland starts. Needs the "input" group for the touchscreen and /dev/uinput (install.sh
+# adds both). While it is not running, Hyprland has the touchscreen itself; after 20 crashes
+# in a minute it stays that way, and the shell's own edge strips do Back.
 [Unit]
 Description=hyprphone touch gestures
 After=graphical-session-pre.target
@@ -11,9 +12,10 @@ StartLimitBurst=20
 [Service]
 Type=simple
 Environment="TS_SHADE=quickshell -c nandoroid ipc call notifications toggle"
-Environment="TS_RECENTS=quickshell -c nandoroid ipc call overview toggle"
+Environment="TS_RECENTS=quickshell -c nandoroid ipc call recents toggle"
+Environment="TS_QUICK_SETTINGS=quickshell -c nandoroid ipc call quicksettings toggle"
 Environment="TS_DRAWER=pgrep -x quickshell >/dev/null && quickshell -c nandoroid ipc call launcher toggle || %h/.local/bin/hyprphone-rescue"
 Environment="TS_RESCUE=%h/.local/bin/hyprphone-rescue"
 ExecStart=%h/.local/bin/touch-shell
 Restart=always
-RestartSec=2
+RestartSec=500ms

@@ -1,9 +1,19 @@
-//! Touch shell core: gesture recognition and gesture-to-action mapping, the power key's
-//! timing and the backlight, plus what the programs share (Hyprland's socket, evdev, drawing).
+//! Touch shell core. Touches: router (app or gesture), nav (home, Recents, Back), gestures
+//! (several fingers, corners), engine (what then happens), virt (the apps' touchscreen),
+//! stream (the shell's socket), desktop and hypr (Hyprland), back (rules per app). And the
+//! power key's timing and backlight, evdev and drawing for the other programs.
 pub mod actions;
+pub mod back;
+pub mod desktop;
+pub mod engine;
 pub mod gestures;
+pub mod haptics;
 pub mod hypr;
 pub mod input;
+pub mod nav;
+pub mod router;
 pub mod screen;
 pub mod shm;
+pub mod stream;
 pub mod ui;
+pub mod virt;
