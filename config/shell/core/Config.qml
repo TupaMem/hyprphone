@@ -443,7 +443,6 @@ property JsonObject background: JsonObject {
             property JsonObject quickSettings: JsonObject {
                 property bool caffeineActive: false
                 property bool showPerformanceStats: false
-                property string quickActionsPosition: "top" 
                 // Version of the tile list below; QuickToggles moves older lists over
                 property int layoutVersion: 0
                 property list<var> toggles: QuickTiles.PHONE_DEFAULT

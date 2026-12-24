@@ -33,20 +33,15 @@ Item {
     property bool mediaTrackInfoVisible: mediaHoverHandler.hovered || mediaTrackChangeTimer.running
     readonly property real mediaExpandedWidth: Math.min(root.mediaExpandedWidthCap, Math.max(root.mediaCollapsedWidth, root.mediaTextContentWidth))
     readonly property real mediaWidth: root.mediaTrackInfoVisible ? root.mediaExpandedWidth : root.mediaCollapsedWidth
-    // --- Timer / Pomodoro / Stopwatch: dynamic width like media (measured content, not hardcoded) ---
-    property real pomodoroTextContentWidth: 0
+    // --- Timer / Stopwatch: dynamic width like media (measured content, not hardcoded) ---
     property real stopwatchTextContentWidth: 0
     property real countdownTextContentWidth: 0
     property bool timerControlsExpanded: timerHoverHandler.hovered
-    readonly property real pomodoroCollapsedWidth: 140
-    readonly property real pomodoroExpandedWidthCap: 220
-    readonly property real pomodoroExpandedWidth: Math.min(root.pomodoroExpandedWidthCap, Math.max(root.pomodoroCollapsedWidth, root.pomodoroTextContentWidth))
     // NOTE: no activeContentId guard here on purpose. It is redundant (each
     // width only applies while its own content is displayed, and the two
     // branches are mathematically identical when hovered) and it closes a
     // binding loop (widths -> contentProviders -> displayedProvider ->
     // activeContentId -> widths) that freezes the pill at the old width.
-    readonly property real pomodoroWidth: root.timerControlsExpanded ? root.pomodoroExpandedWidth : Math.max(root.pomodoroCollapsedWidth, Math.min(root.pomodoroExpandedWidth, root.pomodoroTextContentWidth))
     readonly property real stopwatchCollapsedWidth: 150
     readonly property real stopwatchExpandedWidthCap: 240
     readonly property real stopwatchExpandedWidth: Math.min(root.stopwatchExpandedWidthCap, Math.max(root.stopwatchCollapsedWidth, root.stopwatchTextContentWidth))
@@ -208,7 +203,6 @@ Item {
     }
 
     // --- Separate timer sessions — pause keeps DI visible for resume & switching ---
-    readonly property bool hasPomodoro: PomodoroService.isSessionRunning
     readonly property bool _hasStopwatchSession: StopwatchService.active || StopwatchService.elapsedMs > 0
     readonly property bool hasStopwatch: root._hasStopwatchSession
     readonly property bool _hasTimerSession: {
@@ -218,9 +212,8 @@ Item {
     }
     readonly property bool hasCountdown: root._hasTimerSession
     // kept for legacy single-timer fallback
-    readonly property bool hasActiveTimer: root.hasPomodoro || root.hasStopwatch || root.hasCountdown
+    readonly property bool hasActiveTimer: root.hasStopwatch || root.hasCountdown
     property string engagedTimerKind: {
-        if (root.hasPomodoro) return "pomodoro"
         if (root.hasStopwatch) return "stopwatch"
         if (root.hasCountdown) return "countdown"
         return ""
@@ -228,7 +221,6 @@ Item {
 
     function timerIcon() {
         switch (root.engagedTimerKind) {
-            case "pomodoro":  return "coffee"
             case "countdown": return "hourglass_top"
             case "stopwatch": return "timer"
             default:          return "timer"
@@ -237,7 +229,6 @@ Item {
 
     function timerValueText() {
         switch (root.engagedTimerKind) {
-            case "pomodoro":  return PomodoroService.timeString
             case "countdown": return TimerService.timeString
             case "stopwatch": return StopwatchService.timeString.split(".")[0]
             default:          return ""
@@ -246,7 +237,6 @@ Item {
 
     function timerRunning() {
         switch (root.engagedTimerKind) {
-            case "pomodoro":  return PomodoroService.active
             case "countdown": return TimerService.active
             case "stopwatch": return StopwatchService.active
             default:          return false
@@ -255,7 +245,6 @@ Item {
 
     function toggleActiveTimer() {
         switch (root.engagedTimerKind) {
-            case "pomodoro":  PomodoroService.active ? PomodoroService.pause() : PomodoroService.start(); break
             case "countdown": TimerService.active ? TimerService.pause() : TimerService.start(); break
             case "stopwatch": StopwatchService.active ? StopwatchService.pause() : StopwatchService.start(); break
         }
@@ -263,7 +252,6 @@ Item {
 
     function resetActiveTimer() {
         switch (root.engagedTimerKind) {
-            case "pomodoro":  PomodoroService.reset(); break
             case "countdown": TimerService.reset(); break
             case "stopwatch": StopwatchService.reset(); break
         }
@@ -280,11 +268,8 @@ Item {
         { id: "notification", active: root.latestNotification !== null && root.onFocusedScreen, component: notificationComponent, width: root.notificationWidth },
         { id: "battery",      active: root.batteryAlertActive,          component: batteryComponent,      width: root.batteryWidth },
         { id: "recording",    active: root.isRecording,                 component: recordingComponent,    width: 140 },
-        { id: "pomodoro",     active: root.hasPomodoro,                 component: pomodoroComponent,     width: root.pomodoroWidth },
         { id: "stopwatch",    active: root.hasStopwatch,                component: stopwatchComponent,    width: root.stopwatchWidth },
         { id: "countdown",    active: root.hasCountdown,                component: countdownComponent,    width: root.countdownWidth },
-        // legacy aggregated timer (hidden, kept for icon fallback)
-        { id: "timer",        active: false,                            component: timerComponent,        width: root.timerWidth },
         { id: "osd",          active: root.osdActive,                   component: osdComponent,          width: root.osdWidth },
         { id: "media",        active: root.hasMedia,                    component: mediaComponent,        width: root.mediaWidth },
     ]
@@ -305,7 +290,7 @@ Item {
 
     // --- New arrivals steal focus ---
     // activeOthers is in static priority order, so without this a newcomer
-    // with lower priority (e.g. media while pomodoro runs) would never be
+    // with lower priority (e.g. media while a timer runs) would never be
     // shown. Detect newly activated ids and focus the latest one, clearing
     // any wheel pin so the new item actually takes over.
     readonly property var activeOtherIds: root.activeOthers.map(p => p.id)
@@ -329,7 +314,6 @@ Item {
         switch (id) {
             case "media":     return "music_note"
             case "recording": return "screen_record"
-            case "pomodoro":  return "coffee"
             case "stopwatch": return "timer"
             case "countdown": return "hourglass_top"
             case "timer":     return root.timerIcon()
@@ -430,7 +414,7 @@ Item {
             target: pill
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             onWheel: (event) => {
-                const order = ["idle","media","recording","pomodoro","stopwatch","countdown"]
+                const order = ["idle","media","recording","stopwatch","countdown"]
                 const activeOrder = order.filter(id => id === "idle" || root.contentProviders.find(p => p.id === id)?.active)
                 if (activeOrder.length <= 1) return
                 const curId = root.forcedCycleId !== "" ? root.forcedCycleId : root.activeContentId
@@ -493,15 +477,7 @@ Item {
             PcDiNotifs { di: root }
         }
 
-        Component {
-            id: timerComponent
-            PcDiTimers { di: root }
-        }
 
-        Component {
-            id: pomodoroComponent
-            PcDiTimers { di: root }
-        }
         Component {
             id: stopwatchComponent
             PcDiStopwatch { di: root }

@@ -12,8 +12,6 @@ Rectangle {
     Layout.preferredHeight: height
     radius: height / 2
     
-    readonly property bool isSpotlightMode: root.launcherContent && root.launcherContent.isSpotlight
-    
     color: Appearance.m3colors.m3surfaceContainerHigh
     
     // Removed the separator line as it was causing visual issues.
@@ -64,7 +62,7 @@ Rectangle {
             }
 
             Component.onCompleted: {
-                if ((GlobalStates.launcherOpen && !PhoneConfig.enabled) || GlobalStates.spotlightOpen) {
+                if (GlobalStates.launcherOpen && !PhoneConfig.enabled) {
                     focusTimer.start();
                 }
             }
@@ -83,21 +81,6 @@ Rectangle {
             }
 
             Connections {
-                target: GlobalStates
-                function onSpotlightOpenChanged() {
-                    if (GlobalStates.spotlightOpen) {
-                        if (input) {
-                            input.text = ""; // Force text change signal
-                            input.text = GlobalStates.initialSpotlightQuery;
-                        }
-                        focusTimer.start();
-                    } else {
-                        if (input) input.text = "";
-                    }
-                }
-            }
-
-            Connections {
                 target: LauncherSearch
                 function onQueryChanged() {
                     if (input && input.text !== LauncherSearch.query) {
@@ -109,7 +92,7 @@ Rectangle {
             }
 
             Text {
-                text: root.isSpotlightMode ? I18nService.tr("Search for anything...") : I18nService.tr("Search apps, files or commands...")
+                text: I18nService.tr("Search apps, files or commands...")
                 visible: !input.text
                 color: Appearance.m3colors.m3onSurfaceVariant
                 opacity: 0.6
@@ -151,7 +134,7 @@ Rectangle {
                 const total = navResults ? navResults.length : 0;
                 if (total <= 0) return;
 
-                const isGrid = (!root.isSpotlightMode && !LauncherSearch.isPluginSearch && !LauncherSearch.query) || isEmojiGrid || isWallGrid;
+                const isGrid = (!LauncherSearch.isPluginSearch && !LauncherSearch.query) || isEmojiGrid || isWallGrid;
                 let cols = 1;
                 if (isGrid) {
                     if (isEmojiGrid) cols = root.launcherContent.emojiColumns;
@@ -207,7 +190,6 @@ Rectangle {
             text: "search"
             iconSize: 20 * Appearance.effectiveScale
             color: Appearance.m3colors.m3onSurfaceVariant
-            visible: !root.isSpotlightMode
         }
     }
 }

@@ -10,11 +10,16 @@ Item {
     id: root
 
     property int monthShift: 0
+    // the day shown elsewhere (YYYY-MM-DD); with it set a tap asks for another day instead
+    // of opening the bubble with the day's events
+    property string pickedDay: ""
+    signal dayPicked(string day)
     // Compact mode: slimmer header, flat (non-button) weekday labels, grid fills the card
     property bool compact: false
     // Compact sizing (dashboard keeps its own natural size; DatePicker is unaffected)
     property real cellSize: Appearance.sizes.calendarCellSize
     property real cellSpacing: Appearance.sizes.calendarSpacing
+    property real rowSpacing: cellSpacing
     property real sectionSpacing: 12 * Appearance.effectiveScale
     // Full event objects for click popup
     property var scheduledEvents: []
@@ -430,7 +435,7 @@ Item {
             id: gridColumn
 
             Layout.fillWidth: true
-            spacing: root.cellSpacing
+            spacing: root.rowSpacing
 
             Repeater {
                 id: calendarRows
@@ -456,6 +461,7 @@ Item {
                             cellSize: root.cellSize
                             day: cell.day.toString()
                             isToday: cell.today
+                            picked: cell.today !== -1 && root.pickedDay === `${root.viewingDate.getFullYear()}-${String(root.viewingDate.getMonth() + 1).padStart(2, "0")}-${String(cell.day).padStart(2, "0")}`
                             hasEvent: {
                                 if (cell.today === -1)
                                     return false;
@@ -474,6 +480,10 @@ Item {
                                 const mm = String(m).padStart(2, '0');
                                 const dd = String(cell.day).padStart(2, '0');
                                 const dateStr = y + "-" + mm + "-" + dd;
+                                if (root.pickedDay !== "") {
+                                    root.dayPicked(dateStr);
+                                    return;
+                                }
                                 if (!root.hasEvent(y, m, cell.day)) {
                                     closePopup();
                                     return ;

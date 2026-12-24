@@ -131,12 +131,6 @@ ColumnLayout {
                     checked: root.simulatedState === "notification"
                     onClicked: root.simulatedState = "notification"
                 }
-
-                SegmentedButton {
-                    buttonText: I18nService.tr("Pomodoro")
-                    checked: root.simulatedState === "pomodoro"
-                    onClicked: root.simulatedState = "pomodoro"
-                }
             }
         }
     }

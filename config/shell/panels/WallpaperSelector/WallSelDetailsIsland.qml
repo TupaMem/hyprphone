@@ -1,6 +1,7 @@
 import "../../core"
 import "../../services"
 import "../../widgets"
+import "../../widgets/phone"
 import "../../core/functions" as Functions
 import QtQuick
 import QtQuick.Layouts
@@ -13,31 +14,31 @@ import Quickshell.Io
                 Rectangle {
                     id: detailsIsland
                     property Item mainSelector
-                    Layout.fillHeight: true
-                    Layout.preferredWidth: mainSelector.showDetails ? 320 * Appearance.effectiveScale : 0
                     visible: mainSelector.showDetails
                     color: Appearance.colors.colLayer1
                     radius: 28 * Appearance.effectiveScale
                     clip: true
-                    opacity: 0.98
-
-                    Behavior on Layout.preferredWidth {
-                        NumberAnimation { duration: 250; easing.type: Easing.OutQuart }
-                    }
 
                     ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: 16 * Appearance.effectiveScale
                         spacing: 16 * Appearance.effectiveScale
-                        visible: mainSelector.selectedWallpaper !== null
 
-                        StyledText {
-                            text: mainSelector.selectedWallpaper ? mainSelector.selectedWallpaper.title : I18nService.tr("Wallpaper Details")
-                            font.pixelSize: Appearance.font.pixelSize.normal
-                            font.weight: Font.DemiBold
-                            color: Appearance.colors.colOnLayer1
+                        RowLayout {
                             Layout.fillWidth: true
-                            elide: Text.ElideRight
+                            spacing: 12 * Appearance.effectiveScale
+                            PhoneRoundButton {
+                                symbol: "arrow_back"
+                                onClicked: mainSelector.selectedWallpaper = null
+                            }
+                            StyledText {
+                                text: mainSelector.selectedWallpaper ? mainSelector.selectedWallpaper.title : ""
+                                font.pixelSize: Appearance.font.pixelSize.normal
+                                font.weight: Font.DemiBold
+                                color: Appearance.colors.colOnLayer1
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                            }
                         }
 
                         // Preview & Info
@@ -262,27 +263,6 @@ import Quickshell.Io
                                 }
                                 StyledToolTip { text: I18nService.tr("Reset properties to default") }
                             }
-                        }
-                    }
-
-                    // No selection placeholder
-                    ColumnLayout {
-                        anchors.centerIn: parent
-                        spacing: 12 * Appearance.effectiveScale
-                        visible: mainSelector.selectedWallpaper === null && mainSelector.showDetails
-                        
-                        MaterialSymbol {
-                            text: "wallpaper"
-                            iconSize: 48 * Appearance.effectiveScale
-                            color: Appearance.colors.colSubtext
-                            Layout.alignment: Qt.AlignHCenter
-                        }
-                        
-                        StyledText {
-                            text: I18nService.tr("Select a wallpaper to see details")
-                            color: Appearance.colors.colSubtext
-                            font.pixelSize: Appearance.font.pixelSize.small
-                            Layout.alignment: Qt.AlignHCenter
                         }
                     }
                 }

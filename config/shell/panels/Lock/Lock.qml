@@ -50,7 +50,7 @@ Scope {
 
     // Gestures still reach the shell while it is locked: what they open would lie in wait
     // behind the lock.
-    readonly property var behind: ["launcherOpen", "notificationCenterOpen", "quickSettingsOpen", "overviewOpen", "dashboardOpen"]
+    readonly property var behind: ["launcherOpen", "notificationCenterOpen", "quickSettingsOpen", "overviewOpen", "dashboardOpen", "wallpaperSelectorOpen"]
     function putAway(): void { root.behind.forEach(name => { if (GlobalStates[name]) GlobalStates[name] = false; }); }
     readonly property bool somethingBehind: GlobalStates.screenLocked && root.behind.some(name => GlobalStates[name])
     onSomethingBehindChanged: if (somethingBehind) Qt.callLater(root.putAway)

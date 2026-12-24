@@ -21,13 +21,10 @@ Singleton {
     property bool statusBarVisible: true
     property bool notificationCenterOpen: false
     property bool quickSettingsOpen: false
-    property bool quickActionsOpen: false
     property bool sessionOpen: false
     property bool quickSettingsEditMode: false
     property bool wallpaperSelectorOpen: false
     property bool launcherOpen: false
-    property bool spotlightOpen: false
-    property string initialSpotlightQuery: ""
     property bool settingsOpen: false
     property bool onboardingOpen: false
     property int onboardingStep: 0
@@ -37,10 +34,8 @@ Singleton {
             // When opening picker, ensure other distracting panels are closed
             launcherOpen = false;
             dashboardOpen = false;
-            spotlightOpen = false;
             notificationCenterOpen = false;
             quickSettingsOpen = false;
-            quickActionsOpen = false;
             sessionOpen = false;
         }
     }
@@ -104,7 +99,7 @@ Singleton {
         timePickerOnCancelled = onCancelled || null
         timePickerOpen = true
     }
-    property int dashClockTab: 0
+    property string dashboardTab: "calendar" // calendar | alarm | timer | stopwatch
     property bool dockMenuOpen: false
     property bool desktopContextMenuOpen: false
     property bool mediaNotchOpen: false
@@ -199,7 +194,6 @@ Singleton {
             if (PhoneConfig.enabled) quickSettingsOpen = false
             accentPickerOpen = false
             launcherOpen = false
-            spotlightOpen = false
             sessionOpen = false
             
             // HUD/Centered statusbar mode: Close dashboard when sidebar opens
@@ -214,7 +208,6 @@ Singleton {
             if (PhoneConfig.enabled) notificationCenterOpen = false
             accentPickerOpen = false
             launcherOpen = false
-            spotlightOpen = false
             sessionOpen = false
             
             // HUD/Centered statusbar mode: Close dashboard when sidebar opens
@@ -224,22 +217,11 @@ Singleton {
         }
     }
 
-    onQuickActionsOpenChanged: {
-        if (quickActionsOpen) {
-            accentPickerOpen = false
-            launcherOpen = false
-            spotlightOpen = false
-            sessionOpen = false
-        }
-    }
-
     onLauncherOpenChanged: {
         if (launcherOpen) {
             accentPickerOpen = false
             notificationCenterOpen = false
             quickSettingsOpen = false
-            quickActionsOpen = false
-            spotlightOpen = false
             dashboardOpen = false
             sessionOpen = false
         }
@@ -250,7 +232,6 @@ Singleton {
             settingsAboutView = "main"
             notificationCenterOpen = false
             quickSettingsOpen = false
-            quickActionsOpen = false
             dashboardOpen = false
             sessionOpen = false
         }
@@ -260,7 +241,6 @@ Singleton {
         if (dashboardOpen) {
             accentPickerOpen = false
             launcherOpen = false
-            spotlightOpen = false
             sessionOpen = false
             
             // HUD/Centered statusbar mode: Close all sidebars when dashboard opens
@@ -275,9 +255,7 @@ Singleton {
         if (systemMonitorOpen) {
             notificationCenterOpen = false
             quickSettingsOpen = false
-            quickActionsOpen = false
             launcherOpen = false
-            spotlightOpen = false
             dashboardOpen = false
             sessionOpen = false
         } else {
@@ -292,26 +270,12 @@ Singleton {
         }
     }
 
-    onSpotlightOpenChanged: {
-        if (spotlightOpen) {
-            accentPickerOpen = false
-            notificationCenterOpen = false
-            quickSettingsOpen = false
-            quickActionsOpen = false
-            launcherOpen = false
-            dashboardOpen = false
-            sessionOpen = false
-        }
-    }
-
     onSessionOpenChanged: {
         if (sessionOpen) {
             accentPickerOpen = false
             notificationCenterOpen = false
             quickSettingsOpen = false
-            quickActionsOpen = false
             launcherOpen = false
-            spotlightOpen = false
             dashboardOpen = false
         }
     }
@@ -326,9 +290,7 @@ Singleton {
         if (overviewOpen) {
             notificationCenterOpen = false
             quickSettingsOpen = false
-            quickActionsOpen = false
             launcherOpen = false
-            spotlightOpen = false
             dashboardOpen = false
             sessionOpen = false
             // Note: settingsOpen and systemMonitorOpen are intentionally kept,
@@ -339,16 +301,15 @@ Singleton {
     function closeAllPanels() {
         notificationCenterOpen = false
         quickSettingsOpen = false
-        quickActionsOpen = false
         launcherOpen = false
-        spotlightOpen = false
         dashboardOpen = false
         sessionOpen = false
         overviewOpen = false
         mediaNotchOpen = false
         trayOverflowOpen = false
         accentPickerOpen = false
-        // Note: settingsOpen, systemMonitorOpen, wallpaperSelectorOpen and
+        wallpaperSelectorOpen = false
+        // Note: settingsOpen, systemMonitorOpen and
         // regionSelectorOpen are excluded so NAnDoroid's own windows survive.
     }
 

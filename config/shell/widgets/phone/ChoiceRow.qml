@@ -45,34 +45,11 @@ SegmentedWrapper {
                 }
             }
         }
-        RowLayout {
+        ChoiceButtons {
             Layout.fillWidth: true
-            spacing: 4 * root.s
-            uniformCellSizes: true
-            Repeater {
-                model: root.choices
-                RippleButton {
-                    id: choice
-                    required property var modelData
-                    readonly property bool current: modelData.value === root.value
-                    Layout.fillWidth: true
-                    implicitHeight: 44 * root.s
-                    buttonRadius: current ? height / 2 : 12 * root.s
-                    focusPolicy: Qt.NoFocus
-                    colBackground: current ? Appearance.colors.colPrimary : Appearance.m3colors.m3surfaceContainerLow
-                    onClicked: root.chosen(modelData.value)
-                    contentItem: Item {
-                        StyledText {
-                            anchors.centerIn: parent
-                            width: Math.min(implicitWidth, parent.width)
-                            elide: Text.ElideRight
-                            text: choice.modelData.text
-                            font.pixelSize: Appearance.font.pixelSize.small
-                            color: choice.current ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
-                        }
-                    }
-                }
-            }
+            choices: root.choices
+            value: root.value
+            onChosen: value => root.chosen(value)
         }
     }
 }

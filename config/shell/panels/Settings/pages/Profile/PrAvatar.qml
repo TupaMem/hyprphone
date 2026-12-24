@@ -31,7 +31,7 @@ ColumnLayout {
 
     Process {
         id: avatarPickerProc
-        command: ["bash", "-c", "quickshell -c nandoroid ipc call spotlight browse_avatar"]
+        command: ["bash", "-c", "quickshell -c nandoroid ipc call settings browse_avatar"]
     }
 
     Process {

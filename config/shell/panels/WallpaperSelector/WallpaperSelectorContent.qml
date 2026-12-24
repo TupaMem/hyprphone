@@ -10,113 +10,15 @@ import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Io
 
-/**
- * High-Fidelity Settings-Style Wallpaper Selector.
- * Robust Scoping Fix (Phase 5) - Reliable ID referencing and cursor behavior.
- */
+/** The wallpaper screen: what is being picked, where from, and the previews. */
 Item {
     id: mainSelector
-    
-    Item {
-        id: focusStealer
-        width: 0; height: 0
-        visible: true
-        focus: true
-    }
-    
-    property bool cheatsheetOpen: false
 
-    Keys.onPressed: (event) => {
-        if (event.key === Qt.Key_Slash) {
-            mainSelector.cheatsheetOpen = !mainSelector.cheatsheetOpen;
-            event.accepted = true;
-        } else if (mainSelector.cheatsheetOpen && event.key === Qt.Key_Escape) {
-            mainSelector.cheatsheetOpen = false;
-            event.accepted = true;
-        } else if (event.key === Qt.Key_Escape) {
-            close();
-            event.accepted = true;
-        } else if (event.key === Qt.Key_X) {
-            headerComponent.focusSearch();
-            event.accepted = true;
-        } else if (event.key === Qt.Key_C) {
-            if (!headerComponent.isSearchFocused) {
-                GlobalStates.wallpaperSelectorTarget = (GlobalStates.wallpaperSelectorTarget === "desktop") ? "lock" : "desktop";
-            }
-            event.accepted = true;
-        } else if (event.key === Qt.Key_D) {
-            if (!headerComponent.isSearchFocused && Config.ready && GlobalStates.wallpaperSelectorTarget === "lock") {
-                Config.options.lock.useSeparateWallpaper = !Config.options.lock.useSeparateWallpaper;
-            }
-            event.accepted = true;
-        } else if (event.key === Qt.Key_V) {
-            if (!headerComponent.isSearchFocused) {
-                mainSelector.sortMode = (mainSelector.sortMode === "name_asc") ? "name_desc" : "name_asc";
-            }
-            event.accepted = true;
-        } else if (event.key === Qt.Key_F) {
-            if (!headerComponent.isSearchFocused) {
-                gridComponent.toggleFavoriteCurrent();
-            }
-            event.accepted = true;
-        } else if (event.key === Qt.Key_Z) {
-            if (!headerComponent.isSearchFocused && mainSelector.onlineMode) {
-                let nextIdx = (mainSelector.onlineProviderIndex === 0) ? 1 : 0;
-                mainSelector.switchOnlineProvider(nextIdx);
-            } else if (!headerComponent.isSearchFocused && mainSelector.liveMode) {
-                let nextIdx = (mainSelector.liveBackendIndex === 0) ? 1 : 0;
-                mainSelector.switchLiveBackend(nextIdx);
-            }
-            event.accepted = true;
-        } else if (event.key === Qt.Key_A) {
-            if (!headerComponent.isSearchFocused) {
-                gridComponent.downloadOnlyCurrent();
-            }
-            event.accepted = true;
-        } else if (event.key === Qt.Key_S) {
-            if (!headerComponent.isSearchFocused) {
-                gridComponent.searchSimilarCurrent();
-            }
-            event.accepted = true;
-        } else if (event.key === Qt.Key_R) {
-            if (!headerComponent.isSearchFocused && !mainSelector.wallhavenMode && !mainSelector.naiveMode && !mainSelector.liveMode) {
-                mainSelector.triggerRandomWallpaper();
-            }
-            event.accepted = true;
-        } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
-            if (!headerComponent.isSearchFocused) {
-                sidebarComponent.cycleTab(event.key === Qt.Key_Tab && !(event.modifiers & Qt.ShiftModifier));
-            }
-            event.accepted = true;
-        } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down || event.key === Qt.Key_Left || event.key === Qt.Key_Right) {
-            if (!headerComponent.isSearchFocused) {
-                gridComponent.focusGrid();
-                // Let the grid handle the event if possible, though setting focus here might swallow the first press
-            }
-        }
-    }
-    
-    onVisibleChanged: {
-        if (visible) {
-            gridComponent.focusGrid();
-        } else {
-            mainSelector.cheatsheetOpen = false;
-        }
-    }
+    focus: true
+    Keys.onEscapePressed: close()
 
-    Connections {
-        target: GlobalStates
-        function onWallpaperSelectorOpenChanged() {
-            if (!GlobalStates.wallpaperSelectorOpen) mainSelector.cheatsheetOpen = false;
-        }
-    }
-    
     // Explicit reference for child components to avoid ReferenceError
     readonly property Item selectorItem: mainSelector
-
-    ListModel {
-        id: globalCustomFoldersModel
-    }
 
     ListModel {
         id: globalFavModel
@@ -148,25 +50,7 @@ Item {
     }
 
 
-    function refreshCustomFolders() {
-        globalCustomFoldersModel.clear();
-        const folders = Config.options.appearance.background.customFolders || [];
-        for (let i = 0; i < folders.length; i++) {
-            const path = folders[i];
-            const name = path.split('/').pop() || path;
-            globalCustomFoldersModel.append({ "name": name, "path": path });
-        }
-    }
-
-    Component.onCompleted: {
-        refreshCustomFolders();
-        applySorting();
-    }
-
-    Connections {
-        target: Wallpapers
-        function onCustomFoldersChanged() { mainSelector.refreshCustomFolders(); }
-    }
+    Component.onCompleted: applySorting()
 
     // NA-ive collection is fully local after fetch, so search = local filename filter
     ListModel {
@@ -189,20 +73,6 @@ Item {
         function onFetchFinished() { globalNaiveFilteredModel.refresh(); }
     }
 
-    // Responsive sizing (hyprphone: nearly the whole screen below the status bar)
-    readonly property bool phoneLayout: PhoneConfig.enabled
-    width: phoneLayout
-        ? (parent ? parent.width : 480) - 16 * Appearance.effectiveScale
-        : Math.min(1380 * Appearance.effectiveScale, (parent ? parent.width : 1500) * 0.95)
-    height: phoneLayout
-        ? (parent ? parent.height : 960) - Appearance.sizes.statusBarHeightCurrent - 16 * Appearance.effectiveScale
-        : Math.min(840 * Appearance.effectiveScale, (parent ? parent.height : 900) * 0.85)
-    
-    implicitWidth: width
-    implicitHeight: height
-    
-    focus: true
-
     signal closed()
     
     property bool favMode: false
@@ -217,20 +87,15 @@ Item {
     readonly property bool showBackendTabs: MpvpaperService.isInstalled && WallpaperEngineService.isInstalled
     readonly property bool inVideoMode: liveMode && liveBackendIndex === 0
     
-    // Selection state for right sidebar
+    // the Wallpaper Engine wallpaper whose settings are shown
     property var selectedWallpaper: null
-    property bool showDetails: (liveMode && liveBackendIndex === 1) || (!liveMode && selectedWallpaper !== null)
-    // Hyprphone: icon-only rail by default, the menu button still expands it
-    property bool sidebarExpanded: !PhoneConfig.enabled
+    readonly property bool showDetails: liveMode && !inVideoMode && selectedWallpaper !== null
+    readonly property string mode: liveMode ? "live" : onlineMode ? "online" : favMode ? "fav" : "local"
 
     // Popup state management
-    property alias targetPopupVisible: targetPopup.visible
-    property alias sortPopupVisible: sortPopup.visible
     property alias weSettingsPopupVisible: weSettingsPopup.visible
     property alias mpvSettingsPopupVisible: mpvSettingsPopup.visible
 
-    function toggleTargetPopup() { targetPopup.visible = !targetPopup.visible }
-    function toggleSortPopup() { sortPopup.visible = !sortPopup.visible }
     function toggleWeSettingsPopup() { 
         weSettingsPopup.visible = !weSettingsPopup.visible;
         if (weSettingsPopup.visible) mpvSettingsPopup.visible = false;
@@ -359,22 +224,30 @@ Item {
 
     property alias searchFilter: headerComponent.searchFilterText
     
-    onSearchFilterChanged: {
+    function searchTyped(text) {
         if (_switchingMode) return;
-        
         if (wallhavenMode) {
-            if (searchFilter.startsWith("wallhaven-")) {
-                const id = searchFilter.substring(10).trim();
-                if (id !== "" && id.length > 3) WallhavenService.search(id, true);
-            }
+            wallhavenSearch = text;
+            if (text === "") return WallhavenService.search("");
+            const id = text.startsWith("wallhaven-") ? text.substring(10).trim() : "";
+            if (id.length > 3) WallhavenService.search(id, true);
         } else if (naiveMode) {
-            // ...
+            naiveSearch = text;
         } else if (liveMode) {
-            if (liveBackendIndex === 0) MpvpaperService.searchQuery = searchFilter
-            else WallpaperEngineService.searchQuery = searchFilter
+            liveSearch = text;
+            if (inVideoMode) MpvpaperService.searchQuery = text;
+            else WallpaperEngineService.searchQuery = text;
         } else {
-            Wallpapers.searchQuery = searchFilter
+            localSearch = text;
+            Wallpapers.searchQuery = text;
         }
+    }
+
+    function searchSent(text) {
+        if (!wallhavenMode) return;
+        const id = text.startsWith("wallhaven-") ? text.substring(10).trim() : "";
+        if (id !== "") WallhavenService.search(id, true);
+        else WallhavenService.search(text);
     }
 
     onSelectedWallpaperChanged: {
@@ -487,239 +360,42 @@ Item {
         return s;
     }
 
-    // ── Main UI Frame ──
-    StyledRectangularShadow {
-        target: bgContainer
-        radius: bgContainer.radius
-        color: Functions.ColorUtils.applyAlpha(Appearance.colors.colShadow, 0.2)
-    }
-
-    Rectangle {
+    Item {
         id: bgContainer
         anchors.fill: parent
-        color: Appearance.colors.colLayer0
-        radius: 32 * Appearance.effectiveScale
-        clip: true
-
-        TapHandler {}
 
         ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 12 * Appearance.effectiveScale
+            anchors { fill: parent; leftMargin: 14 * Appearance.effectiveScale; rightMargin: 14 * Appearance.effectiveScale }
             spacing: 12 * Appearance.effectiveScale
 
-            // ── Header ──
             WallSelHeader {
                 id: headerComponent
-                mainSelector: mainSelector
-                // Content area starts after the nav rail + row spacing
-                contentLeftInset: sidebarComponent.width + 12 * Appearance.effectiveScale
-                onSearchArrowPressed: {
-                    focusStealer.forceActiveFocus();
-                    headerComponent.defocusSearch();
-                    gridComponent.focusGrid();
-                }
                 Layout.fillWidth: true
-                Layout.preferredHeight: 64 * Appearance.effectiveScale
+                mainSelector: mainSelector
             }
-
-            // ── Main Body ──
-            RowLayout {
+            WallSelSources {
+                Layout.fillWidth: true
+                // to the edges of the screen, so that a cut chip shows there is more
+                Layout.leftMargin: -14 * Appearance.effectiveScale
+                Layout.rightMargin: -14 * Appearance.effectiveScale
+                leftMargin: 14 * Appearance.effectiveScale
+                rightMargin: 14 * Appearance.effectiveScale
+                mainSelector: mainSelector
+                customFolders: Config.options.appearance.background.customFolders || []
+            }
+            WallSelGridIsland {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                spacing: 12 * Appearance.effectiveScale
-                anchors.margins: 4 * Appearance.effectiveScale
-
-                // Left Sidebar (Navigation)
-                WallSelSidebar {
-                    id: sidebarComponent
-                    mainSelector: mainSelector
-                    customFoldersModel: globalCustomFoldersModel
-                }
-
-                // Grid Island
-                WallSelGridIsland {
-                    id: gridComponent
-                    mainSelector: mainSelector
-                    naiveFilteredModel: globalNaiveFilteredModel
-                    favModel: globalFavModel
-                    // Hyprphone: the details island replaces the grid instead of squeezing it
-                    visible: !(mainSelector.phoneLayout && mainSelector.showDetails)
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                }
-
-                // Details Sidebar Island
-                WallSelDetailsIsland {
-                    mainSelector: mainSelector
-                    Layout.fillHeight: true
-                    Layout.preferredWidth: mainSelector.showDetails ? 320 * Appearance.effectiveScale : 0
-                    Layout.fillWidth: mainSelector.phoneLayout && mainSelector.showDetails
-                }
+                visible: !mainSelector.showDetails
+                mainSelector: mainSelector
+                naiveFilteredModel: globalNaiveFilteredModel
+                favModel: globalFavModel
             }
-        }
-
-        // --- Target Selector Popup ---
-        MouseArea {
-            anchors.fill: parent
-            visible: targetPopup.visible
-            z: 99
-            onPressed: targetPopup.visible = false
-        }
-
-        StyledRectangularShadow {
-            target: targetPopup
-            radius: targetPopup.radius
-            visible: targetPopup.visible
-            z: 99
-        }
-
-        Rectangle {
-            id: targetPopup
-            visible: false
-            z: 100
-            width: 200 * Appearance.effectiveScale
-            height: targetCol.implicitHeight + (8 * Appearance.effectiveScale)
-            
-            x: {
-                let _ = visible;
-                let _w = bgContainer.width;
-                let p = headerComponent.targetBtn.mapToItem(bgContainer, 0, 0);
-                return p.x;
-            }
-            y: {
-                let _ = visible;
-                let _h = bgContainer.height;
-                let p = headerComponent.targetBtn.mapToItem(bgContainer, 0, 0);
-                return p.y + headerComponent.targetBtn.height + (8 * Appearance.effectiveScale);
-            }
-
-            color: Appearance.m3colors.m3surfaceContainerHigh
-            radius: 12 * Appearance.effectiveScale
-            
-            ColumnLayout {
-                id: targetCol
-                anchors.fill: parent
-                anchors.margins: 4 * Appearance.effectiveScale
-                spacing: 0 * Appearance.effectiveScale
-                
-                Repeater {
-                    model: [
-                        { id: "desktop", name: "Desktop", icon: "desktop_windows" },
-                        { id: "lock", name: "Lockscreen", icon: "lock" }
-                    ]
-                    delegate: RippleButton {
-                        Layout.fillWidth: true
-                        implicitHeight: 40 * Appearance.effectiveScale
-                        buttonRadius: 12 * Appearance.effectiveScale
-                        toggled: GlobalStates.wallpaperSelectorTarget === modelData.id
-                        colBackground: "transparent"
-                        colBackgroundHover: "transparent"
-                        colBackgroundToggled: Appearance.m3colors.m3secondaryContainer
-                        
-                        onClicked: {
-                            GlobalStates.wallpaperSelectorTarget = modelData.id;
-                            targetPopup.visible = false;
-                        }
-                        
-                        RowLayout {
-                            anchors.fill: parent; anchors.leftMargin: 16 * Appearance.effectiveScale; spacing: 8 * Appearance.effectiveScale
-                            MaterialSymbol { 
-                                text: modelData.icon; iconSize: 18 * Appearance.effectiveScale
-                                color: parent.parent.toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer0
-                            }
-                            StyledText { 
-                                text: modelData.name; Layout.fillWidth: true; 
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                font.weight: parent.parent.toggled ? Font.DemiBold : Font.Normal
-                                color: parent.parent.toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer0
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // --- Sorting Overlay & Popup (drawn last for z-index) ---
-        MouseArea {
-            id: sortOverlay
-            anchors.fill: parent
-            visible: sortPopup.visible
-            z: 99
-            onPressed: sortPopup.visible = false
-        }
-
-        StyledRectangularShadow {
-            target: sortPopup
-            radius: sortPopup.radius
-            visible: sortPopup.visible
-            z: 99
-        }
-
-        Rectangle {
-            id: sortPopup
-            visible: false
-            z: 100
-            width: 200 * Appearance.effectiveScale
-            height: sortCol.implicitHeight + (8 * Appearance.effectiveScale)
-            
-            // Map absolute position relative to the button
-            x: {
-                let _ = visible;
-                let _w = bgContainer.width;
-                let p = headerComponent.sortBtnItem.mapToItem(bgContainer, 0, 0);
-                return p.x + headerComponent.sortBtnItem.width - width;
-            }
-            y: {
-                let _ = visible;
-                let _h = bgContainer.height;
-                let p = headerComponent.sortBtnItem.mapToItem(bgContainer, 0, 0);
-                return p.y + headerComponent.sortBtnItem.height + (8 * Appearance.effectiveScale);
-            }
-
-            color: Appearance.m3colors.m3surfaceContainerHigh
-            radius: 12 * Appearance.effectiveScale
-            
-            ColumnLayout {
-                id: sortCol
-                anchors.fill: parent
-                anchors.margins: 4 * Appearance.effectiveScale
-                spacing: 0 * Appearance.effectiveScale
-                
-                Repeater {
-                    model: [
-                        { id: "name_asc",  name: I18nService.tr("Name (A-Z)"), icon: "sort_by_alpha" },
-                        { id: "name_desc", name: I18nService.tr("Name (Z-A)"), icon: "sort_by_alpha" }
-                    ]
-                    delegate: RippleButton {
-                        Layout.fillWidth: true
-                        implicitHeight: 40 * Appearance.effectiveScale
-                        buttonRadius: 12 * Appearance.effectiveScale
-                        toggled: mainSelector.sortMode === modelData.id
-                        colBackground: "transparent"
-                        colBackgroundHover: "transparent"
-                        colBackgroundToggled: Appearance.m3colors.m3secondaryContainer
-                        
-                        onClicked: {
-                            mainSelector.sortMode = modelData.id;
-                            sortPopup.visible = false;
-                        }
-                        
-                        RowLayout {
-                            anchors.fill: parent; anchors.leftMargin: 16 * Appearance.effectiveScale; spacing: 8 * Appearance.effectiveScale
-                            MaterialSymbol { 
-                                text: modelData.icon; iconSize: 18 * Appearance.effectiveScale
-                                color: parent.parent.toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer0
-                            }
-                            StyledText { 
-                                text: modelData.name; Layout.fillWidth: true; 
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                font.weight: parent.parent.toggled ? Font.DemiBold : Font.Normal
-                                color: parent.parent.toggled ? Appearance.m3colors.m3onSecondaryContainer : Appearance.colors.colOnLayer0
-                            }
-                        }
-                    }
-                }
+            // only Wallpaper Engine: its wallpapers have settings of their own
+            WallSelDetailsIsland {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                mainSelector: mainSelector
             }
         }
 
@@ -1037,24 +713,5 @@ Item {
                 }
             }
         }
-    }
-
-    DialogCheatsheet {
-        visible: mainSelector.cheatsheetOpen
-        onClosed: mainSelector.cheatsheetOpen = false
-        shortcuts: [
-            { key: "Enter", action: "Apply / Download & Apply" },
-            { key: "Tab / Shift+Tab", action: "Cycle Sidebar Tabs" },
-            { key: "↑ ↓ ← →", action: "Navigate Grid" },
-            { key: "X", action: "Focus Search" },
-            { key: "C", action: "Toggle Target (Desktop/Lockscreen)" },
-            { key: "D", action: "Toggle Separate Lockscreen Wallpaper" },
-            { key: "V", action: "Toggle Sort Mode" },
-            { key: "F", action: "Toggle Favorite" },
-            { key: "R", action: "Random Wallpaper" },
-            { key: "Z", action: "Switch Online/Live Provider" },
-            { key: "A", action: "Download Only" },
-            { key: "S", action: "Search Similar (Online)" }
-        ]
     }
 }

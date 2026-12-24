@@ -10,7 +10,6 @@ Rectangle {
     id: root
 
     // Explicitly set as classic launcher
-    readonly property bool isSpotlight: false
     readonly property var resultsProxy: LauncherSearch.results
     property int selectedIndex: 0
     // Fixed to 9 to match the precise width in Launcher.qml
@@ -300,7 +299,6 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: LauncherSearch.isEmojiMode
-            isSpotlight: root.isSpotlight
             launcherContent: root
             selectedIndex: root.selectedIndex
             onSelectedIndexChanged: {
@@ -321,7 +319,6 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: LauncherSearch.isWallMode
-            isSpotlight: root.isSpotlight
             launcherContent: root
             selectedIndex: root.selectedIndex
             onSelectedIndexChanged: {

@@ -81,7 +81,7 @@ ColumnLayout {
                         color: Appearance.colors.colOnLayer1
                     }
                     StyledText {
-                        text: I18nService.tr("Opens Context Menu for Spotlight, Terminal, SysMon, or Wallpaper Settings.")
+                        text: I18nService.tr("Opens Context Menu for Terminal, SysMon, or Wallpaper Settings.")
                         font.pixelSize: Math.round(11 * Appearance.effectiveScale)
                         color: Appearance.colors.colSubtext
                         wrapMode: Text.WordWrap

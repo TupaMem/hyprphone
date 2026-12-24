@@ -8,12 +8,11 @@ import Qt5Compat.GraphicalEffects
 
 Item {
     id: root
-    property bool isSpotlight: false
     property var launcherContent: null
     property int selectedIndex: 0
     property bool isKeyboardNavigation: false
 
-    readonly property int wallColumns: isSpotlight ? 2 : 4
+    readonly property int wallColumns: 4
     readonly property real wallSpacing: 8 * Appearance.effectiveScale
     readonly property var wallResults: LauncherSearch.isWallMode ? LauncherSearch.results : []
 
@@ -41,7 +40,7 @@ Item {
 
     onSelectedIndexChanged: {
         if (!visible) return;
-        if (GlobalStates.launcherOpen || GlobalStates.spotlightOpen) {
+        if (GlobalStates.launcherOpen) {
             if (root.isKeyboardNavigation && wallGrid.count > 0) {
                 wallGrid.positionViewAtIndex(selectedIndex, GridView.Contain);
             }
@@ -105,12 +104,11 @@ Item {
                         wallData.execute();
                         if (!wallData.keepOpen) {
                             GlobalStates.launcherOpen = false;
-                            GlobalStates.spotlightOpen = false;
                         }
                     }
                 }
                 onHoveredChanged: {
-                    if (hovered && (GlobalStates.launcherOpen || GlobalStates.spotlightOpen)) {
+                    if (hovered && (GlobalStates.launcherOpen)) {
                         root.isKeyboardNavigation = false;
                         root.selectedIndex = index;
                     }

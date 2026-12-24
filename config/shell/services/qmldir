@@ -16,7 +16,6 @@ singleton Caffeine Caffeine.qml
 singleton Session Session.qml
 singleton Weather 1.0 Weather.qml
 singleton LauncherSearch LauncherSearch.qml
-singleton PomodoroService PomodoroService.qml
 singleton StopwatchService StopwatchService.qml
 singleton TimerService TimerService.qml
 singleton SystemData SystemData.qml
@@ -35,7 +34,6 @@ singleton AppSearch AppSearch.qml
 singleton SearchRegistry SearchRegistry.qml
 singleton ScheduleService ScheduleService.qml
 singleton SmartAutomation SmartAutomation.qml
-singleton TranslationService TranslationService.qml
 singleton WallhavenService WallhavenService.qml
 singleton WallpaperEngineService WallpaperEngineService.qml
 singleton MpvpaperService MpvpaperService.qml

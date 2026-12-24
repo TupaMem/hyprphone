@@ -601,8 +601,7 @@ Item {
         readonly property bool recording: PhoneConfig.enabled && ScreenRecord.active
         readonly property string running: recording ? "● " + Functions.General.formatDuration(ScreenRecord.seconds)
             : TimerService.active || TimerService.overflowing ? TimerService.timeString
-            : StopwatchService.active ? StopwatchService.timeString.split(".")[0]
-            : PomodoroService.isSessionRunning ? PomodoroService.timeString : ""
+            : StopwatchService.active ? StopwatchService.timeString.split(".")[0] : ""
         text: PhoneConfig.enabled ? (running || DateTime.currentDate) : DateTime.currentTime
         font.pixelSize: Appearance.font.pixelSize.small
         font.weight: running !== "" ? Font.DemiBold : Font.Normal

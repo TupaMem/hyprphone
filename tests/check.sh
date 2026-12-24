@@ -60,11 +60,12 @@ grep -q 'PhoneNavList 1.0 PhoneNavList.qml' "$REPO/config/shell/widgets/qmldir"
 grep -q 'PhoneNavList {' "$REPO/config/shell/panels/Settings/Settings.qml"
 grep -q 'phonePageOpen' "$REPO/config/shell/panels/Settings/Settings.qml"
 grep -q 'phoneTabs' "$REPO/config/shell/panels/SystemMonitor/SystemMonitorPanel.qml"
-grep -q 'phoneLayout' "$REPO/config/shell/panels/Dashboard/DashboardContent.qml"
-grep -q 'phoneLayout' "$REPO/config/shell/panels/Dashboard/DashCalendar.qml"
+grep -q 'TopSheet {' "$REPO/config/shell/panels/Dashboard/DashboardPanel.qml"
+grep -q 'TopSheet {' "$REPO/config/shell/panels/WallpaperSelector/WallpaperSelector.qml"
 grep -q 'PhoneControls.reason' "$REPO/config/shell/panels/Session/SessionContent.qml"
-grep -q 'btnSize' "$REPO/config/shell/panels/QuickActions/QuickActionsContent.qml"
-grep -q 'phoneLayout' "$REPO/config/shell/panels/WallpaperSelector/WallpaperSelectorContent.qml"
+# desktop panels that are gone: a leftover use would only show as an error when it is reached
+! grep -rqE 'PomodoroService|TranslationService|quickActionsOpen|spotlightOpen|isSpotlight|WallSelSidebar' \
+    "$REPO/config/shell" --include=*.qml --include=qmldir
 grep -q 'cameraGap' "$REPO/config/shell/panels/StatusBar/WorkspaceIndicator.qml"
 grep -q 'cameraCutoutWidth' "$REPO/config/shell/core/PhoneConfig.qml"
 grep -q 'workspaceDotSize' "$REPO/config/shell/core/PhoneConfig.qml"

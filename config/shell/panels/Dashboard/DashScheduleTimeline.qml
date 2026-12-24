@@ -32,7 +32,7 @@ Item {
         timelineFlickable.contentY = Math.max(0, Math.min(maxScroll, target - timelineFlickable.height / 2));
     }
 
-    // ── Header island: day label + ‹ › (tinted with the Schedule accent) ──
+    // ── Header island: day label + ‹ › ──
     Rectangle {
         id: headerIsland
 
@@ -41,7 +41,7 @@ Item {
         anchors.right: parent.right
         implicitHeight: 56 * Appearance.effectiveScale
         height: 56 * Appearance.effectiveScale
-        color: Appearance.colors.colSecondaryContainer
+        color: Appearance.m3colors.m3surfaceContainerHigh
         radius: Appearance.rounding.large
 
         // ── Day navigation header ──

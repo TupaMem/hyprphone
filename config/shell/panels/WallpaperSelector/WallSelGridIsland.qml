@@ -1,6 +1,7 @@
 import "../../core"
 import "../../services"
 import "../../widgets"
+import "../../widgets/phone"
 import "../../core/functions" as Functions
 import QtQuick
 import QtQuick.Layouts
@@ -11,37 +12,12 @@ import Quickshell
 import Quickshell.Io
 
                 Rectangle {
-                    function focusGrid() {
-                        grid.forceActiveFocus();
-                    }
-                    
-                    function toggleFavoriteCurrent() {
-                        if (grid.currentItem && grid.currentItem.currentFilePath) {
-                            Wallpapers.toggleFavorite(grid.currentItem.currentFilePath);
-                        }
-                    }
-                    
-                    function downloadOnlyCurrent() {
-                        if (grid.currentItem && grid.currentItem.downloadOnly) {
-                            grid.currentItem.downloadOnly();
-                        }
-                    }
-
-                    function searchSimilarCurrent() {
-                        if (grid.currentItem && grid.currentItem.searchSimilar) {
-                            grid.currentItem.searchSimilar();
-                        }
-                    }
-
                     property Item mainSelector
                     property ListModel naiveFilteredModel
                     property ListModel favModel
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    color: Appearance.colors.colLayer1
-                    radius: 28 * Appearance.effectiveScale
-                    clip: true
-                    opacity: 0.98
+                    color: "transparent"
 
                     // Live backend switcher (only when BOTH backends are installed)
                     StyledTabBar {
@@ -73,79 +49,24 @@ import Quickshell.Io
                         ]
                     }
 
-                    // Lockscreen sync setting row (contextual — shown only for the Lockscreen target)
-                    Rectangle {
+                    SwitchRow {
                         id: lockscreenSyncRow
                         visible: GlobalStates.wallpaperSelectorTarget === "lock"
-                        anchors.left: parent.left
-                        anchors.right: parent.right
+                        anchors { left: parent.left; right: parent.right }
                         anchors.top: backendTabs.visible ? backendTabs.bottom : (onlineTabs.visible ? onlineTabs.bottom : parent.top)
-                        anchors.leftMargin: 16 * Appearance.effectiveScale
-                        anchors.rightMargin: 16 * Appearance.effectiveScale
-                        anchors.topMargin: 12 * Appearance.effectiveScale
-                        height: lockscreenSyncBody.implicitHeight + (24 * Appearance.effectiveScale)
-                        radius: 18 * Appearance.effectiveScale
-                        color: Appearance.m3colors.m3surfaceContainerHigh
-
-                        RowLayout {
-                            id: lockscreenSyncBody
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.leftMargin: 16 * Appearance.effectiveScale
-                            anchors.rightMargin: 12 * Appearance.effectiveScale
-                            spacing: 16 * Appearance.effectiveScale
-
-                            MaterialSymbol {
-                                text: "link"
-                                iconSize: 22 * Appearance.effectiveScale
-                                color: Appearance.colors.colPrimary
-                            }
-
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 2 * Appearance.effectiveScale
-
-                                StyledText {
-                                    text: I18nService.tr("Use desktop wallpaper")
-                                    font.pixelSize: Appearance.font.pixelSize.normal
-                                    font.weight: Font.Medium
-                                    color: Appearance.colors.colOnLayer1
-                                    Layout.fillWidth: true
-                                }
-
-                                StyledText {
-                                    text: mainSelector.lockSyncEnabled
-                                        ? I18nService.tr("The current desktop wallpaper will be used for the lockscreen")
-                                        : I18nService.tr("Choose a different wallpaper for the lockscreen")
-                                    font.pixelSize: Appearance.font.pixelSize.smallest
-                                    color: Appearance.colors.colSubtext
-                                    Layout.fillWidth: true
-                                    wrapMode: Text.WordWrap
-                                }
-                            }
-
-                            AndroidToggle {
-                                id: lockscreenSyncToggle
-                                Layout.alignment: Qt.AlignVCenter
-                                checked: Config.ready && (Config.options.lock ? !Config.options.lock.useSeparateWallpaper : false)
-                                onToggled: {
-                                    if (Config.ready && Config.options.lock) {
-                                        const current = Config.options.lock.useSeparateWallpaper
-                                        Config.options.lock.useSeparateWallpaper = !current
-                                        if (current) { // Was true (separate), now false (synced)
-                                            // Sync to the desktop wallpaper (live backends use their captured frame)
-                                            let targetPath = Config.options.appearance.background.wallpaperPath;
-                                            if (WallpaperEngineService.active) {
-                                                targetPath = "file://" + WallpaperEngineService.screenshotPath;
-                                            } else if (MpvpaperService.active) {
-                                                targetPath = "file://" + MpvpaperService.framePath;
-                                            }
-                                            Wallpapers.selectForLockscreen(targetPath, false)
-                                        }
-                                    }
-                                }
-                            }
+                        anchors.topMargin: backendTabs.visible || onlineTabs.visible ? 12 * Appearance.effectiveScale : 0
+                        symbol: "link"
+                        title: I18nService.tr("Same as the home screen")
+                        note: I18nService.tr("Turn off to pick another picture for the lock screen")
+                        on: mainSelector.lockSyncEnabled
+                        onFlip: {
+                            const separate = mainSelector.lockSyncEnabled;
+                            Config.options.lock.useSeparateWallpaper = separate;
+                            if (separate) return;
+                            // a live wallpaper lends the lock screen a still frame
+                            Wallpapers.selectForLockscreen(WallpaperEngineService.active ? "file://" + WallpaperEngineService.screenshotPath
+                                : MpvpaperService.active ? "file://" + MpvpaperService.framePath
+                                : Config.options.appearance.background.wallpaperPath, false);
                         }
                     }
 
@@ -162,15 +83,19 @@ import Quickshell.Io
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
                         anchors.top: lockscreenSyncRow.visible ? lockscreenSyncRow.bottom : (backendTabs.visible ? backendTabs.bottom : (onlineTabs.visible ? onlineTabs.bottom : parent.top))
-                        anchors.topMargin: lockscreenSyncRow.visible ? 8 * Appearance.effectiveScale : (backendTabs.visible ? 8 * Appearance.effectiveScale : (onlineTabs.visible ? 8 * Appearance.effectiveScale : 8 * Appearance.effectiveScale))
-                        anchors.leftMargin: 8 * Appearance.effectiveScale
-                        anchors.rightMargin: 8 * Appearance.effectiveScale
-                        anchors.bottomMargin: 8 * Appearance.effectiveScale
+                        anchors.topMargin: anchors.top === parent.top ? 0 : 8 * Appearance.effectiveScale
+                        // the previews' own margin lines up with the rows above
+                        anchors.leftMargin: -tileMargin
+                        anchors.rightMargin: -tileMargin
+                        readonly property real tileMargin: 4 * Appearance.effectiveScale
                         opacity: mainSelector.lockSelectionDisabled ? 0.6 : 1
                         Behavior on opacity { NumberAnimation { duration: 200 } }
-                        cellWidth: width / (PhoneConfig.enabled ? 2 : (mainSelector.showDetails ? 3 : 4))
-                        property bool hideText: mainSelector.wallhavenMode || mainSelector.naiveMode
-                        cellHeight: cellWidth * 3/4 + (hideText ? (24 * Appearance.effectiveScale) : (40 * Appearance.effectiveScale))
+                        // previews in the shape of the screen, as the picture will be cut
+                        readonly property real screenShape: Math.min(16 / 9, Math.max(1, Screen.height / Math.max(1, Screen.width)))
+                        // live wallpapers go by their names, pictures by their looks
+                        readonly property real nameHeight: mainSelector.liveMode ? 28 * Appearance.effectiveScale : 0
+                        cellWidth: Math.floor(width / 3)
+                        cellHeight: (cellWidth - 2 * tileMargin) * screenShape + 2 * tileMargin + nameHeight
                         clip: true; interactive: true
                         
                         // Memory optimization: Load only what's necessary (about 1.5 extra screen heights)
@@ -322,7 +247,7 @@ import Quickshell.Io
                             }
 
                             ColumnLayout {
-                                anchors.fill: parent; anchors.margins: 8 * Appearance.effectiveScale; spacing: 8 * Appearance.effectiveScale
+                                anchors.fill: parent; anchors.margins: grid.tileMargin; spacing: 4 * Appearance.effectiveScale
                                 
                                 Item {
                                     Layout.fillWidth: true; Layout.fillHeight: true
@@ -499,7 +424,7 @@ import Quickshell.Io
                                     }
                                 }
                                 StyledText {
-                                    visible: !delegateRoot.inWallhavenMode && !delegateRoot.inNaiveMode
+                                    visible: delegateRoot.inLiveMode
                                     Layout.fillWidth: true; text: currentFileName; horizontalAlignment: Text.AlignHCenter
                                     font.pixelSize: Appearance.font.pixelSize.smaller; elide: Text.ElideRight; color: delegateRoot.isCurrentWallpaper ? Appearance.m3colors.m3primary : Appearance.colors.colOnLayer0; opacity: 1
                                 }

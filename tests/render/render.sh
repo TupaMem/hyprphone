@@ -21,7 +21,7 @@
 # Scenes: home, settings (category list), settingsN (page N, 0-9), monitorN,
 # about-main / about-update / about-dependency / about-credits,
 # wallpaper, and any IPC target with open/close (dashboard, session,
-# launcher, quicksettings, notifications, overview, quickactions, spotlight).
+# launcher, quicksettings, notifications, overview).
 # FAKE_PHONE=1 puts tests/fake-phone (nmcli, mmcli...) in front of the real tools, so the
 # quick settings show a phone with a SIM, Wi-Fi and a flashlight instead of a bare chroot.
 # Shots land in $OUT (default ./render-shots).
