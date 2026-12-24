@@ -128,7 +128,7 @@ need hyprgrass (`install.sh` adds it via `hyprpm` when available). If 3-finger g
   section for the keyboard, gestures, rescue picker and what builds them. Install opens a terminal
   with paru, yay or pacman; the hyprphone parts are rebuilt with `hyprphone-update`.
 - **Power button** (`hyprphone-screen`, a user service that does not need Quickshell): a short press
-  turns the screen off, the next press turns it on with the same brightness; holding it for 2.5
+  turns the screen off, the next press turns it on with the same brightness; plugging in a cable lights a dark screen for 10 seconds (a touch keeps it on); holding it for 2.5
   seconds (`HYPRPHONE_POWER_HOLD`) opens the power menu, from a dark screen too. While the screen is
   off, touches reach nothing. Off means backlight 0, not DPMS: the OnePlus 13 panel did not come back
   from DPMS off and the phone reset itself. The phone does not sleep, apps keep running.

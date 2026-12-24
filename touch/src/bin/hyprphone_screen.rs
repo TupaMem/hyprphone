@@ -8,12 +8,15 @@
 //! happens to Quickshell or Hyprland. If it dies, the touchscreen is free again at once
 //! (the kernel drops the grab) and the restarted program lights a dark screen.
 //!
+//! Plugging in a cable lights a dark screen for a moment, as on Android; a touch keeps it.
+//!
 //! Env: HYPRPHONE_POWER_HOLD (seconds until the power menu, default 2.5), TS_DEVICE (the
-//! touchscreen), HYPRPHONE_BACKLIGHT_DIR (default /sys/class/backlight, for tests).
+//! touchscreen), HYPRPHONE_BACKLIGHT_DIR and HYPRPHONE_POWER_SUPPLY_DIR (default
+//! /sys/class/backlight and /sys/class/power_supply, for tests).
 use std::env;
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::os::fd::{AsRawFd, RawFd};
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::process::Command;
@@ -24,12 +27,15 @@ use std::time::{Duration, Instant};
 use evdev::{Device, EventType, KeyCode};
 use touch_shell::hypr;
 use touch_shell::input::{open_power_keys, open_touchscreen};
-use touch_shell::screen::{Act, Backlight, PowerKey};
+use touch_shell::screen::{Act, Backlight, PowerKey, powered};
 
 /// How often to look again: for a power key that is not there (yet), and for the last finger
 /// to leave a screen that has just gone dark.
 const KEY_RESCAN: Duration = Duration::from_secs(3);
 const LIFT_POLL: Duration = Duration::from_millis(50);
+
+/// How long a screen lit by a cable stays on when nobody touches it.
+const GLANCE: Duration = Duration::from_secs(10);
 
 static QUIT: AtomicBool = AtomicBool::new(false);
 
@@ -62,10 +68,16 @@ struct Screen {
     touch: Touch,
     key: PowerKey,
     keys: Vec<Device>,
+    supply: PathBuf,
+    powered: bool,
+    /// Lit by a cable: dark again at this time, unless the touchscreen speaks first.
+    glance: Option<(Instant, Device)>,
 }
 
 impl Screen {
     fn act(&mut self, act: Act) {
+        // whoever asks for something now has the screen
+        self.glance = None;
         match act {
             Act::Off if self.on => match self.backlight.off() {
                 Ok(()) => {
@@ -111,6 +123,22 @@ impl Screen {
         };
     }
 
+    /// Something changed in the kernel: was a cable just plugged into a dark phone?
+    fn supply_changed(&mut self) {
+        let was = std::mem::replace(&mut self.powered, powered(&self.supply));
+        if was || !self.powered || self.on {
+            return;
+        }
+        self.act(Act::On);
+        match open_touchscreen() {
+            Ok(dev) => match dev.set_nonblocking(true) {
+                Ok(()) => self.glance = Some((Instant::now() + GLANCE, dev)),
+                Err(e) => eprintln!("hyprphone-screen: stays on: {e}"),
+            },
+            Err(e) => eprintln!("hyprphone-screen: stays on: {e}"),
+        }
+    }
+
     fn control(&mut self, cmd: &str) -> String {
         match cmd.trim() {
             "on" => self.act(Act::On),
@@ -145,7 +173,10 @@ impl Screen {
         };
         for down in events {
             let now = Instant::now();
-            let act = if down { self.key.down(self.on, now) } else { self.key.up(now) };
+            let act = if down { self.key.down(self.on, now) } else { self.key.up(self.on, now) };
+            if down {
+                self.glance = None;
+            }
             if let Some(act) = act {
                 self.act(act);
             }
@@ -163,7 +194,8 @@ impl Screen {
         let hold = self.key.deadline().map(|d| d.saturating_duration_since(Instant::now()));
         let lift = matches!(self.touch, Touch::Wait(_)).then_some(LIFT_POLL);
         let scan = self.keys.is_empty().then_some(KEY_RESCAN);
-        [hold, lift, scan].into_iter().flatten().min()
+        let glance = self.glance.as_ref().map(|(t, _)| t.saturating_duration_since(Instant::now()));
+        [hold, lift, scan, glance].into_iter().flatten().min()
     }
 }
 
@@ -195,6 +227,23 @@ fn poll(fds: &[RawFd], timeout: Option<Duration>) -> Vec<bool> {
     let ms = timeout.map_or(-1, |t| t.as_millis() as i32 + 1);
     let n = unsafe { libc::poll(p.as_mut_ptr(), p.len() as libc::nfds_t, ms) };
     p.iter().map(|f| n > 0 && f.revents != 0).collect()
+}
+
+/// The kernel's uevents, so that nothing has to look for a cable again and again.
+fn uevents() -> io::Result<OwnedFd> {
+    let fd = unsafe { libc::socket(libc::AF_NETLINK, libc::SOCK_DGRAM | libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC, libc::NETLINK_KOBJECT_UEVENT) };
+    if fd < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let fd = unsafe { OwnedFd::from_raw_fd(fd) };
+    let mut addr: libc::sockaddr_nl = unsafe { std::mem::zeroed() };
+    addr.nl_family = libc::AF_NETLINK as libc::sa_family_t;
+    addr.nl_groups = 1;
+    let len = std::mem::size_of::<libc::sockaddr_nl>() as libc::socklen_t;
+    if unsafe { libc::bind(fd.as_raw_fd(), (&raw const addr).cast(), len) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(fd)
 }
 
 fn ctl(cmd: &str) -> i32 {
@@ -258,8 +307,18 @@ fn main() -> io::Result<()> {
     }
 
     let hold = env::var("HYPRPHONE_POWER_HOLD").ok().and_then(|s| s.parse().ok()).filter(|s| (0.1..=60.0).contains(s)).unwrap_or(2.5);
-    let mut screen =
-        Screen { on: true, backlight, touch: Touch::Free, key: PowerKey::new(Duration::from_secs_f64(hold)), keys: Vec::new() };
+    let supply = PathBuf::from(env::var("HYPRPHONE_POWER_SUPPLY_DIR").unwrap_or_else(|_| "/sys/class/power_supply".into()));
+    let events = uevents().inspect_err(|e| eprintln!("hyprphone-screen: a cable will not light the screen: {e}")).ok();
+    let mut screen = Screen {
+        on: true,
+        backlight,
+        touch: Touch::Free,
+        key: PowerKey::new(Duration::from_secs_f64(hold)),
+        keys: Vec::new(),
+        powered: powered(&supply),
+        supply,
+        glance: None,
+    };
     // left dark by a run that was killed
     if screen.backlight.is_dark() {
         eprintln!("hyprphone-screen: the screen was dark, turning it on");
@@ -276,13 +335,28 @@ fn main() -> io::Result<()> {
     while !QUIT.load(Ordering::SeqCst) {
         let mut fds = vec![listener.as_raw_fd()];
         fds.extend(screen.keys.iter().map(|k| k.as_raw_fd()));
+        let keys = fds.len();
+        // -1 is skipped by poll: the places stay the same without them
+        fds.push(events.as_ref().map_or(-1, |e| e.as_raw_fd()));
+        fds.push(screen.glance.as_ref().map_or(-1, |(_, d)| d.as_raw_fd()));
         let ready = poll(&fds, screen.timeout());
         // from the last: a failing device is removed from the list
-        for i in (1..ready.len()).rev().filter(|&i| ready[i]) {
+        if ready[keys + 1] {
+            screen.glance = None; // touched: it stays on
+        }
+        for i in (1..keys).rev().filter(|&i| ready[i]) {
             screen.read_key(i - 1);
         }
         if ready[0] {
             serve(&listener, &mut screen);
+        }
+        if let (true, Some(e)) = (ready[keys], &events) {
+            let mut buf = [0u8; 2048];
+            while unsafe { libc::recv(e.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len(), 0) } > 0 {}
+            screen.supply_changed();
+        }
+        if screen.glance.as_ref().is_some_and(|(t, _)| Instant::now() >= *t) {
+            screen.act(Act::Off);
         }
         if let Some(act) = screen.key.tick(Instant::now()) {
             screen.act(act);

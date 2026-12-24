@@ -39,8 +39,10 @@ impl PowerKey {
         (!screen_on).then_some(Act::On)
     }
 
-    pub fn up(&mut self, now: Instant) -> Option<Act> {
-        let p = self.pressed.take()?;
+    /// A release without its press on a dark screen wakes it too: the press that ends a
+    /// sleep may be lost on the way.
+    pub fn up(&mut self, screen_on: bool, now: Instant) -> Option<Act> {
+        let Some(p) = self.pressed.take() else { return (!screen_on).then_some(Act::On) };
         (!p.woke && !p.menu && now.duration_since(p.at) < SHORT).then_some(Act::Off)
     }
 
@@ -54,6 +56,15 @@ impl PowerKey {
         p.menu = true;
         Some(Act::Menu)
     }
+}
+
+/// Is power coming from outside (a charger or a PC), by /sys/class/power_supply.
+pub fn powered(dir: &Path) -> bool {
+    fs::read_dir(dir).is_ok_and(|d| {
+        d.flatten().any(|e| {
+            fs::read_to_string(e.path().join("type")).is_ok_and(|t| t.trim() != "Battery") && read(&e.path().join("online")) == Some(1)
+        })
+    })
 }
 
 /// All backlights in /sys/class/backlight. The level to come back to is kept in a file too,
@@ -153,10 +164,10 @@ mod tests {
     fn short_press_turns_off_and_the_next_press_wakes() {
         let (mut k, t) = (PowerKey::new(ms(2500)), Instant::now());
         assert_eq!(k.down(true, t), None);
-        assert_eq!(k.up(t + ms(120)), Some(Act::Off));
+        assert_eq!(k.up(true, t + ms(120)), Some(Act::Off));
         assert_eq!(k.down(false, t + ms(900)), Some(Act::On));
         // the release of the press that woke it must not turn it off again
-        assert_eq!(k.up(t + ms(1000)), None);
+        assert_eq!(k.up(true, t + ms(1000)), None);
         assert_eq!(k.deadline(), None);
     }
 
@@ -169,7 +180,7 @@ mod tests {
         assert_eq!(k.tick(t + ms(2500)), Some(Act::Menu));
         assert_eq!(k.tick(t + ms(2600)), None);
         assert_eq!(k.deadline(), None);
-        assert_eq!(k.up(t + ms(3000)), None);
+        assert_eq!(k.up(true, t + ms(3000)), None);
     }
 
     #[test]
@@ -177,15 +188,16 @@ mod tests {
         let (mut k, t) = (PowerKey::new(ms(2500)), Instant::now());
         assert_eq!(k.down(false, t), Some(Act::On));
         assert_eq!(k.tick(t + ms(2500)), Some(Act::Menu));
-        assert_eq!(k.up(t + ms(2700)), None);
+        assert_eq!(k.up(true, t + ms(2700)), None);
     }
 
     #[test]
     fn a_hold_given_up_halfway_does_nothing() {
         let (mut k, t) = (PowerKey::new(ms(2500)), Instant::now());
         k.down(true, t);
-        assert_eq!(k.up(t + ms(1800)), None);
-        assert_eq!(k.up(t + ms(1900)), None); // a release without a press
+        assert_eq!(k.up(true, t + ms(1800)), None);
+        assert_eq!(k.up(true, t + ms(1900)), None); // a release without a press
+        assert_eq!(k.up(false, t + ms(2000)), Some(Act::On)); // ... on a dark screen
     }
 
     /// A fake /sys/class/backlight with one panel at LEVEL of 4094.
@@ -234,6 +246,20 @@ mod tests {
         fs::write(root.join("bl/panel0/brightness"), "1200").unwrap();
         bl.on().unwrap();
         assert_eq!(bl.level("panel0"), 1200);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn power_from_outside() {
+        let root = std::env::temp_dir().join(format!("hyprphone-screen-supply-{}", std::process::id()));
+        for (name, kind, online) in [("battery", "Battery", "1"), ("usb", "USB", "0")] {
+            fs::create_dir_all(root.join(name)).unwrap();
+            fs::write(root.join(name).join("type"), kind).unwrap();
+            fs::write(root.join(name).join("online"), online).unwrap();
+        }
+        assert!(!powered(&root));
+        fs::write(root.join("usb/online"), "1\n").unwrap();
+        assert!(powered(&root));
         fs::remove_dir_all(root).unwrap();
     }
 
