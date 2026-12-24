@@ -1,0 +1,41 @@
+import QtQuick
+import QtQuick.Layouts
+import "../../../core"
+import "../../../services"
+import "../../../widgets"
+
+/** Edit, settings and power, at the bottom of the panel where the thumb is. */
+RowLayout {
+    id: root
+    property bool editMode: false
+    signal settings()
+    signal power()
+
+    spacing: 8 * Appearance.effectiveScale
+
+    QsRoundButton {
+        symbol: root.editMode ? "check" : "edit"
+        toggled: root.editMode
+        onClicked: GlobalStates.quickSettingsEditMode = !GlobalStates.quickSettingsEditMode
+    }
+    StyledText {
+        Layout.fillWidth: true
+        Layout.leftMargin: 4 * Appearance.effectiveScale
+        text: root.editMode ? I18nService.tr("Drag a tile to move it") : ""
+        font.pixelSize: Appearance.font.pixelSize.smaller
+        color: Appearance.colors.colSubtext
+        wrapMode: Text.Wrap
+    }
+    QsRoundButton {
+        visible: root.editMode
+        symbol: "restart_alt"
+        onClicked: {
+            const before = Config.options.quickSettings.toggles;
+            QuickToggles.reset();
+            SnackbarService.show(I18nService.tr("Tiles are back to the default"), I18nService.tr("Undo"),
+                () => QuickToggles.save(before), SnackbarService.undoDuration);
+        }
+    }
+    QsRoundButton { visible: !root.editMode; symbol: "settings"; onClicked: root.settings() }
+    QsRoundButton { visible: !root.editMode; symbol: "power_settings_new"; onClicked: root.power() }
+}

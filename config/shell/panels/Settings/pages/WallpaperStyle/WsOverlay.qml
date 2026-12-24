@@ -209,44 +209,6 @@ ColumnLayout {
                     }
                 }
             }
-
-            SegmentedWrapper {
-                id: showQsBannerCard
-                Layout.fillWidth: true
-                implicitHeight: Math.max(64 * Appearance.effectiveScale, showQsBannerRow.implicitHeight)
-                orientation: Qt.Vertical
-                color: Appearance.m3colors.m3surfaceContainerHigh
-
-                RippleButton {
-                    anchors.fill: parent
-                    colBackground: Appearance.m3colors.m3surfaceContainerHigh
-                    colBackgroundHover: Appearance.m3colors.m3surfaceContainerHigh
-                    buttonRadius: 0
-                    topLeftRadius: showQsBannerCard.rTopLeft
-                    topRightRadius: showQsBannerCard.rTopRight
-                    bottomLeftRadius: showQsBannerCard.rBottomLeft
-                    bottomRightRadius: showQsBannerCard.rBottomRight
-                    onClicked: if (Config.ready && Config.options.quickSettings)
-                        Config.options.quickSettings.showBanner = !Config.options.quickSettings.showBanner
-                }
-
-                RowLayout {
-                    id: showQsBannerRow
-                    anchors.fill: parent
-                    anchors {
-                        leftMargin: 16 * Appearance.effectiveScale
-                        rightMargin: 16 * Appearance.effectiveScale
-                    }
-                    spacing: 16 * Appearance.effectiveScale
-                    MaterialSymbol { text: "panorama"; iconSize: 24 * Appearance.effectiveScale; color: Appearance.colors.colPrimary }
-                    StyledText { text: I18nService.tr("Show Banner Image"); Layout.fillWidth: true; color: Appearance.colors.colOnLayer1 }
-                    AndroidToggle {
-                        checked: Config.ready && Config.options.quickSettings && Config.options.quickSettings.showBanner
-                        onToggled: if (Config.ready && Config.options.quickSettings)
-                            Config.options.quickSettings.showBanner = !Config.options.quickSettings.showBanner
-                    }
-                }
-            }
         }
     }
 }

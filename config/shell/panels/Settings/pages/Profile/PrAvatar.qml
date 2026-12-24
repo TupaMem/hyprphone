@@ -221,8 +221,9 @@ ColumnLayout {
         }
     }
 
-    // ── Banner Image ──
+    // ── Banner Image ── (hyprphone: the phone's quick settings have no banner)
     ColumnLayout {
+        visible: !PhoneConfig.enabled
         Layout.fillWidth: true
         Layout.topMargin: 24 * Appearance.effectiveScale
         spacing: 2 * Appearance.effectiveScale

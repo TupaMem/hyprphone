@@ -89,26 +89,6 @@ FocusScope {
         root.closed(); 
     }
 
-    property string pendingFullScreenshotPath: ""
-    Process {
-        id: fullScreenshotProc
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode === 0 && pendingFullScreenshotPath !== "") {
-                GlobalStates.screenshotTaken(pendingFullScreenshotPath);
-                // The preview overlay is its own success proof; only give a
-                // snackbar when it is disabled, matching what actually happened
-                const cfg = (Config.ready && Config.options.screenshot) ? Config.options.screenshot : null;
-                if (!(cfg && cfg.showPreview)) {
-                    if (cfg && !cfg.autoSave && cfg.autoCopy)
-                        SnackbarService.show(I18nService.tr("Screenshot copied to clipboard"));
-                    else if (!cfg || cfg.autoSave)
-                        SnackbarService.show(I18nService.tr("Screenshot saved"));
-                }
-                pendingFullScreenshotPath = "";
-            }
-        }
-    }
-
     function openFolder(folderPath) {
         Quickshell.execDetached(["bash", "-c", `dir="${folderPath}"; mkdir -p "$dir"; xdg-open "$dir"`]);
         close();
@@ -118,27 +98,7 @@ FocusScope {
         switch(index) {
             case 0: // Full Screenshot
                 root.close();
-                Functions.General.delayedAction(300, () => {
-                    const autoSave = (Config.ready && Config.options.screenshot) ? Config.options.screenshot.autoSave : true;
-                    const autoCopy = (Config.ready && Config.options.screenshot) ? Config.options.screenshot.autoCopy : true;
-                    const rawSaveDir = (Config.ready && Config.options.screenshot) ? Config.options.screenshot.savePath : "~/Pictures/Screenshots";
-                    const finalSaveDir = Functions.FileUtils.trimFileProtocol(rawSaveDir);
-                    const tempDir = Functions.FileUtils.trimFileProtocol(Directories.screenshotTemp);
-                    const tempPath = `${tempDir}/full-${Date.now()}.png`;
-                    
-                    const copyCmd = autoCopy ? ` | tee >(wl-copy)` : "";
-                    let bashCmd = "";
-                    
-                    if (autoSave) {
-                        bashCmd = `mkdir -p "${tempDir}" && mkdir -p "${finalSaveDir}" && grim - | tee "${tempPath}" ${copyCmd} > "${finalSaveDir}/Screenshot_$(date +%Y-%m-%d-%H-%M-%S).png"`;
-                    } else {
-                        bashCmd = `mkdir -p "${tempDir}" && grim - | tee "${tempPath}" ${copyCmd} > /dev/null`;
-                    }
-                    
-                    root.pendingFullScreenshotPath = tempPath;
-                    fullScreenshotProc.command = ["bash", "-c", bashCmd];
-                    fullScreenshotProc.running = true;
-                });
+                Screenshot.fullScreen();
                 break;
             case 1: // Region Screenshot
                 root.close();

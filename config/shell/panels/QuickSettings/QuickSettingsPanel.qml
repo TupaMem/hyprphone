@@ -1,112 +1,84 @@
 import "../../core"
 import "../../services"
-import "../../widgets"
+import "phone"
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 
+/**
+ * Window for the quick settings: covers the screen, the panel slides in from the top.
+ */
 Variants {
-  model: Quickshell.screens
+    model: Quickshell.screens
 
-  PanelWindow {
-    id: panelWindow
-    required property var modelData
-    screen: modelData
+    PanelWindow {
+        id: panelWindow
+        required property var modelData
+        screen: modelData
 
-    readonly property bool isActive: GlobalStates.activeScreen === modelData
-    readonly property bool isOpen: GlobalStates.quickSettingsOpen && isActive
+        readonly property bool isOpen: GlobalStates.quickSettingsOpen && GlobalStates.activeScreen === modelData
 
-    visible: isOpen || closeTimer.running
+        visible: isOpen || closeTimer.running
+        color: "transparent"
+        anchors { top: true; bottom: true; left: true; right: true }
 
-    // No exclusiveZone here: setting it switches Quickshell back to
-    // ExclusionMode.Normal, which pushed the sheet below the status bar and
-    // cut the slide animation off at the bar's edge.
-    exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.namespace: "nandoroid:quick-settings"
-    // Hyprphone: below the status bar (which goes to Overlay meanwhile), so the
-    // sheet slides behind the transparent bar instead of over it. Top layers sit
-    // under fullscreen windows, so keep Overlay there.
-    readonly property bool behindBar: PhoneConfig.enabled && !HyprlandData.fullscreenActive
-    WlrLayershell.layer: isOpen || closeTimer.running
-      ? (behindBar ? WlrLayer.Top : WlrLayer.Overlay)
-      : WlrLayer.Background
-    WlrLayershell.keyboardFocus: isOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-    color: "transparent"
+        // No exclusiveZone here: setting it switches Quickshell back to
+        // ExclusionMode.Normal, which pushed the sheet below the status bar and
+        // cut the slide animation off at the bar's edge.
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.namespace: "nandoroid:quick-settings"
+        // Below the status bar (which goes to Overlay meanwhile), so the sheet slides
+        // behind the transparent bar instead of over it. Top layers sit under fullscreen
+        // windows, so keep Overlay there.
+        WlrLayershell.layer: isOpen || closeTimer.running
+            ? (HyprlandData.fullscreenActive ? WlrLayer.Overlay : WlrLayer.Top)
+            : WlrLayer.Background
+        WlrLayershell.keyboardFocus: isOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-    anchors.top: true
-    anchors.right: true
+        Timer { id: closeTimer; interval: 300 }
 
-    readonly property bool isCentered: GlobalStates.isCenteredStatusbar
-    readonly property real centeredWidth: Config.ready && Config.options.statusBar
-      ? Config.options.statusBar.centeredWidth * Appearance.effectiveScale : 1200
-    readonly property real sidePadding: isCentered
-      ? Math.round((modelData.width - Math.min(centeredWidth, modelData.width - 40 * Appearance.effectiveScale)) / 2)
-      : 0
-
-    // QS selalu floating: inset 4px atas + sisi. Di centered mode bar
-    // tidak menyentuh corner layar, jadi sisi tidak perlu inset.
-    // hyprphone: full-bleed sheet on portrait phone screens.
-    readonly property real floatGap: PhoneConfig.enabled ? 0 : 4 * Appearance.effectiveScale
-    readonly property real topGap: panelWindow.floatGap
-
-    margins.top: panelWindow.topGap
-    margins.right: PhoneConfig.enabled ? 0 : panelWindow.sidePadding + (panelWindow.isCentered ? 0 : panelWindow.floatGap)
-    implicitWidth: Appearance.sizes.quickSettingsWidth
-    implicitHeight: modelData.height - panelWindow.topGap
-
-    Timer { id: closeTimer; interval: 300 }
-
-    onIsOpenChanged: {
-      if (isOpen) {
-        GlobalFocusGrab.addDismissable(panelWindow);
-      } else {
-        GlobalFocusGrab.removeDismissable(panelWindow);
-        GlobalStates.quickSettingsEditMode = false;
-        closeTimer.restart();
-      }
-    }
-
-    Connections {
-      target: GlobalFocusGrab
-      function onDismissed() {
-        GlobalStates.quickSettingsOpen = false;
-        GlobalStates.quickSettingsEditMode = false;
-      }
-    }
-
-    MouseArea {
-      anchors.top: qsContent.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.bottom: parent.bottom
-      onClicked: if (panelWindow.isOpen) GlobalFocusGrab.dismiss()
-    }
-
-    QuickSettingsContent {
-      id: qsContent
-      height: implicitHeight
-
-      // Hyprphone: the window starts at the top of the screen; the sheet rests
-      // below the status bar and slides out through it.
-      y: PhoneConfig.enabled ? Appearance.sizes.statusBarHeightCurrent : 0
-
-      transform: Translate {
-        id: qsSlide
-        x: 0
-        y: panelWindow.isOpen ? 0 : -qsContent.height - qsContent.y - 40 * Appearance.effectiveScale
-        Behavior on y {
-          NumberAnimation { duration: 280; easing.bezierCurve: Appearance.animationCurves.standard }
+        onIsOpenChanged: {
+            if (isOpen) {
+                GlobalFocusGrab.addDismissable(panelWindow);
+            } else {
+                GlobalFocusGrab.removeDismissable(panelWindow);
+                GlobalStates.quickSettingsEditMode = false;
+                closeTimer.restart();
+            }
         }
-      }
 
-      opacity: panelWindow.isOpen ? 1 : 0
-      Behavior on opacity { NumberAnimation { duration: 280 } }
+        function close() {
+            GlobalStates.quickSettingsOpen = false;
+            GlobalStates.quickSettingsEditMode = false;
+        }
 
-      onClosed: {
-        GlobalStates.quickSettingsOpen = false;
-        GlobalStates.quickSettingsEditMode = false;
-      }
+        Connections {
+            target: GlobalFocusGrab
+            function onDismissed() { panelWindow.close(); }
+        }
+
+        // dims what the sheet does not cover; a tap there closes
+        Rectangle {
+            anchors.fill: parent
+            color: Appearance.colors.colScrim
+            opacity: panelWindow.isOpen ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 280 } }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: if (panelWindow.isOpen) GlobalFocusGrab.dismiss()
+            }
+        }
+
+        PhoneQuickSettings {
+            id: content
+            width: parent.width
+            height: implicitHeight
+            screenHeight: panelWindow.height
+            barHeight: Appearance.sizes.statusBarHeightCurrent
+            y: panelWindow.isOpen ? 0 : -height
+            onClosed: panelWindow.close()
+
+            Behavior on y { NumberAnimation { duration: 280; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.standard } }
+        }
     }
-  }
 }
