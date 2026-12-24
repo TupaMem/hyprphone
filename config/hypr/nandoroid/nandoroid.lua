@@ -25,6 +25,8 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE")
     hl.exec_cmd("command -v hyprpm >/dev/null 2>&1 && hyprpm reload -n || true")
     hl.exec_cmd("quickshell -c nandoroid")
+    -- SMS app stays in the background so an incoming message is announced
+    hl.exec_cmd("command -v chatty >/dev/null 2>&1 && chatty --gapplication-service")
     -- touch-shell: edge/corner swipes, anchor swipe, magnet, rescue hold. Run as a user
     -- service (its gesture commands are in hyprphone-touch.service) by full path, since
     -- ~/.local/bin is often not on Hyprland's PATH; a restart loop when systemd is absent.
