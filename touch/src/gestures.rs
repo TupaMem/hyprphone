@@ -39,6 +39,8 @@ pub enum Kind {
     /// streams that one only on an empty desktop). `dx` is where the finger came down and
     /// `dy` where it is now, as fractions of the screen height (0 top, 1 bottom).
     BottomPull,
+    /// A swipe up from the bottom edge that rested before the lift: recents.
+    EdgeHoldBottom,
     /// That finger lifted: `dy` as above, `dx` its upward speed in screens per second
     /// (smoothed over the last frames; 0 when it rested before lifting).
     BottomPullEnd,
@@ -264,7 +266,12 @@ impl Recognizer {
             }
         }
         if c.y0 >= h - BOTTOM_EDGE * s && up >= SWIPE * s && dx.abs() < 0.5 * up {
-            out.push(Gesture::at(Kind::EdgeUpBottom, c.t));
+            let rested = c.t - c.at >= HOLD;
+            out.push(Gesture::at(if rested { Kind::EdgeHoldBottom } else { Kind::EdgeUpBottom }, c.t));
+        }
+        // along the bottom edge: the neighbouring workspace
+        if c.y0 >= h - BOTTOM_EDGE * s && dx.abs() >= SWIPE * s && dy.abs() < 0.5 * dx.abs() {
+            out.push(Gesture::at(if dx < 0.0 { Kind::AnchorNext } else { Kind::AnchorPrev }, c.t));
         }
         if c.y0 <= TOP_EDGE * s && dy >= SWIPE * s && dy.abs() >= dx.abs() {
             // dx: where it started across the screen (0 left, 1 right)
@@ -316,7 +323,6 @@ mod tests {
     /// (time, is_down, is_up, x, y) for one finger; `id` is assigned by `run`.
     type Step = (f64, u8, f64, f64);
 
-    /// One finger: touches at `from`, rests `hold` s, moves to `to` in `dur` s, lifts.
     #[test]
     fn swipe_down_says_where_it_started() {
         let g = run(vec![quick((900.0, 100.0), (900.0, 500.0))]);
@@ -324,6 +330,7 @@ mod tests {
         assert!(g[0].dx > 0.8);
     }
 
+    /// One finger: touches at `from`, rests `hold` s, moves to `to` in `dur` s, lifts.
     fn finger(from: (f64, f64), to: (f64, f64), start: f64, hold: f64, dur: f64, steps: usize) -> Vec<Step> {
         let mut out = vec![(start, 0, from.0, from.1)];
         for i in 1..=steps {
@@ -361,6 +368,16 @@ mod tests {
     fn kinds(gs: &[Gesture]) -> Vec<Kind> {
         let stream = [Kind::BottomPull, Kind::BottomPullEnd, Kind::BottomPullCancel];
         gs.iter().map(|g| g.kind).filter(|k| !stream.contains(k)).collect()
+    }
+
+    #[test]
+    fn bottom_edge_hold_and_sideways() {
+        let up = || quick((540.0, 2390.0), (540.0, 1600.0));
+        assert_eq!(kinds(&run(vec![up()])), [Kind::EdgeUpBottom]);
+        let mut held = up();
+        held.last_mut().unwrap().0 += HOLD + 0.1; // the lift comes late
+        assert_eq!(kinds(&run(vec![held])), [Kind::EdgeHoldBottom]);
+        assert_eq!(kinds(&run(vec![quick((800.0, 2390.0), (300.0, 2380.0))])), [Kind::AnchorNext]);
     }
 
     #[test]

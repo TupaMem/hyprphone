@@ -17,7 +17,7 @@ local touch_env = table.concat({
     -- the shell's drawer, or the rescue picker when the shell is not running
     "TS_DRAWER='pgrep -x quickshell >/dev/null && " .. nandoroid .. " launcher toggle || " .. rescue .. "'",
     "TS_RESCUE='" .. rescue .. "'",
-    "TS_RECENTS='" .. nandoroid .. " overview toggle'",
+    "TS_RECENTS='" .. nandoroid .. " recents toggle'",
 }, " ")
 
 -- Start the shell and load Hyprland plugins (hyprgrass) at session start
@@ -50,7 +50,7 @@ hl.bind("SUPER + Return", hl.dsp.exec_cmd(scripts .. "/launch_first_available.sh
 hl.bind("SUPER + Space", hl.dsp.exec_cmd(nandoroid .. " launcher toggle"))
 hl.bind("SUPER + N", hl.dsp.exec_cmd(nandoroid .. " quicksettings toggle"))
 hl.bind("SUPER + A", hl.dsp.exec_cmd(nandoroid .. " notifications toggle"))
-hl.bind("SUPER + Tab", hl.dsp.exec_cmd(nandoroid .. " overview toggle"))
+hl.bind("SUPER + Tab", hl.dsp.exec_cmd(nandoroid .. " recents toggle"))
 hl.bind("SUPER + I", hl.dsp.exec_cmd(nandoroid .. " settings toggle"))
 hl.bind("SUPER + P", hl.dsp.exec_cmd(nandoroid .. " session toggle"))
 hl.bind("SUPER + SHIFT + S", hl.dsp.global("quickshell:regionScreenshot"))

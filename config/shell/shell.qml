@@ -26,6 +26,7 @@ import "panels/Dialog"
 import "panels/RegionSelector"
 import "panels/ScreenCorners"
 import "panels/Overview"
+import "panels/Recents"
 import "panels/Dock"
 import "panels/Gestures"
 import "panels/Onboarding"
@@ -251,6 +252,15 @@ ShellRoot {
         name: "quickActions"
         description: "Toggles the quick actions panel"
         onPressed: GlobalStates.quickActionsOpen = !GlobalStates.quickActionsOpen
+    }
+
+    Loader { active: GlobalStates.recentsOpen; sourceComponent: Recents {} }
+
+    IpcHandler {
+        target: "recents"
+        function open() { GlobalStates.closeAllPanels(); GlobalStates.recentsOpen = true }
+        function close() { GlobalStates.recentsOpen = false }
+        function toggle() { if (GlobalStates.recentsOpen) close(); else open() }
     }
 
     IpcHandler {

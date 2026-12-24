@@ -252,7 +252,7 @@ impl Session {
                 return;
             }
             // the drawer already followed the finger and decided
-            Kind::EdgeUpBottom if self.pull == Pull::Streamed => return,
+            Kind::EdgeUpBottom | Kind::EdgeHoldBottom if self.pull == Pull::Streamed => return,
             _ => {}
         }
         // the focus query is an IPC round trip: only the bottom edge needs it

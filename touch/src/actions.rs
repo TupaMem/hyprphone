@@ -60,7 +60,9 @@ impl Mapper {
         let dispatch = |s: &str| vec![Action::Dispatch(s.to_string())];
         let spawn = |c: &Option<String>| c.iter().map(|s| Action::Spawn(s.clone())).collect::<Vec<_>>();
         match g.kind {
-            Kind::EdgeUpBottom if has_window => dispatch("movetoworkspacesilent special:minimized"),
+            // home, as on Android: the windows stay where they are
+            Kind::EdgeUpBottom if has_window => dispatch("workspace empty"),
+            Kind::EdgeHoldBottom => spawn(&self.cmds.recents),
             Kind::EdgeUpBottom => spawn(&self.cmds.drawer),
             // from the right half: quick settings, as on Android
             Kind::EdgeDownTop if g.dx > 0.5 && self.cmds.quick.is_some() => spawn(&self.cmds.quick),
@@ -107,10 +109,10 @@ mod tests {
     }
 
     #[test]
-    fn bottom_swipe_minimizes_or_opens_drawer() {
+    fn bottom_swipe_goes_home_or_opens_drawer() {
         let mut m = Mapper::new(Commands { drawer: Some("drawer".into()), ..Default::default() }, 1.0);
         let g = gest(Kind::EdgeUpBottom, 0.0, None);
-        assert_eq!(m.map(&g, true), vec![Action::Dispatch("movetoworkspacesilent special:minimized".into())]);
+        assert_eq!(m.map(&g, true), vec![Action::Dispatch("workspace empty".into())]);
         assert_eq!(m.map(&g, false), vec![Action::Spawn("drawer".into())]);
     }
 

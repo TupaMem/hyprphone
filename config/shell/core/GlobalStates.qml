@@ -87,6 +87,7 @@ Singleton {
         bluetoothDetailsTarget = null;
     }
     property bool overviewOpen: false
+    property bool recentsOpen: false
     property bool datePickerOpen: false
     property string datePickerCurrentDate: ""
     property var datePickerOnSelected: null
@@ -334,6 +335,7 @@ Singleton {
         dashboardOpen = false
         sessionOpen = false
         overviewOpen = false
+        recentsOpen = false
         mediaNotchOpen = false
         trayOverflowOpen = false
         accentPickerOpen = false
