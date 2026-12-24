@@ -54,5 +54,9 @@ hl.config({
     },
     cursor = {
         inactive_timeout = 3
+    },
+    -- partial redraw leaves tearing with two windows updating on their own (Adreno)
+    debug = {
+        damage_tracking = 1
     }
 })
