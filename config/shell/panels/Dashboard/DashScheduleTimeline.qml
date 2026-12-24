@@ -574,44 +574,6 @@ Item {
 
                 }
 
-                // ── Empty state overlay ──
-                ColumnLayout {
-                    anchors.centerIn: parent
-                    spacing: 8 * Appearance.effectiveScale
-                    visible: ctrl.dayEvents.length === 0 && ctrl.dayReminders.length === 0
-                    opacity: visible ? 1 : 0
-
-                    MaterialSymbol {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: "event_busy"
-                        iconSize: 40 * Appearance.effectiveScale
-                        color: Appearance.colors.colSubtext
-                    }
-
-                    StyledText {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: ctrl.dayOffset === 0 ? I18nService.tr("No schedule for today") : I18nService.tr("No schedule for this day")
-                        font.pixelSize: Appearance.font.pixelSize.normal
-                        font.weight: Font.Medium
-                        color: Appearance.m3colors.m3onSurface
-                    }
-
-                    StyledText {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: I18nService.tr("Tap + to add an event")
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: Appearance.colors.colSubtext
-                    }
-
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: 200
-                        }
-
-                    }
-
-                }
-
             }
 
         }

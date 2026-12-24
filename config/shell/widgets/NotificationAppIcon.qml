@@ -14,6 +14,9 @@ import Quickshell.Services.Notifications
 MaterialShape { // App icon
     id: root
     property var appIcon: ""
+    // empty when the theme has no such icon: a symbol stands in, not the "missing" picture
+    readonly property string appIconSource: !appIcon ? ""
+        : /^\/|:/.test(appIcon) ? Quickshell.iconPath(appIcon) : Quickshell.iconPath(appIcon, true)
     property var appName: ""
     property var summary: ""
     property var urgency: NotificationUrgency.Normal
@@ -24,6 +27,10 @@ MaterialShape { // App icon
     // is already gone after a restart — fall back to the app icon instead.
     property bool brokenImage: false
     onImageChanged: brokenImage = false
+    // notify-send -i names a theme icon as the image too; an unknown one loads without an error
+    readonly property string imageIcon: /^image:\/\/icon\/([^?]*)/.exec(image)?.[1] ?? ""
+    readonly property bool hasImage: image != "" && !brokenImage
+        && (imageIcon === "" || imageIcon.startsWith("/") || Quickshell.iconPath(imageIcon, true) !== "")
     property real materialIconScale: 0.57
     property real appIconScale: 0.8
     property real smallAppIconScale: 0.49
@@ -43,7 +50,7 @@ MaterialShape { // App icon
     
     Loader {
         id: materialSymbolLoader
-        active: (root.appIcon == "" || root.isRestart) && (root.image == "" || root.brokenImage)
+        active: (root.appIconSource === "" || root.isRestart) && !root.hasImage
         anchors.fill: parent
         z: 10
         sourceComponent: MaterialSymbol {
@@ -66,19 +73,19 @@ MaterialShape { // App icon
     
     Loader {
         id: appIconLoader
-        active: !root.isRestart && (root.image == "" || root.brokenImage) && root.appIcon != ""
+        active: !root.isRestart && !root.hasImage && root.appIconSource !== ""
         anchors.centerIn: parent
         sourceComponent: IconImage {
             id: appIconImage
             implicitSize: root.appIconSize
             asynchronous: true
-            source: root.appIcon !== "" ? Quickshell.iconPath(root.appIcon, "image-missing") : ""
+            source: root.appIconSource
         }
     }
     
     Loader {
         id: notifImageLoader
-        active: root.image != "" && !root.brokenImage
+        active: root.hasImage
         anchors.fill: parent
         sourceComponent: Item {
             anchors.fill: parent
@@ -118,13 +125,13 @@ MaterialShape { // App icon
 
             Loader {
                 id: notifImageAppIconLoader
-                active: root.appIcon != ""
+                active: root.appIconSource !== ""
                 anchors.bottom: parent.bottom
                 anchors.right: parent.right
                 sourceComponent: IconImage {
                     implicitSize: root.smallAppIconSize
                     asynchronous: true
-                    source: root.appIcon !== "" ? Quickshell.iconPath(root.appIcon, "image-missing") : ""
+                    source: root.appIconSource
                 }
             }
         }
