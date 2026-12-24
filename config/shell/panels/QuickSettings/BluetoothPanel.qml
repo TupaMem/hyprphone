@@ -348,8 +348,7 @@ Item {
                             
                             onClicked: {
                                 GlobalStates.quickSettingsOpen = false;
-                                GlobalStates.settingsPageIndex = 1; // Bluetooth settings page
-                                GlobalStates.activateSettings();
+                                SettingsPages.open("bluetooth", "");
                                 root.dismiss();
                             }
                             
@@ -388,8 +387,7 @@ Item {
                             onClicked: {
                                 GlobalStates.quickSettingsOpen = false;
                                 GlobalStates.settingsBluetoothPairMode = true;
-                                GlobalStates.settingsPageIndex = 1;
-                                GlobalStates.activateSettings();
+                                SettingsPages.open("bluetooth", "");
                                 root.dismiss();
                             }
                             

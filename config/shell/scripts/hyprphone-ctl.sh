@@ -6,6 +6,7 @@
 #   hyprphone-ctl.sh status [NAME...]   one line per control: NAME=STATE|DETAIL
 #   hyprphone-ctl.sh NAME on|off        switch it; on failure the reason is on stderr
 #   hyprphone-ctl.sh hotspot info       network name and password, one per line
+#   hyprphone-ctl.sh data apn [NAME]    the access point name, or set it ("auto": the operator's)
 #
 # STATE   on, off or unavailable
 # DETAIL  on/off: text to show (network name) or nothing
@@ -58,14 +59,32 @@ data_status() {
         *) echo "off|" ;;
     esac
 }
+# the UUID of the data connection, made when there is none; its access point (APN) comes
+# from NetworkManager's provider list (mobile-broadband-provider-info) until one is set
+data_connection() {
+    [ -n "$(nm_connection gsm)" ] ||
+        nmcli connection add type gsm ifname '*' con-name 'Mobile data' gsm.auto-config yes >/dev/null || return 1
+    nm_connection gsm
+}
+data_apn() { # [NAME|auto]
+    case "${1-}" in
+        '') uuid="$(nm_connection gsm)"
+            [ -z "$uuid" ] || nmcli -g gsm.apn connection show uuid "$uuid" 2>/dev/null
+            return 0 ;;
+        *[!A-Za-z0-9._-]*) fail "an access point name has letters, digits, dots and dashes" ;;
+    esac
+    uuid="$(data_connection)" || exit 1
+    if [ "$1" = auto ]; then
+        nmcli connection modify uuid "$uuid" gsm.apn "" gsm.auto-config yes || exit 1
+    else
+        nmcli connection modify uuid "$uuid" gsm.auto-config no gsm.apn "$1" || exit 1
+    fi
+    # a running connection takes it over only when it is started again
+    [ "$(data_status | cut -d'|' -f1)" != on ] || nmcli -w 30 connection up uuid "$uuid" >/dev/null
+}
 data_on() {
     nmcli radio wwan on || exit 1
-    uuid="$(nm_connection gsm)"
-    if [ -z "$uuid" ]; then
-        # the APN comes from NetworkManager's provider list (mobile-broadband-provider-info)
-        nmcli connection add type gsm ifname '*' con-name 'Mobile data' gsm.auto-config yes >/dev/null || exit 1
-        uuid="$(nm_connection gsm)"
-    fi
+    uuid="$(data_connection)" || exit 1
     nmcli connection modify uuid "$uuid" connection.autoconnect yes || exit 1
     nmcli -w 30 connection up uuid "$uuid" >/dev/null
 }
@@ -221,7 +240,7 @@ status_of() {
 }
 known() { case " $CONTROLS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 
-usage() { sed -n '6,8s/^# *//p' "$0" >&2; exit 2; }
+usage() { sed -n '6,9s/^# *//p' "$0" >&2; exit 2; }
 
 case "${1:-}" in
     status)
@@ -232,6 +251,7 @@ case "${1:-}" in
         for name in "$@"; do status_of "$name"; done
         exit 0 ;;
 esac
+if [ "${1:-} ${2:-}" = "data apn" ] && [ $# -le 3 ]; then data_apn "${3-}"; exit; fi
 [ $# -eq 2 ] && known "$1" || usage
 case "$2" in
     on|off) if [ -x "$HOOKS/$1" ]; then exec "$HOOKS/$1" "$2"; else "$1_$2"; fi ;;

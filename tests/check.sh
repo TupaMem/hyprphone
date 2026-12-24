@@ -50,6 +50,7 @@ echo "ok:   phone patches wired"
 
 # Quick settings: the device script against stand-ins, and the tile list rules
 sh "$REPO/tests/ctl.sh" || fail=1
+sh "$REPO/tests/settings_pages.sh" || fail=1
 if command -v node >/dev/null 2>&1; then node "$REPO/tests/quick_toggles.js" || fail=1; fi
 # systemctl suspend makes NetworkManager drop Wi-Fi, DPMS hung this panel
 ! grep -vE '^ *#' "$REPO/config/shell/scripts/hyprphone-ctl.sh" | grep -qiE 'systemctl|dpms'

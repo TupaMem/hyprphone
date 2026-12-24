@@ -39,6 +39,12 @@ is "data=off|" status data
 [ -e "$FAKE/wwan" ] || { echo "FAIL: data off turned the radio off"; bad=1; }
 grep -q "autoconnect no" "$FAKE/log" || { echo "FAIL: data off leaves autoconnect"; bad=1; }
 ctl data on
+is "" ctl data apn
+ctl data apn internet.example || bad=1
+is "internet.example" ctl data apn
+ctl data apn 'x; reboot' 2>/dev/null && { echo "FAIL: took a bad access point name"; bad=1; }
+ctl data apn auto || bad=1
+is "" ctl data apn
 
 # airplane mode puts back what was on, and only that
 ctl airplane on || bad=1

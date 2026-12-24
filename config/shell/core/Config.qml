@@ -78,6 +78,16 @@ Singleton {
         onAdapterUpdated: fileWriteTimer.restart()
         onLoaded: {
             root.ready = true;
+            // hyprphone: the lock has a clock of its own, so nothing is shared with the
+            // desktop's any more; a config that shared it keeps the look it had
+            const clock = root.options.appearance.clock;
+            if (clock.useSameStyle) {
+                clock.style = clock.styleLocked;
+                const fonts = root.options.appearance.clockFonts;
+                fonts.desktopTimeFont = fonts.lockscreenTimeFont;
+                fonts.desktopDateFont = fonts.lockscreenDateFont;
+                clock.useSameStyle = false;
+            }
         }
         onLoadFailed: error => {
             console.error("[Config] FileView load failed:", error);
@@ -169,7 +179,7 @@ property JsonObject background: JsonObject {
                     property bool showOnDesktop: true
                     property bool showDesktopDate: true
                     property bool showLockscreenDate: true
-                    property bool useSameStyle: true
+                    property bool useSameStyle: false
                     property int offsetX: 0
                     property int offsetY: -50
                     property real desktopX: -1

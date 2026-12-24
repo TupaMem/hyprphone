@@ -21,7 +21,6 @@ singleton StopwatchService StopwatchService.qml
 singleton TimerService TimerService.qml
 singleton SystemData SystemData.qml
 singleton PolkitService PolkitService.qml
-singleton DisplayService DisplayService.qml
 singleton Privacy Privacy.qml
 singleton SongRec SongRec.qml
 singleton EasyEffects EasyEffects.qml
@@ -62,3 +61,4 @@ singleton PhoneControls PhoneControls.qml
 singleton QuickToggles QuickToggles.qml
 singleton AutoRotate AutoRotate.qml
 singleton ScreenPower ScreenPower.qml
+singleton SettingsPages SettingsPages.qml

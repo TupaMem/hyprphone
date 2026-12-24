@@ -355,17 +355,14 @@ Singleton {
                 // ── NANDOROID INTERNAL ROUTING ──
                 if (appName === "nandoroid") {
                     if (summary.includes("update") || body.includes("update")) {
-                        GlobalStates.settingsPageIndex = 8; // About page
+                        SettingsPages.open("about", "");
                         GlobalStates.settingsAboutView = "update"; // Directly to Update sub-page
-                        GlobalStates.settingsOpen = true;
                     } else if (summary.includes("schedule") || summary.includes("event") || body.includes("schedule") || body.includes("event")) {
                         GlobalStates.dashboardOpen = true;
                     } else if (summary.includes("wallpaper") || summary.includes("theming") || body.includes("wallpaper") || body.includes("theming")) {
-                        GlobalStates.settingsPageIndex = 4; // Customize
-                        GlobalStates.settingsOpen = true;
+                        SettingsPages.open("customize", "");
                     } else if (summary.includes("audio") || summary.includes("sound") || body.includes("audio") || body.includes("sound")) {
-                        GlobalStates.settingsPageIndex = 2; // Audio
-                        GlobalStates.settingsOpen = true;
+                        SettingsPages.open("audio", "");
                     } else if (summary.includes("settings") || body.includes("settings") || summary.includes("system") || body.includes("system")) {
                         GlobalStates.settingsOpen = true;
                     }

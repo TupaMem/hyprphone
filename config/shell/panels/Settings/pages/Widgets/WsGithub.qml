@@ -91,7 +91,7 @@ Rectangle {
         Item { Layout.fillWidth: true } // Spacer
 
         StyledText {
-            text: I18nService.tr("Reset Position")
+            text: I18nService.tr("Reset")
             font.pixelSize: Appearance.font.pixelSize.small
             color: maResetGithub.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary
             Layout.alignment: Qt.AlignBottom

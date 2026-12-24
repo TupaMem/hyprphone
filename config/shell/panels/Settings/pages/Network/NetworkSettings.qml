@@ -15,7 +15,7 @@ import Quickshell
 Item {
     id: root
 
-    property string currentView: "main" // "main", "saved", or "wired"
+    property string currentView: "main" // "main" or "saved"
 
     // Details card lives at window level; selection is kept in GlobalStates.
     function openDetails(ap) {
@@ -116,7 +116,6 @@ Item {
                         text: {
                             if (root.currentView === "main") return I18nService.tr("Network & Internet")
                             if (root.currentView === "saved") return I18nService.tr("Saved Networks")
-                            if (root.currentView === "wired") return I18nService.tr("Wired Network")
                             return I18nService.tr("Network")
                         }
                         font.pixelSize: Appearance.font.pixelSize.huge
@@ -128,9 +127,8 @@ Item {
                 }
                 StyledText {
                     text: {
-                        if (root.currentView === "main") return I18nService.tr("Manage your WiFi networks, Ethernet, and connectivity.")
+                        if (root.currentView === "main") return I18nService.tr("Wi-Fi, mobile data and sharing them.")
                         if (root.currentView === "saved") return I18nService.tr("Manage and forget your saved WiFi networks.")
-                        if (root.currentView === "wired") return I18nService.tr("Manage your wired ethernet connections.")
                         return ""
                     }
                     font.pixelSize: Appearance.font.pixelSize.normal
@@ -168,11 +166,6 @@ Item {
                             id: savedViewCol
                             Layout.fillWidth: true
                             visible: root.currentView === "saved"
-                        }
-                        NetworkWiredView {
-                            id: wiredViewCol
-                            Layout.fillWidth: true
-                            visible: root.currentView === "wired"
                         }
                     }
                 } // End Flickable

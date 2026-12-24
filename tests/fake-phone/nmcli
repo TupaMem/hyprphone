@@ -42,6 +42,9 @@ case "$*" in
     "radio wifi off") change; rm -f "$F/wifi" "$F/wifi-up" ;;
     "radio wwan on") change; touch "$F/wwan" ;;
     "connection add type gsm"*) change; touch "$F/gsm" ;;
+    "-g gsm.apn connection show uuid u-gsm") cat "$F/apn" 2>/dev/null ;;
+    "connection modify uuid u-gsm gsm.apn  gsm.auto-config yes") change; rm -f "$F/apn" ;;
+    "connection modify uuid u-gsm gsm.auto-config no gsm.apn "*) change; echo "$8" > "$F/apn" ;;
     "connection modify uuid u-gsm "*) change ;;
     "connection up uuid u-gsm") change; touch "$F/gsm-up" ;;
     "connection down uuid u-gsm") change; rm -f "$F/gsm-up" ;;

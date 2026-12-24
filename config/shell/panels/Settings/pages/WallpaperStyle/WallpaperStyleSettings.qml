@@ -291,17 +291,6 @@ Flickable {
             searchEntries: [["Visualizer", ["Cava", "Audio", "Desktop Cava"]]]
         }
 
-        // Lockscreen (lazy)
-        LazySection {
-            Layout.fillWidth: true
-            visible: !root.isOnboarding
-            estimate: 400 * Appearance.effectiveScale
-            viewportY: root.contentY
-            viewportH: root.height
-            content: WsLockscreen {}
-            searchEntries: [["Lockscreen", ["Lock", "Lock Screen", "PIN", "Password"]]]
-        }
-
         // Overlay (lazy)
         LazySection {
             Layout.fillWidth: true

@@ -99,7 +99,7 @@ ColumnLayout {
 
             StyledComboBox {
                 id: transitionCombo
-                Layout.preferredWidth: 220 * Appearance.effectiveScale
+                Layout.preferredWidth: 160 * Appearance.effectiveScale
                 bgRadius: height / 2
                 model: root.transitionOptions.map(o => o.name)
                 text: Config.ready ? root.displayForValue(Config.options.appearance.background.wallpaperTransition) : "Random"
