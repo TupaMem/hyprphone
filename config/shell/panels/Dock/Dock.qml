@@ -172,6 +172,9 @@ Scope {
                     Item {
                         id: visualContainer
                         anchors.horizontalCenter: parent.horizontalCenter
+                        // hyprphone: a swipe up that starts on the dock is a gesture, not a
+                        // tap: disabling takes the finger away from the button under it
+                        enabled: !DrawerPull.appActive && !DrawerPull.active
                         width: Math.max(100 * Appearance.effectiveScale, mainRowContainer.implicitWidth + 20 * Appearance.effectiveScale)
                         height: dockWindow.dockHeight
                         scale: dockWindow.dockScale / Appearance.effectiveScale
