@@ -13,8 +13,9 @@ import "../../widgets"
  * (or brings it back), a tap beside the cards leaves.
  *
  * The swipe up from the bottom edge is this same surface: the current card starts as
- * the whole screen and follows the finger. Rest and the other cards come; flick or
- * let go high and the window is put away; let go low and it springs back.
+ * the whole screen and follows the finger. Flick and the window is put away; go
+ * slower and recents opens (at once if the finger rests); barely move and it springs
+ * back. The panel is always loaded, so no part of a gesture is lost.
  */
 Variants {
     model: Quickshell.screens
@@ -35,12 +36,24 @@ Variants {
         property real zoom: 1 / part
         property real drop: 0
         property real fade: 1
-        property bool pulling: DrawerPull.appActive
+        property bool pulling: false
         // nothing is covered before there is a picture to show instead
         property bool ready: false
         readonly property real pulled: Math.max(0, DrawerPull.startY - DrawerPull.fingerY)
         property real restY: 1
-        Timer { interval: 200; running: true; onTriggered: panel.ready = true }
+        Timer { id: cover; interval: 200; onTriggered: panel.ready = true }
+        // every opening starts from the full screen
+        onVisibleChanged: {
+            grow.stop(); homing.stop(); back.stop(); away.stop(); enter.stop(); hold.stop();
+            if (!visible) return;
+            zoom = 1 / part; drop = 0; fade = 1; leaving = false; ready = false; restY = 1;
+            cover.restart();
+            HyprlandData.updateAll();
+            Qt.callLater(settle);
+            if (!pulling) settleTo(1, 240); // zoom out of the screen
+        }
+        // the card came to rest where the finger is: recents proper
+        function expand() { release(); settleTo(1, 220); homing.restart(); }
         // a pull on an empty desktop shows nothing until it is held
         readonly property bool empty: pulling && !windows.some(w => w.workspace.id === HyprlandData.activeWorkspace?.id)
         // zoom and drop while the finger holds the card
@@ -55,6 +68,16 @@ Variants {
 
         Connections {
             target: DrawerPull
+            function onAppActiveChanged() {
+                if (!DrawerPull.appActive) return;
+                // over the drawer, a panel or recents itself, home only closes it
+                const open = GlobalStates.launcherOpen || GlobalStates.quickSettingsOpen
+                    || GlobalStates.notificationCenterOpen || GlobalStates.recentsOpen;
+                GlobalStates.closeAllPanels();
+                if (open || GlobalStates.activeScreen !== panel.modelData) return;
+                panel.pulling = true;
+                GlobalStates.recentsOpen = true;
+            }
             function onFingerYChanged() {
                 if (panel.pulling && Math.abs(DrawerPull.fingerY - panel.restY) > 0.008) {
                     panel.restY = DrawerPull.fingerY;
@@ -66,27 +89,25 @@ Variants {
                 hold.stop();
                 const up = DrawerPull.startY - y;
                 panel.release();
-                if (speed > 0.8 || (up > 0.18 && speed > -0.3)) {
+                if (speed > 0.8) {
                     // under the cover, so Hyprland's own animation is not seen
                     const w = panel.windows.filter(w => w.workspace.id === HyprlandData.activeWorkspace?.id)
                         .sort((a, b) => a.focusHistoryID - b.focusHistoryID)[0];
                     panel.leaving = true;
                     if (w) Hyprland.dispatch(HyprlandCompat.dspMoveToWsSilent("special:minimized", `address:${w.address}`));
                     away.start();
+                } else if (up > 0.08 && speed > -0.5) {
+                    panel.settleTo(1, 220);
+                    homing.restart();
                 } else back.start();
             }
         }
         property bool leaving: false
         Timer {
             id: hold
-            interval: 220
-            running: panel.pulling
+            interval: 180
             onTriggered: {
-                if (!panel.pulling) return;
-                if (panel.pulled < 0.12) { restart(); return; }
-                panel.release();
-                panel.settleTo(1, 220);
-                homing.start();
+                if (panel.pulling && panel.pulled >= 0.08) panel.expand();
             }
         }
         NumberAnimation { id: homing; target: panel; property: "drop"; to: 0; duration: 220; easing.type: Easing.OutCubic }
@@ -145,12 +166,6 @@ Variants {
             cards.positionViewAtIndex(cards.currentIndex, ListView.SnapPosition);
         }
         onWorkspacesChanged: Qt.callLater(settle)
-        Component.onCompleted: {
-            HyprlandData.updateAll();
-            Qt.callLater(settle);
-            if (!pulling) settleTo(1, 240); // zoom out of the screen
-        }
-
         MouseArea { anchors.fill: parent; onClicked: panel.close() }
 
         StyledText {
@@ -172,7 +187,7 @@ Variants {
             height: panel.height * ratio
             orientation: ListView.Horizontal
             spacing: 16
-            model: panel.workspaces
+            model: panel.visible ? panel.workspaces : [] // nothing is captured while closed
             snapMode: ListView.SnapOneItem
             highlightRangeMode: ListView.StrictlyEnforceRange
             preferredHighlightBegin: (width - cardWidth) / 2
