@@ -28,6 +28,7 @@ After install: reboot, or run `quickshell -c nandoroid` in an existing Hyprland 
 | In Recents | Tap opens, throwing a card up closes its windows, sideways scrolls |
 | Swipe up from the bottom edge on the home screen, or from anywhere on it | App drawer, moving with the finger; a rest during a swipe from the edge turns it into Recents |
 | Swipe down on the open drawer, list at its top | Closes it |
+| Swipe up from the bottom edge over an open panel | Closes the panel |
 | Swipe in from the left or right edge | Back; the arrow fills when lifting will go back, returning to the edge calls it off, a flick fires early |
 | Swipe down from the top edge | Notification center |
 | Swipe from a bottom corner, diagonally inward | Recents |
