@@ -313,23 +313,7 @@ Singleton {
         // Solid bar color (used when backgroundStyle > 0)
         property color colStatusBarSolid: m3colors.m3surfaceContainerLow
 
-        // Smart Lockscreen Text
-        property bool lockscreenDarkText: false
-        property color colLockscreenClock: root.lockM3colors.m3onSurface
         property color colLockscreenDate: Functions.ColorUtils.applyAlpha(root.lockM3colors.m3onSurfaceVariant, 0.8)
-
-        // Lockscreen Weather Text (follows adaptive/light/dark config)
-        property color colLockscreenWeatherText: {
-            if (!Config.ready || !Config.options.lock?.weather) return root.lockM3colors.m3onSurface;
-            const mode = Config.options.lock.weather.textColorMode ?? "adaptive";
-            if (mode === "dark") return "#1E1E1E";
-            if (mode === "light") return "#F5F5F5";
-            return root.lockM3colors.m3onSurface; // adaptive
-        }
-        property color colLockscreenWeatherSubtext: Functions.ColorUtils.applyAlpha(colLockscreenWeatherText, 0.8)
-
-        Behavior on colLockscreenWeatherText { ColorAnimation { duration: 300 } }
-        Behavior on colLockscreenWeatherSubtext { ColorAnimation { duration: 300 } }
 
         // Notch specific (always dark context)
         property color colNotchText: "#E2E2E2" // Modern M3 off-white
@@ -391,47 +375,6 @@ Singleton {
                 if (!isNaN(mean)) {
                     // if mean lightness > 0.6, consider the wallpaper light and use dark text
                     root.colors.statusBarDarkText = mean > 0.6;
-                }
-            }
-        }
-    }
-
-    // Process to determine the overall lightness of the lockscreen wallpaper
-    Process {
-        id: lockLightnessProc
-        property string wpPath: {
-            if (!Config.ready) return "";
-            if (Config.options.lock && Config.options.lock.useSeparateWallpaper && Config.options.lock.wallpaperPath !== "") {
-                return Config.options.lock.wallpaperPath.toString().replace("file://", "");
-            }
-            if (!Config.options.appearance || !Config.options.appearance.background) return "";
-            return Config.options.appearance.background.wallpaperPath.toString().replace("file://", "");
-        }
-        
-        command: wpPath ? ["magick", wpPath, "-gravity", "North", "-crop", "50%x30%+0+30%", "-scale", "1x1!", "-format", "%[fx:mean]", "info:"] : []
-        
-        Component.onCompleted: {
-            if (wpPath !== "") running = true;
-        }
-                
-        onWpPathChanged: {
-            if (wpPath !== "") {
-                if (running) {
-                    running = false;
-                    Qt.callLater(() => { running = true; });
-                } else {
-                    running = true;
-                }
-            }
-        }
-        
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let meanStr = this.text.trim();
-                let mean = parseFloat(meanStr);
-                if (!isNaN(mean)) {
-                    // if mean lightness > 0.55 (slightly adjusted to account for scrim), use dark text
-                    root.colors.lockscreenDarkText = mean > 0.55;
                 }
             }
         }

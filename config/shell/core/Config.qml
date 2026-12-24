@@ -541,20 +541,17 @@ property JsonObject background: JsonObject {
 
             // --- Lock ---
             property JsonObject lock: JsonObject {
-                property bool launchOnStartup: false
-                property bool useHyprlock: false
-                property string wallpaperPath: ""
-                property bool useSeparateWallpaper: false
-                property bool showCava: true
-                property real cavaOpacity: 0.15
-                property string cavaStyle: "wave" // "wave" | "bars" | "mirror" | "aurora" | "dots"
-                property real cavaSensitivity: 1 // shader styles only (0.5 - 3.0)
-                property int cavaHeight: 260 // shader styles only (120 - 600)
-                property string cavaColorSource: "theme" // "theme" | "cover"
+                property bool auto: false // when the screen turns off and at the first start
+                property string notifications: "full" // "full" | "apps" (who, not what) | "none"
                 property bool showMediaCard: true
-                property bool showWeather: true
-                property JsonObject weather: JsonObject { property string textColorMode: "adaptive" }
-                property JsonObject security: JsonObject { property bool requirePasswordToPower: true }
+                property bool letters: false // the keys that opened it last time
+                property bool useSeparateWallpaper: false
+                property string wallpaperPath: ""
+            }
+
+            // --- Screen ---
+            property JsonObject screen: JsonObject {
+                property int offAfter: 0 // seconds without a touch; 0 = never
             }
 
             // --- System ---

@@ -7,32 +7,14 @@ import QtQuick
 Singleton {
     id: root
 
-    Timer {
-        id: lockDelayTimer
-        interval: 200
-        repeat: false
-        property bool useHyprlock: false
-        onTriggered: {
-            if (useHyprlock) {
-                Quickshell.execDetached(["bash", "-c", "pidof hyprlock || hyprlock"]);
-            } else {
-                GlobalStates.screenLocked = true;
-            }
-        }
-    }
+    // the lock waits for the power menu to go
+    Timer { id: lockDelayTimer; interval: 200; onTriggered: root.lockRequested() }
+    // panels/Lock/Lock.qml locks, or says why it can't
+    signal lockRequested()
 
     function lock() {
-        if (GlobalStates.sessionOpen) {
-            lockDelayTimer.useHyprlock = Config.options.lock.useHyprlock;
-            lockDelayTimer.start();
-            return;
-        }
-
-        if (Config.options.lock.useHyprlock) {
-            Quickshell.execDetached(["bash", "-c", "pidof hyprlock || hyprlock"]);
-        } else {
-            GlobalStates.screenLocked = true;
-        }
+        if (GlobalStates.sessionOpen) lockDelayTimer.start();
+        else root.lockRequested();
     }
 
     // hyprphone: the screen goes off and eidolon-power's daemon suspends the phone later;

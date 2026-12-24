@@ -61,3 +61,4 @@ singleton Screenshot Screenshot.qml
 singleton PhoneControls PhoneControls.qml
 singleton QuickToggles QuickToggles.qml
 singleton AutoRotate AutoRotate.qml
+singleton ScreenPower ScreenPower.qml

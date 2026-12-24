@@ -288,7 +288,7 @@ Flickable {
             viewportY: root.contentY
             viewportH: root.height
             content: WsCava {}
-            searchEntries: [["Visualizer", ["Cava", "Audio", "Desktop Cava", "Lockscreen Cava"]]]
+            searchEntries: [["Visualizer", ["Cava", "Audio", "Desktop Cava"]]]
         }
 
         // Lockscreen (lazy)
@@ -299,7 +299,7 @@ Flickable {
             viewportY: root.contentY
             viewportH: root.height
             content: WsLockscreen {}
-            searchEntries: [["Lockscreen", ["Lock", "Lock Screen"]], ["Lockscreen Clock", ["Clock", "Time", "Watch", "Clock Style"]]]
+            searchEntries: [["Lockscreen", ["Lock", "Lock Screen", "PIN", "Password"]]]
         }
 
         // Overlay (lazy)

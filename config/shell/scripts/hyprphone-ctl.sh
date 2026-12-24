@@ -201,7 +201,10 @@ sleep_status() {
         *) off_because no-screen-service ;;
     esac
 }
-sleep_on() { "$SCREEN" off; }
+sleep_on() {
+    case "$(sleep_status)" in unavailable*) fail "the screen could not be turned on again" ;; esac
+    "$SCREEN" off
+}
 sleep_off() { "$SCREEN" on; }
 
 # ────────────────────────────────────────────────────────────────────────────

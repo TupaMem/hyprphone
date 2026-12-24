@@ -1,4 +1,6 @@
 singleton LockContext LockContext.qml
 Lock Lock.qml
 LockSurface LockSurface.qml
-PasswordChars PasswordChars.qml
+LockEntry LockEntry.qml
+LockKeyboard LockKeyboard.qml
+LockNotifications LockNotifications.qml

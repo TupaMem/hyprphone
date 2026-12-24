@@ -125,7 +125,8 @@ PY
     mkdir -p "$state/leds/led:torch_0" "$R/home/phone/.local/bin"
     touch "$state"/{running,wifi,wifi-up,wwan,modem,gsm,gsm-up,ap}
     echo 0 > "$state/leds/led:torch_0/brightness"; echo 500 > "$state/leds/led:torch_0/max_brightness"
-    printf '#!/bin/sh\necho "on, touch free, power key ok"\n' > "$R/home/phone/.local/bin/hyprphone-screen"
+    # going dark leaves the level file, as touch/src/screen.rs does
+    printf '#!/bin/sh\n[ "$1" != off ] || echo "panel 800" >"$XDG_RUNTIME_DIR/hyprphone-screen.level"\necho "on, touch free, power key ok"\n' > "$R/home/phone/.local/bin/hyprphone-screen"
     chmod +x "$R/home/phone/.local/bin/hyprphone-screen"
     chroot "$R" chown -R phone:phone /run/user/1000/fake-phone /home/phone/.local
 }

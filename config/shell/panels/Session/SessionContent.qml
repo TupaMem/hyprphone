@@ -15,6 +15,8 @@ Item {
     signal closed()
 
     readonly property real s: Appearance.effectiveScale
+    // on the lock screen: only what needs nobody to unlock
+    property bool locked: false
     // the action waiting for its second tap
     property string armed: ""
 
@@ -77,16 +79,17 @@ Item {
 
         GridLayout {
             Layout.fillWidth: true
-            columns: 2
+            columns: root.locked ? 3 : 2
             columnSpacing: 10 * root.s
             rowSpacing: 10 * root.s
             uniformCellWidths: true
             Repeater {
-                model: root.actions
+                model: root.locked ? root.actions.slice(1) : root.actions
                 ActionButton { Layout.fillWidth: true; implicitHeight: 104 * root.s }
             }
         }
         RowLayout {
+            visible: !root.locked
             Layout.fillWidth: true
             spacing: 10 * root.s
             uniformCellSizes: true

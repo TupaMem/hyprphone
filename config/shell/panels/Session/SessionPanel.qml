@@ -10,7 +10,7 @@ Variants {
     delegate: Loader {
         id: panelLoader
         required property var modelData
-        active: GlobalStates.sessionOpen && GlobalStates.activeScreen === modelData
+        active: GlobalStates.sessionOpen && !GlobalStates.screenLocked && GlobalStates.activeScreen === modelData
         sourceComponent: PanelWindow {
             id: sessionWindow
             screen: modelData
