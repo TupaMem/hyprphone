@@ -2,10 +2,12 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../../core"
+import "../../services"
 
 /**
  * Invisible edge strip that turns touchscreen swipes into phone actions.
- * left/right: swipe inward = Back (Escape)
+ * left/right: swipe inward = Back (Escape). With touch-shell connected BackGesture does it;
+ * the strip then only keeps the touch from the app.
  * bottom: swipe up = toggle on-screen keyboard
  * Declared in hyprphone; no-op on desktop.
  */
@@ -34,6 +36,8 @@ PanelWindow {
         right: edge !== "left"
     }
 
+    // the bottom edge is for home: taps in its corners reach the app
+    margins.bottom: edge === "bottom" ? 0 : 0.10 * modelData.width
     implicitHeight: edge === "bottom" ? thickness : modelData.height
     implicitWidth: edge === "bottom" ? modelData.width : thickness
 
@@ -62,6 +66,7 @@ PanelWindow {
             startY = mouse.y;
         }
         onReleased: (mouse) => {
+            if (DrawerPull.connected) return;
             const dx = mouse.x - startX;
             const dy = mouse.y - startY;
             if (root.edge === "left" && dx > root.threshold && Math.abs(dy) < Math.abs(dx)) {

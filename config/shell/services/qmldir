@@ -50,6 +50,7 @@ singleton GitHubService 1.0 GitHubService.qml
 singleton GlobalFocusGrab GlobalFocusGrab.qml
 singleton OnScreenKeyboard OnScreenKeyboard.qml
 singleton DrawerPull DrawerPull.qml
+singleton Tasks Tasks.qml
 singleton MobileNetwork MobileNetwork.qml
 singleton VersionService VersionService.qml
 singleton DialogService DialogService.qml

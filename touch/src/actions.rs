@@ -67,7 +67,6 @@ impl Mapper {
             // from the right half: quick settings, as on Android
             Kind::EdgeDownTop if g.dx > 0.5 && self.cmds.quick.is_some() => spawn(&self.cmds.quick),
             Kind::EdgeDownTop => spawn(&self.cmds.shade),
-            Kind::CornerLeft | Kind::CornerRight => spawn(&self.cmds.recents),
             Kind::AnchorNext => dispatch("workspace e+1"),
             Kind::AnchorPrev => dispatch("workspace e-1"),
             Kind::MagnetStart => {
@@ -91,7 +90,7 @@ impl Mapper {
             Kind::MagnetRelease => Vec::new(),
             Kind::Rescue => spawn(&self.cmds.rescue),
             // streamed to the shell by main.rs, not turned into commands here
-            Kind::BottomPull | Kind::BottomPullEnd | Kind::BottomPullCancel => Vec::new(),
+            Kind::BottomPull | Kind::TopPull | Kind::BackPull | Kind::BottomPullEnd | Kind::BottomPullCancel => Vec::new(),
         }
     }
 
@@ -105,7 +104,7 @@ mod tests {
     use super::*;
 
     fn gest(kind: Kind, t: f64, edge: Option<Edge>) -> Gesture {
-        Gesture { kind, t, dx: 0.0, dy: 0.0, edge }
+        Gesture { kind, t, dx: 0.0, dy: 0.0, side: 0.0, edge }
     }
 
     #[test]

@@ -18,6 +18,7 @@ Singleton {
     readonly property bool portrait: screenHeight >= screenWidth
 
     // Touch-first dimensions (logical px)
+    // the sides, for Back; BACK_EDGE in touch/src/gestures.rs is the same as a fraction
     readonly property real edgeWidth: 20
     readonly property int launcherColumns: 4
     readonly property real sheetCornerRadius: 28

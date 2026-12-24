@@ -326,6 +326,11 @@ Singleton {
         }
     }
 
+    // what closeAllPanels closes
+    readonly property bool anyPanelOpen: notificationCenterOpen || quickSettingsOpen || quickActionsOpen
+        || launcherOpen || spotlightOpen || dashboardOpen || sessionOpen || overviewOpen || recentsOpen
+        || mediaNotchOpen || trayOverflowOpen || accentPickerOpen
+
     function closeAllPanels() {
         notificationCenterOpen = false
         quickSettingsOpen = false

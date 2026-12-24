@@ -10,6 +10,9 @@
 //! pull up from anywhere below the top edge counts too, as in Android's launchers. The
 //! shell's app drawer follows the finger and decides itself whether it opens; with no
 //! shell listening, the swipe from the bottom edge runs TS_DRAWER as before.
+//! The other pulls end the same way: `app Y0 Y DX` from the bottom edge (home, recents, the
+//! neighbouring app; DX: sideways, fraction of the width), `top X0 Y0 Y` (the shades) and
+//! `back SIDE DX Y` (SIDE 0 left, 1 right; DX: inward).
 //! `touch-shell --replay FILE` plays recorded touches instead of the touchscreen.
 use std::env;
 use std::io::{self, Read, Write};
@@ -170,17 +173,19 @@ fn note_keyboard_touch(y_frac: f64) {
 enum Pull {
     Undecided,
     Window,   // from the bottom edge with a window focused, no shell: the swipe minimises it
-    App,      // the same with a shell: it follows the finger and decides itself
+    App,      // the shell follows the finger and decides itself: home, shades, Back
     Streamed, // the shell follows the finger and opens the drawer itself
     Unheard,  // from the bottom edge, no shell listening: the swipe runs TS_DRAWER
     Ignored,  // from the middle of the screen over a window, or with no shell: the app's
 }
 
-/// Whether a window has focus, or None when Hyprland could not be asked.
-fn focused_window() -> Option<bool> {
-    let reply = hypr_request("j/activewindow").ok()?;
+/// Whether the workspace on screen has windows, or None when Hyprland could not be asked.
+/// Not the focus: after one of two windows closes nothing is focused, and a scroll in the
+/// other one must not pull the drawer.
+fn window_on_screen() -> Option<bool> {
+    let reply = hypr_request("j/activeworkspace").ok()?;
     let v: serde_json::Value = serde_json::from_str(&reply).ok()?;
-    Some(v["address"].as_str().is_some_and(|a| a != "0x0" && !a.is_empty()))
+    v["windows"].as_u64().map(|n| n > 0)
 }
 
 struct Session {
@@ -207,7 +212,7 @@ impl Session {
     fn decide(&mut self, from_y: f64) {
         let bottom = from_y >= self.bottom_from;
         let t0 = Instant::now();
-        let focus = focused_window();
+        let focus = window_on_screen();
         let took = t0.elapsed().as_millis();
         let listening = self.stream.listening();
         // The bottom edge is for home only; the drawer is pulled from above it.
@@ -222,7 +227,7 @@ impl Session {
         };
         // one line per pull, so `journalctl --user -u hyprphone-touch` shows which way it went
         eprintln!(
-            "touch-shell: pull from the {} ({:.2} of the height): {:?} (window focused: {}, {took} ms; shell listening: {listening})",
+            "touch-shell: pull from the {} ({:.2} of the height): {:?} (window on screen: {}, {took} ms; shell listening: {listening})",
             if bottom { "bottom edge" } else { "middle" },
             from_y,
             self.pull,
@@ -239,7 +244,21 @@ impl Session {
                 if self.pull == Pull::Streamed {
                     self.stream.send(&format!("pull {:.4} {:.4}", g.dx, g.dy));
                 } else if self.pull == Pull::App {
-                    self.stream.send(&format!("app {:.4} {:.4}", g.dx, g.dy));
+                    self.stream.send(&format!("app {:.4} {:.4} {:.4}", g.dx, g.dy, g.side));
+                }
+                return;
+            }
+            Kind::TopPull | Kind::BackPull => {
+                if self.pull == Pull::Undecided {
+                    self.pull = if self.stream.listening() { Pull::App } else { Pull::Ignored };
+                }
+                if self.pull == Pull::App {
+                    let line = if g.kind == Kind::TopPull {
+                        format!("top {:.4} {:.4} {:.4}", g.side, g.dx, g.dy)
+                    } else {
+                        format!("back {:.0} {:.4} {:.4}", g.side, g.dx, g.dy)
+                    };
+                    self.stream.send(&line);
                 }
                 return;
             }
@@ -257,8 +276,8 @@ impl Session {
                 self.pull = Pull::Undecided;
                 return;
             }
-            // the drawer already followed the finger and decided
-            Kind::EdgeUpBottom | Kind::EdgeHoldBottom if matches!(self.pull, Pull::Streamed | Pull::App) => return,
+            // the shell already followed the finger and decided
+            Kind::EdgeUpBottom | Kind::EdgeHoldBottom | Kind::EdgeDownTop | Kind::AnchorNext | Kind::AnchorPrev if matches!(self.pull, Pull::Streamed | Pull::App) => return,
             _ => {}
         }
         // the focus query is an IPC round trip: only the bottom edge needs it

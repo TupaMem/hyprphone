@@ -3,58 +3,79 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../core"
 
-// hyprphone: a swipe up on an empty desktop, streamed by the touch-shell daemon
-// (touch/src/main.rs) over $XDG_RUNTIME_DIR/hyprphone-touch.sock. While `active`, the app
-// drawer follows how far the finger has travelled from `startY`; on release it opens or
-// falls back by the finger's speed and position, as in Android's launchers.
+// hyprphone: the finger, streamed by the touch-shell daemon (touch/src/main.rs) over
+// $XDG_RUNTIME_DIR/hyprphone-touch.sock. One pull at a time:
+//   pull  up on an empty desktop: the app drawer (Launcher.qml)
+//   app   from the bottom edge: home, recents, the neighbouring app (Recents.qml)
+//   top   down from the status bar: the shades (ShadeFollow.qml)
+//   back  inward from a side (BackGesture.qml)
+// What follows it decides on release by the finger's speed and position, as in Android.
 Singleton {
     id: root
 
-    // true while a finger pulls the drawer up
-    property bool active: false
+    property string kind: "" // the pull going on, "" none
+    readonly property bool active: kind === "pull"
+    readonly property bool appActive: kind === "app"
     // where the finger came down and where it is, as fractions of the screen: 0 top, 1 bottom
     property real startY: 1
     property real fingerY: 1
+    // app: how far sideways; back: how far inward; fractions of the width
+    property real travelX: 0
+    // top: where it started across the screen; back: 0 left side, 1 right side
+    property real side: 0
     // whether the shell hears touch-shell; without it a swipe falls back to the old toggle
     readonly property bool connected: sock.connected
-    // the finger lifted at `y` moving up at `speed` screens per second (down is negative)
+
+    // the finger lifted at `y` moving up at `speed` screens per second (down is negative);
+    // sent while `kind` still holds, so what follows goes on from where it is
     signal released(real y, real speed)
-    // the same pull over a window (AppPull.qml); it uses startY and fingerY too
-    property bool appActive: false
     signal appReleased(real y, real speed)
+    signal topReleased(real y, real speed)
+    signal backReleased(real travel)
 
     function frac(v: string, fallback: real): real {
         const f = parseFloat(v);
-        return isNaN(f) ? fallback : Math.max(0, Math.min(1, f));
+        return isNaN(f) ? fallback : Math.max(-1, Math.min(1, f));
+    }
+
+    function end(y: real, speed: real): void {
+        const k = root.kind;
+        if (k === "pull") root.released(y, speed);
+        else if (k === "app") root.appReleased(y, speed);
+        else if (k === "top") root.topReleased(y, speed);
+        else if (k === "back") root.backReleased(root.travelX);
+        root.kind = "";
     }
 
     function handle(line: string): void {
         const p = line.trim().split(" ");
-        if (p[0] === "app" && p.length >= 3) {
-            if (!root.appActive) root.startY = root.frac(p[1], 1);
-            root.fingerY = root.frac(p[2], 1);
-            root.appActive = true;
-        } else if (root.appActive && (p[0] === "release" || p[0] === "cancel")) {
+        if (p[0] === "release") {
             const v = parseFloat(p[2]);
-            if (p[0] === "release") root.appReleased(root.frac(p[1], 1), isNaN(v) ? 0 : v);
-            else root.appReleased(1, -1);
-            root.appActive = false;
-        } else if (p[0] === "pull" && p.length >= 2) {
-            // `pull Y0 Y`; an older touch-shell sends `pull Y` from the bottom edge
-            const y = root.frac(p[p.length - 1], 1);
-            if (!root.active) root.startY = p.length >= 3 ? root.frac(p[1], 1) : 1;
-            root.fingerY = y;
-            root.active = true;
-        } else if (p[0] === "release" && p.length >= 3) {
-            const v = parseFloat(p[2]);
-            // released first: an opening drawer goes straight from the finger to open
-            root.released(root.frac(p[1], 1), isNaN(v) ? 0 : v);
-            root.active = false;
-        } else if (p[0] === "cancel") {
-            root.released(1, -1);
-            root.active = false;
+            root.end(root.frac(p[1], 1), isNaN(v) ? 0 : v);
+            return;
         }
+        if (p[0] === "cancel") {
+            root.travelX = 0;
+            root.end(root.kind === "top" ? 0 : 1, root.kind === "top" ? 1 : -1);
+            return;
+        }
+        // nothing moves behind the lock screen
+        if (GlobalStates.screenLocked) { root.kind = ""; return; }
+        const n = i => root.frac(p[i], 0);
+        if (p[0] === "pull") {
+            // a scroll in a panel on an empty desktop is the panel's
+            if (!root.active && GlobalStates.anyPanelOpen) return;
+            root.startY = n(1); root.fingerY = n(2);
+        } else if (p[0] === "app") {
+            root.startY = n(1); root.fingerY = n(2); root.travelX = n(3);
+        } else if (p[0] === "top") {
+            root.side = n(1); root.startY = n(2); root.fingerY = n(3);
+        } else if (p[0] === "back") {
+            root.side = n(1); root.travelX = n(2); root.fingerY = n(3);
+        } else return;
+        root.kind = p[0];
     }
 
     Socket {
@@ -65,8 +86,8 @@ Singleton {
             onRead: line => root.handle(line)
         }
         onConnectedChanged: {
-            console.info("hyprphone: drawer stream", connected ? "connected" : "lost");
-            if (!connected && root.active) root.handle("cancel");
+            console.info("hyprphone: touch stream", connected ? "connected" : "lost");
+            if (!connected) root.handle("cancel");
         }
     }
 

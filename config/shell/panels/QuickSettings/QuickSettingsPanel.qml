@@ -17,7 +17,7 @@ Variants {
     readonly property bool isActive: GlobalStates.activeScreen === modelData
     readonly property bool isOpen: GlobalStates.quickSettingsOpen && isActive
 
-    visible: isOpen || closeTimer.running
+    visible: isOpen || closeTimer.running || follow.moving
 
     // No exclusiveZone here: setting it switches Quickshell back to
     // ExclusionMode.Normal, which pushed the sheet below the status bar and
@@ -28,7 +28,7 @@ Variants {
     // sheet slides behind the transparent bar instead of over it. Top layers sit
     // under fullscreen windows, so keep Overlay there.
     readonly property bool behindBar: PhoneConfig.enabled && !HyprlandData.fullscreenActive
-    WlrLayershell.layer: isOpen || closeTimer.running
+    WlrLayershell.layer: isOpen || closeTimer.running || follow.moving
       ? (behindBar ? WlrLayer.Top : WlrLayer.Overlay)
       : WlrLayer.Background
     WlrLayershell.keyboardFocus: isOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -75,12 +75,17 @@ Variants {
       }
     }
 
-    MouseArea {
+    ShadeFollow {
+      id: follow
       anchors.top: qsContent.bottom
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: parent.bottom
-      onClicked: if (panelWindow.isOpen) GlobalFocusGrab.dismiss()
+      sheet: qsContent
+      isOpen: panelWindow.isOpen
+      rightHalf: true
+      onOpened: { GlobalStates.closeAllPanels(); GlobalStates.quickSettingsOpen = true; }
+      onDismissed: GlobalFocusGrab.dismiss()
     }
 
     QuickSettingsContent {
@@ -94,13 +99,10 @@ Variants {
       transform: Translate {
         id: qsSlide
         x: 0
-        y: panelWindow.isOpen ? 0 : -qsContent.height - qsContent.y - 40 * Appearance.effectiveScale
-        Behavior on y {
-          NumberAnimation { duration: 280; easing.bezierCurve: Appearance.animationCurves.standard }
-        }
+        y: follow.offset
       }
 
-      opacity: panelWindow.isOpen ? 1 : 0
+      opacity: panelWindow.isOpen || follow.dragging ? 1 : 0
       Behavior on opacity { NumberAnimation { duration: 280 } }
 
       onClosed: {
