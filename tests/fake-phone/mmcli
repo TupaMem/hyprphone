@@ -1,0 +1,16 @@
+#!/bin/sh
+# Stand-in for ModemManager's mmcli; see nmcli next to it. $FAKE/no-sim: no card.
+F="${FAKE:-/tmp/fake-phone}"
+[ -e "$F/modem" ] || { echo "No modems were found"; exit 0; }
+case "$*" in
+    -L) echo "    /org/freedesktop/ModemManager1/Modem/0 [QUALCOMM] SM8750" ;;
+    "-m 0 -K")
+        if [ -e "$F/no-sim" ]; then
+            printf '%s\n' "modem.generic.state                : failed" "modem.generic.state-failed-reason  : sim-missing" "modem.generic.sim                  : --"
+        else
+            printf '%s\n' "modem.generic.state                  : registered" "modem.generic.state-failed-reason    : --" \
+                "modem.generic.sim                    : /org/freedesktop/ModemManager1/SIM/0" \
+                "modem.generic.access-technologies.value[1] : lte" "modem.generic.signal-quality.value   : 80" \
+                "modem.3gpp.operator-name             : Example" "modem.3gpp.registration-state        : home"
+        fi ;;
+esac

@@ -57,7 +57,6 @@ Singleton {
     
     function closeAll() {
         GlobalStates.launcherOpen = false;
-        GlobalStates.spotlightOpen = false;
     }
 
     // ── Fuzzy helpers: typo-tolerant (fzy-style sequential + levenshtein ≤2) ──
@@ -169,15 +168,14 @@ Singleton {
         { name: "Power Off", subtitle: "Session Action", id: "cmd-poweroff", icon: "power_settings_new", isPlugin: true, emoji: "", execute: () => { Session.poweroff(); root.closeAll(); } },
         { name: "Log Out", subtitle: "Exit Hyprland", id: "cmd-logout", icon: "logout", isPlugin: true, emoji: "", execute: () => { Session.logout(); root.closeAll(); } },
         { name: "Suspend", subtitle: "Session Action", id: "cmd-suspend", icon: "bedtime", isPlugin: true, emoji: "", execute: () => { Session.suspend(); root.closeAll(); } },
-        { name: "Hibernate", subtitle: "Session Action", id: "cmd-hibernate", icon: "save", isPlugin: true, emoji: "", execute: () => { Session.hibernate(); root.closeAll(); } },
-        { name: "Open Dashboard", subtitle: "Shell Interface", id: "cmd-dashboard", icon: "dashboard", isPlugin: true, emoji: "", execute: () => { GlobalStates.dashboardOpen = true; root.closeAll(); } },
+        { name: "Hibernate", subtitle: "Session Action", id: "cmd-hibernate", icon: "save", isPlugin: true, emoji: "", available: !PhoneConfig.enabled, execute: () => { Session.hibernate(); root.closeAll(); } },
+        { name: "Clock and Calendar", subtitle: "Shell Interface", id: "cmd-dashboard", icon: "calendar_clock", isPlugin: true, emoji: "", execute: () => { GlobalStates.dashboardOpen = true; root.closeAll(); } },
         { name: "Open Settings", subtitle: "Shell Interface", id: "cmd-settings", icon: "settings", isPlugin: true, emoji: "", execute: () => { GlobalStates.settingsOpen = true; root.closeAll(); } },
         { name: "System Monitor", subtitle: "Shell Interface", id: "cmd-monitor", icon: "monitoring", isPlugin: true, emoji: "", execute: () => { GlobalStates.systemMonitorOpen = true; root.closeAll(); } },
         { name: "Workspace Overview", subtitle: "Shell Interface", id: "cmd-overview", icon: "grid_view", isPlugin: true, emoji: "", execute: () => { GlobalStates.overviewOpen = true; root.closeAll(); } },
-        { name: "Customize", subtitle: "Shell Interface", id: "cmd-wallpaper", icon: "palette", isPlugin: true, emoji: "", execute: () => { GlobalStates.settingsPageIndex = 4; GlobalStates.settingsOpen = true; root.closeAll(); } },
-        { name: "Bluetooth Settings", subtitle: "Shell Interface", id: "cmd-bluetooth", icon: "bluetooth", isPlugin: true, emoji: "", execute: () => { GlobalStates.settingsPageIndex = 1; GlobalStates.settingsOpen = true; root.closeAll(); } },
-        { name: "Network Settings", subtitle: "Shell Interface", id: "cmd-network", icon: "wifi", isPlugin: true, emoji: "", execute: () => { GlobalStates.settingsPageIndex = 0; GlobalStates.settingsOpen = true; root.closeAll(); } },
-        { name: "Quick Actions", subtitle: "Tools Menu", id: "cmd-tools", icon: "construction", isPlugin: true, emoji: "", execute: () => { GlobalStates.quickActionsOpen = true; root.closeAll(); } },
+        { name: "Customize", subtitle: "Shell Interface", id: "cmd-wallpaper", icon: "palette", isPlugin: true, emoji: "", execute: () => { SettingsPages.open("customize", ""); root.closeAll(); } },
+        { name: "Bluetooth Settings", subtitle: "Shell Interface", id: "cmd-bluetooth", icon: "bluetooth", isPlugin: true, emoji: "", execute: () => { SettingsPages.open("bluetooth", ""); root.closeAll(); } },
+        { name: "Network Settings", subtitle: "Shell Interface", id: "cmd-network", icon: "wifi", isPlugin: true, emoji: "", execute: () => { SettingsPages.open("network", ""); root.closeAll(); } },
         { name: (Config.ready && Config.options.appearance.background.darkmode) ? "Disable Dark Mode" : "Enable Dark Mode", subtitle: "Appearance", id: "cmd-dark", icon: "dark_mode", isPlugin: true, emoji: "", keywords: ["dark mode","light mode","theme","appearance"], execute: () => { Wallpapers.toggleDarkMode(); root.closeAll(); } },
         { name: (Config.ready && Config.options.quickSettings.caffeineActive) ? "Disable Keep Awake" : "Enable Keep Awake", subtitle: "System", id: "cmd-caffeine", icon: "coffee", isPlugin: true, emoji: "", keywords: ["keep awake","caffeine","prevent sleep","stay awake"], execute: () => { Config.options.quickSettings.caffeineActive = !Config.options.quickSettings.caffeineActive; root.closeAll(); } },
         { name: Notifications.mode === 2 ? "Disable Do Not Disturb" : "Enable Do Not Disturb", subtitle: "Notifications", id: "cmd-dnd", icon: "notifications_paused", isPlugin: true, emoji: "", keywords: ["do not disturb","dnd","notifications","silent"], execute: () => { Notifications.mode = Notifications.mode === 2 ? 0 : 2; root.closeAll(); } },
@@ -559,7 +557,7 @@ Singleton {
     Timer {
         id: cliphistTimer
         interval: 2500
-        running: GlobalStates.launcherOpen || GlobalStates.spotlightOpen
+        running: GlobalStates.launcherOpen
         repeat: true
         onTriggered: {
             if (deleteRefreshTimer.running || deleteRetryTimer.running) return;
@@ -687,12 +685,6 @@ Singleton {
         target: GlobalStates
         function onLauncherOpenChanged() {
             if (GlobalStates.launcherOpen) {
-                if (allApps.length === 0) triggerUpdate();
-                cliphistProc.running = true;
-            }
-        }
-        function onSpotlightOpenChanged() {
-            if (GlobalStates.spotlightOpen) {
                 if (allApps.length === 0) triggerUpdate();
                 cliphistProc.running = true;
             }

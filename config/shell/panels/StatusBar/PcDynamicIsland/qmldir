@@ -5,5 +5,4 @@ PcDiNotifs PcDiNotifs.qml
 PcDiOsd PcDiOsd.qml
 PcDiStopwatch PcDiStopwatch.qml
 PcDiTimer PcDiTimer.qml
-PcDiTimers PcDiTimers.qml
 PcDynamicIsland PcDynamicIsland.qml

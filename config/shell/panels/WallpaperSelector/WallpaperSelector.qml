@@ -1,50 +1,26 @@
-import "../../core"
-import "../../services"
-import "../../widgets"
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
-import Quickshell.Hyprland
+import "../../core"
+import "../../widgets/phone"
 
+/** Wallpapers for the desktop and the lock screen, as a sheet over the whole screen. */
 Variants {
-    id: root
     model: Quickshell.screens
 
-    Loader {
-        id: panelLoader
-        required property var modelData
-        active: GlobalStates.wallpaperSelectorOpen
-        sourceComponent: PanelWindow {
-            id: panelWindow
-            screen: modelData
-            exclusiveZone: 0
-            WlrLayershell.namespace: "nandoroid:wallpaperselector"
-            WlrLayershell.layer: WlrLayer.Top
-            WlrLayershell.keyboardFocus: content.pickerActive ? WlrKeyboardFocus.None : WlrKeyboardFocus.OnDemand
-            color: "transparent"
+    TopSheet {
+        id: sheet
+        name: "wallpaperselector"
+        open: GlobalStates.wallpaperSelectorOpen && GlobalStates.activeScreen === modelData
+        contentHeight: roomHeight
+        onDismissed: GlobalStates.wallpaperSelectorOpen = false
 
-            anchors {
-                top: true
-                bottom: true
-                left: true
-                right: true
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                onClicked: GlobalStates.wallpaperSelectorOpen = false
-            }
-
-            mask: Region {
-                item: content
-            }
-
-            WallpaperSelectorContent {
-                id: content
-                anchors.centerIn: parent
-                onClosed: {
-                    GlobalStates.wallpaperSelectorOpen = false;
-                }
+        // made on demand: the previews are not worth keeping
+        Loader {
+            anchors.fill: parent
+            active: sheet.visible
+            focus: true
+            sourceComponent: WallpaperSelectorContent {
+                onClosed: GlobalStates.wallpaperSelectorOpen = false
             }
         }
     }

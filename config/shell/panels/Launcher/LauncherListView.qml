@@ -34,7 +34,6 @@ RippleButton {
             result.execute();
             if (!result.keepOpen) {
                 GlobalStates.launcherOpen = false;
-                GlobalStates.spotlightOpen = false;
             }
         }
     }

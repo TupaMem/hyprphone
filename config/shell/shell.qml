@@ -10,7 +10,6 @@ import "panels/StatusBar"
 import "panels/Dashboard"
 import "panels/NotificationCenter"
 import "panels/QuickSettings"
-import "panels/QuickActions"
 import "panels/WallpaperSelector"
 import "panels/Background"
 import "panels/NotificationPopup"
@@ -79,11 +78,10 @@ ShellRoot {
     // ── Phase 3: Popups ──
     NotificationPopup {}
 
-    // ── Phase 4: Floating Panels (Dashboard, NotificationCenter, QuickSettings, QuickActions) ──
+    // ── Phase 4: Floating Panels (Dashboard, NotificationCenter, QuickSettings) ──
     NotificationCenterPanel {}
     QuickSettingsPanel {}
     DashboardPanel {}
-    QuickActionsPanel {}
 
     // ── Phase 5: Popup closer (bridges closePopups signal to panel states) ──
     Connections {
@@ -93,12 +91,12 @@ ShellRoot {
             GlobalStates.quickSettingsOpen = false;
             GlobalStates.quickSettingsEditMode = false;
             GlobalStates.dashboardOpen = false;
-            GlobalStates.quickActionsOpen = false;
+            GlobalStates.wallpaperSelectorOpen = false;
         }
     }
 
     // ── Phase 6: Wallpaper Selector & Screen Decor ──
-    Loader { active: Config.ready && Config.options.system ? (Config.options.system.unloadInactivePanels ? GlobalStates.wallpaperSelectorOpen : true) : true; asynchronous: false; sourceComponent: WallpaperSelector {} }
+    WallpaperSelector {}
     ScreenCorners {}
 
     IpcHandler {
@@ -137,14 +135,8 @@ ShellRoot {
     EdgeGestures {}
 
     // ── Phase 9: Launcher & Overview ──
-    // Launchers stay always-loaded (exempt from the memory saver): LauncherSearch
-    // seeds its prefix through GlobalStates.initialSpotlightQuery when spotlight
-    // opens, so an on-demand loader would miss that state change and break the
-    // shortcuts that open a prefix directly (emoji, files, command, tools, clipboard).
     Launcher {}
     Loader { active: Config.ready && Config.options.system ? (Config.options.system.unloadInactivePanels ? GlobalStates.overviewOpen : true) : true; asynchronous: false; sourceComponent: OverviewPopup {} }
-
-    SpotlightLauncher {}
 
     // ── Phase 10: Settings ──
     Loader {
@@ -181,23 +173,6 @@ ShellRoot {
         function toggle() { GlobalStates.launcherOpen = !GlobalStates.launcherOpen }
     }
 
-    IpcHandler {
-        target: "spotlight"
-        function open() { 
-            GlobalStates.initialSpotlightQuery = ""; 
-            GlobalStates.spotlightOpen = true 
-        }
-        function close() { GlobalStates.spotlightOpen = false }
-        function toggle() { 
-            GlobalStates.initialSpotlightQuery = ""; 
-            GlobalStates.spotlightOpen = !GlobalStates.spotlightOpen 
-        }
-
-        function browse_avatar() {
-            avatarPickerProc.running = true;
-        }
-    }
-
     Process {
         id: avatarPickerProc
         command: ["zenity", "--file-selection", "--title=Select Avatar", "--file-filter=Images | *.png *.jpg *.jpeg *.webp *.svg", "--modal"]
@@ -225,6 +200,7 @@ ShellRoot {
         function open_direct() { GlobalStates.settingsOpen = true }
         function close() { GlobalStates.settingsOpen = false }
         function toggle() { GlobalStates.activateSettings() }
+        function browse_avatar() { avatarPickerProc.running = true }
     }
 
     IpcHandler {
@@ -232,6 +208,12 @@ ShellRoot {
         function open() { GlobalStates.notificationCenterOpen = true }
         function close() { GlobalStates.notificationCenterOpen = false }
         function toggle() { GlobalStates.notificationCenterOpen = !GlobalStates.notificationCenterOpen }
+    }
+
+    // for touch-shell: a pull from the top edge, x from 0 (left) to 1 (right)
+    IpcHandler {
+        target: "shade"
+        function pull(x: real): void { GlobalStates.pullShade(x) }
     }
 
     IpcHandler {
@@ -242,18 +224,6 @@ ShellRoot {
     }
 
     IpcHandler {
-        target: "quickactions"
-        function open() { GlobalStates.quickActionsOpen = true }
-        function close() { GlobalStates.quickActionsOpen = false }
-        function toggle() { GlobalStates.quickActionsOpen = !GlobalStates.quickActionsOpen }
-    }
-
-    GlobalShortcut {
-        name: "quickActions"
-        description: "Toggles the quick actions panel"
-        onPressed: GlobalStates.quickActionsOpen = !GlobalStates.quickActionsOpen
-    }
-
     Recents {}
     BackGesture {}
 
@@ -278,70 +248,11 @@ ShellRoot {
         function toggle() { GlobalStates.dashboardOpen = !GlobalStates.dashboardOpen }
     }
 
-    // ==========================================
-    // Native Wayland Global Shortcuts
-    // ==========================================
-    GlobalShortcut {
-        name: "spotlightEmoji"
-        description: "Open Spotlight in Emoji mode"
-        onPressed: {
-            GlobalStates.initialSpotlightQuery = ":"
-            GlobalStates.spotlightOpen = true
-        }
-    }
-
-    GlobalShortcut {
-        name: "spotlightFiles"
-        description: "Open Spotlight in File search mode"
-        onPressed: {
-            GlobalStates.initialSpotlightQuery = "/"
-            GlobalStates.spotlightOpen = true
-        }
-    }
-
-    GlobalShortcut {
-        name: "spotlightCommand"
-        description: "Open Spotlight in Command mode"
-        onPressed: {
-            GlobalStates.initialSpotlightQuery = ">"
-            GlobalStates.spotlightOpen = true
-        }
-    }
-
-    GlobalShortcut {
-        name: "spotlightTools"
-        description: "Open Spotlight in Tools mode"
-        onPressed: {
-            GlobalStates.initialSpotlightQuery = "."
-            GlobalStates.spotlightOpen = true
-        }
-    }
-
-    GlobalShortcut {
-        name: "spotlightClipboard"
-        description: "Open Spotlight in Clipboard mode"
-        onPressed: {
-            GlobalStates.initialSpotlightQuery = ";"
-            GlobalStates.spotlightOpen = true
-        }
-    }
-
     IpcHandler {
         target: "session"
         function open() { GlobalStates.sessionOpen = true }
         function close() { GlobalStates.sessionOpen = false }
         function toggle() { GlobalStates.sessionOpen = !GlobalStates.sessionOpen }
-    }
-
-    IpcHandler {
-        target: "pomodoro"
-        function start() { PomodoroService.start() }
-        function pause() { PomodoroService.pause() }
-        function stop() { PomodoroService.stop() }
-        function reset() { 
-            PomodoroService.reset();
-            PomodoroService.rotations = 0;
-        }
     }
 
     IpcHandler {

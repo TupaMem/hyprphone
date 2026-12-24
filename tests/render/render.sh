@@ -16,11 +16,14 @@
 #   sudo tests/render/render.sh start          # sway + shell from this checkout
 #   sudo tests/render/render.sh shot NAME SCENE...   # e.g. shot after settings3 monitor0 dashboard session
 #   sudo tests/render/render.sh ipc TARGET FN  # any `quickshell ipc call`
+#   sudo tests/render/render.sh run CMD...     # e.g. run notify-send Hello, run player.py
 #
 # Scenes: home, settings (category list), settingsN (page N, 0-9), monitorN,
 # about-main / about-update / about-dependency / about-credits,
 # wallpaper, and any IPC target with open/close (dashboard, session,
-# launcher, quicksettings, notifications, overview, quickactions, spotlight).
+# launcher, quicksettings, notifications, overview).
+# FAKE_PHONE=1 puts tests/fake-phone (nmcli, mmcli...) in front of the real tools, so the
+# quick settings show a phone with a SIM, Wi-Fi and a flashlight instead of a bare chroot.
 # Shots land in $OUT (default ./render-shots).
 set -euo pipefail
 
@@ -32,7 +35,10 @@ MIRROR="${MIRROR:-http://archive.ubuntu.com/ubuntu}"
 QS_REPO="${QS_REPO:-https://github.com/quickshell-mirror/quickshell}"
 BAR=47   # status bar height in logical px (48 * effectiveScale)
 
-in_root() { chroot "$R" runuser -u phone -- env LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/user/1000 HOME=/home/phone \
+FAKE_PATH=""; [ "${FAKE_PHONE:-0}" = 1 ] && FAKE_PATH=/opt/fake-phone:
+
+in_root() { chroot "$R" runuser -u phone -- env LANG=C.UTF-8 PATH="$FAKE_PATH/usr/bin:/bin" \
+    DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus FAKE=/run/user/1000/fake-phone HYPRPHONE_LEDS_DIR=/run/user/1000/fake-phone/leds XDG_RUNTIME_DIR=/run/user/1000 HOME=/home/phone \
     WAYLAND_DISPLAY=wayland-1 QT_QPA_PLATFORM=wayland LIBGL_ALWAYS_SOFTWARE=1 "$@"; }
 
 mounts() {
@@ -57,7 +63,8 @@ setup() {
         qml6-module-qtquick-controls qml6-module-qtquick-window qml6-module-qt-labs-folderlistmodel qml6-module-qtcore \
         qml6-module-qtqml-workerscript qml6-module-qtquick-templates qml6-module-qtmultimedia \
         libwayland-dev wayland-protocols libdrm-dev libgbm-dev libcli11-dev libpipewire-0.3-dev libpam0g-dev \
-        libpolkit-agent-1-dev libpolkit-gobject-1-dev libglib2.0-dev libxkbcommon-dev libvulkan-dev glslang-tools spirv-tools libunwind-dev'
+        libpolkit-agent-1-dev libpolkit-gobject-1-dev libglib2.0-dev libxkbcommon-dev libvulkan-dev glslang-tools spirv-tools libunwind-dev \
+        dbus python3-dbus python3-gi libnotify-bin'
     if [ ! -x "$R/usr/bin/quickshell" ]; then
         [ -d "$R/opt/quickshell" ] || git clone --depth 1 "$QS_REPO" "$R/opt/quickshell"
         chroot "$R" bash -c 'cd /opt/quickshell && cmake -GNinja -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo \
@@ -112,11 +119,23 @@ s = s.replace(anchor, '''    IpcHandler {
 open(p, 'w').write(s)
 PY
     chroot "$R" chown -R phone:phone /home/phone
+    [ -n "$FAKE_PATH" ] || return 0
+    local state="$R/run/user/1000/fake-phone"
+    rm -rf "$R/opt/fake-phone" "$state"; cp -r "$REPO/tests/fake-phone" "$R/opt/fake-phone"
+    mkdir -p "$state/leds/led:torch_0" "$R/home/phone/.local/bin"
+    touch "$state"/{running,wifi,wifi-up,wwan,modem,gsm,gsm-up,ap}
+    echo 0 > "$state/leds/led:torch_0/brightness"; echo 500 > "$state/leds/led:torch_0/max_brightness"
+    # going dark leaves the level file, as touch/src/screen.rs does
+    printf '#!/bin/sh\n[ "$1" != off ] || echo "panel 800" >"$XDG_RUNTIME_DIR/hyprphone-screen.level"\necho "on, touch free, power key ok"\n' > "$R/home/phone/.local/bin/hyprphone-screen"
+    chmod +x "$R/home/phone/.local/bin/hyprphone-screen"
+    chroot "$R" chown -R phone:phone /run/user/1000/fake-phone /home/phone/.local
 }
 
 start() {
     mounts
     deploy
+    # a session bus, for notifications (notify-send) and players (fake-phone/player.py)
+    in_root bash -c 'pgrep -x dbus-daemon >/dev/null || { rm -f /run/user/1000/bus; dbus-daemon --session --address=$DBUS_SESSION_BUS_ADDRESS --fork --nopidfile; }' || true
     in_root bash -c 'pkill -x quickshell; pkill -x sway; sleep 1; cd ~
         WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 nohup sway > /tmp/sway.log 2>&1 &
         sleep 4; nohup quickshell -c nandoroid > /tmp/qs.log 2>&1 & sleep 12' || true
@@ -158,5 +177,6 @@ case "${1:-}" in
     start) start ;;
     shot) shift; shot "$@" ;;
     ipc) shift; ipc "$@" ;;
+    run) shift; in_root "$@" ;;
     *) sed -n '2,25p' "$0"; exit 1 ;;
 esac

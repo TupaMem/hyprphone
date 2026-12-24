@@ -43,6 +43,8 @@ Scope {
 
     function triggerOsd() {
         if (!root.ready) return;
+        // the panel has the sliders and tiles that cause this in plain sight
+        if (GlobalStates.quickSettingsOpen) return;
         // Bridge to PcIsland when active, otherwise float. Bridging also
         // covers lockscreen since the lock pill renders the island OSD.
         if (root.isPcIslandActive && !root.hasFullscreen) {
@@ -161,16 +163,17 @@ Scope {
             id: osdRoot
             color: "transparent"
 
-            // While locked, show at the top (below the lock statusbar) so it
-            // doesn't overlap the lock screen's bottom island.
+            // Below the status bar on a phone, whose bottom belongs to the on-screen
+            // keyboard, and while locked, where the bottom has the lock screen's island.
+            readonly property bool atTop: PhoneConfig.enabled || GlobalStates.screenLocked
             anchors {
-                bottom: !GlobalStates.screenLocked
-                top: GlobalStates.screenLocked
+                bottom: !atTop
+                top: atTop
             }
-            
+
             margins {
-                bottom: GlobalStates.screenLocked ? 0 : 80 * Appearance.effectiveScale // Android 16 style bottom margin (elevated)
-                top: GlobalStates.screenLocked ? Appearance.sizes.statusBarHeightCurrent + 12 * Appearance.effectiveScale : 0
+                bottom: atTop ? 0 : 80 * Appearance.effectiveScale // Android 16 style bottom margin (elevated)
+                top: atTop ? Appearance.sizes.statusBarHeightCurrent + 12 * Appearance.effectiveScale : 0
             }
 
             // Sync screen with Hyprland focus

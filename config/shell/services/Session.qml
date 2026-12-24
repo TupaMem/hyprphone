@@ -7,40 +7,32 @@ import QtQuick
 Singleton {
     id: root
 
-    Timer {
-        id: lockDelayTimer
-        interval: 200
-        repeat: false
-        property bool useHyprlock: false
-        onTriggered: {
-            if (useHyprlock) {
-                Quickshell.execDetached(["bash", "-c", "pidof hyprlock || hyprlock"]);
-            } else {
-                GlobalStates.screenLocked = true;
-            }
-        }
-    }
+    // the lock waits for the power menu to go
+    Timer { id: lockDelayTimer; interval: 200; onTriggered: root.lockRequested() }
+    // panels/Lock/Lock.qml locks, or says why it can't
+    signal lockRequested()
 
     function lock() {
-        if (GlobalStates.sessionOpen) {
-            lockDelayTimer.useHyprlock = Config.options.lock.useHyprlock;
-            lockDelayTimer.start();
-            return;
-        }
-
-        if (Config.options.lock.useHyprlock) {
-            Quickshell.execDetached(["bash", "-c", "pidof hyprlock || hyprlock"]);
-        } else {
-            GlobalStates.screenLocked = true;
-        }
+        if (GlobalStates.sessionOpen) lockDelayTimer.start();
+        else root.lockRequested();
     }
 
+    // hyprphone: the screen goes off and eidolon-power's daemon suspends the phone later;
+    // systemctl suspend would drop Wi-Fi first (see scripts/hyprphone-ctl.sh, "sleep")
     function suspend() {
+        if (PhoneConfig.enabled) {
+            PhoneControls.set("sleep", true);
+            return;
+        }
         Quickshell.execDetached(["bash", "-c", "systemctl suspend || loginctl suspend"]);
     }
 
     function logout() {
         Quickshell.execDetached(["hyprctl", "dispatch", HyprlandCompat.dsp("exit", "exit")]);
+    }
+
+    function restartShell() {
+        Quickshell.execDetached(["setsid", "bash", Quickshell.shellPath("scripts/restartshell.sh")]);
     }
 
     function launchTaskManager() {

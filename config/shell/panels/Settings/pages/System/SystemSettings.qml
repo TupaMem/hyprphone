@@ -67,9 +67,6 @@ Flickable {
         // ── Game Mode ──
         SysGameMode { Layout.fillWidth: true }
 
-        // ── Power Management ──
-        SysPower { Layout.fillWidth: true }
-
         // ── Disk Monitoring ──
         SysDisk { Layout.fillWidth: true }
 

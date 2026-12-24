@@ -1,6 +1,7 @@
 import "../../../../core"
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import "../../../../core/functions" as Functions
 import QtQuick
 import QtQuick.Layouts
@@ -305,90 +306,11 @@ ColumnLayout {
         }
     }
 
-    // ── 3. Wired / Saved Networks Group ──
-    ColumnLayout {
-        Layout.fillWidth: true
-        Layout.topMargin: 8 * Appearance.effectiveScale
-        spacing: 2 * Appearance.effectiveScale
-
-        SegmentedWrapper {
-            id: wiredRow
-            Layout.fillWidth: true
-            orientation: Qt.Vertical
-            forceFirst: true
-            forceLast: false
-            color: Appearance.m3colors.m3surfaceContainerHigh
-
-            RippleButton {
-                anchors.fill: parent
-                topLeftRadius: wiredRow.rTopLeft
-                topRightRadius: wiredRow.rTopRight
-                bottomLeftRadius: wiredRow.rBottomLeft
-                bottomRightRadius: wiredRow.rBottomRight
-                colBackground: "transparent"
-                colBackgroundHover: Appearance.colors.colLayer1Hover
-                onClicked: root.currentView = "wired"
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 16 * Appearance.effectiveScale
-                    anchors.rightMargin: 16 * Appearance.effectiveScale
-                    spacing: 16 * Appearance.effectiveScale
-
-                    MaterialSymbol {
-                        text: "lan"
-                        iconSize: 24 * Appearance.effectiveScale
-                        color: Appearance.colors.colSubtext
-                    }
-
-                    StyledText {
-                        text: I18nService.tr("Wired Network")
-                        font.pixelSize: Appearance.font.pixelSize.normal
-                        color: Appearance.colors.colOnLayer1
-                        Layout.fillWidth: true
-                    }
-                }
-            }
-        }
-
-        SegmentedWrapper {
-            id: savedRow
-            Layout.fillWidth: true
-            orientation: Qt.Vertical
-            forceFirst: false
-            forceLast: true
-            color: Appearance.m3colors.m3surfaceContainerHigh
-
-            RippleButton {
-                anchors.fill: parent
-                topLeftRadius: savedRow.rTopLeft
-                topRightRadius: savedRow.rTopRight
-                bottomLeftRadius: savedRow.rBottomLeft
-                bottomRightRadius: savedRow.rBottomRight
-                colBackground: "transparent"
-                colBackgroundHover: Appearance.colors.colLayer1Hover
-                onClicked: root.currentView = "saved"
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 16 * Appearance.effectiveScale
-                    anchors.rightMargin: 16 * Appearance.effectiveScale
-                    spacing: 16 * Appearance.effectiveScale
-
-                    MaterialSymbol {
-                        text: "history"
-                        iconSize: 24 * Appearance.effectiveScale
-                        color: Appearance.colors.colSubtext
-                    }
-
-                    StyledText {
-                        text: I18nService.tr("Saved Networks")
-                        font.pixelSize: Appearance.font.pixelSize.normal
-                        color: Appearance.colors.colOnLayer1
-                        Layout.fillWidth: true
-                    }
-                }
-            }
-        }
+    SettingRow {
+        symbol: "history"
+        title: I18nService.tr("Saved Networks")
+        onTapped: root.currentView = "saved"
     }
+
+    NetworkMobile {}
 }

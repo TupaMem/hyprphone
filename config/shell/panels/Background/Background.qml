@@ -12,7 +12,6 @@ import Quickshell.Hyprland
 /**
  * Background panel.
  * Draws the wallpaper on the bottommost layer (WlrLayer.Background).
- * Moves to Overlay during session lock to serve as backdrop for transparent LockSurface.
  */
 Variants {
     id: root
@@ -25,7 +24,7 @@ Variants {
         // Basic positioning
         screen: modelData
         exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: GlobalStates.screenLocked ? WlrLayer.Overlay : WlrLayer.Background
+        WlrLayershell.layer: WlrLayer.Background
         WlrLayershell.namespace: "quickshell:background"
         anchors {
             top: true
@@ -37,39 +36,19 @@ Variants {
         // Window level transparency is ALWAYS ON for stability.
         color: "transparent"
 
-        // Base guard color: M3 surface (dark, not pure #000) behind the lockscreen
-        // wallpaper while it loads; M3 surface on the desktop otherwise.
+        // M3 surface behind the wallpaper while it loads
         Rectangle {
             id: baseColor
             anchors.fill: parent
             color: Appearance.colors.colLayer0
             z: -1
-            visible: !bgRoot.liveActive || (GlobalStates.screenLocked && lockPath !== "")
+            visible: !bgRoot.liveActive
         }
 
         readonly property string desktopPath: (Config.ready && Config.options.appearance && Config.options.appearance.background && Config.options.appearance.background.wallpaperPath) ? Config.options.appearance.background.wallpaperPath : ""
-        readonly property string lockPath: Config.options.lock.useSeparateWallpaper && Config.options.lock.wallpaperPath ? Config.options.lock.wallpaperPath : ""
         readonly property bool liveActive: WallpaperEngineService.active || MpvpaperService.active
-        // Static representation of the active live wallpaper (extracted frame / screenshot)
-        readonly property string liveFallbackPath: {
-            if (WallpaperEngineService.active) {
-                const ws = WallpaperEngineService.screenshotPath;
-                if (ws && ws !== "") return "file://" + ws + "?v=" + WallpaperEngineService.screenshotVersion;
-            }
-            if (MpvpaperService.active) {
-                const fp = MpvpaperService.framePath;
-                if (fp && fp !== "") return "file://" + fp + "?v=" + MpvpaperService.frameVersion;
-            }
-            return "";
-        }
-        // While locked, fall back to desktopPath if no separate lock wallpaper is defined.
-        property string currentPath: {
-            if (GlobalStates.screenLocked && lockPath !== "") {
-                return lockPath;
-            }
-            return desktopPath;
-        }
-        
+        property string currentPath: desktopPath
+
         property var shaderList: ["materialshape", "circlePit", "circleSelect", "magic", "Doom", "Peel", "transition", "pixelate", "stripes", "crt", "dissolve", "glitch", "ripple", "shatter"]
         property string currentShader: "pixelate"
         property real transitionProgress: 1.0
@@ -117,17 +96,6 @@ Variants {
             if (effectivePrev === currentPath.replace("file://", "")) return;
 
             var fromSource = wallpaper.source;
-            if (GlobalStates.screenLocked && liveActive && liveFallbackPath !== "") {
-                fromSource = liveFallbackPath;
-                if (fromSource.replace("file://", "") === currentPath.replace("file://", "")) {
-                    previousWallpaper.source = "";
-                    wallpaper.source = currentPath;
-                    nextWallpaper.source = "";
-                    bgRoot.transitionProgress = 1.0;
-                    return;
-                }
-            }
-
             if (bgRoot.wallpaperTransition === "") {
                 previousWallpaper.source = "";
                 nextWallpaper.source = "";
@@ -189,7 +157,7 @@ Variants {
             id: staticWallpaperContainer
             anchors.fill: parent
             z: 1
-            opacity: bgRoot.liveActive && !(GlobalStates.screenLocked && lockPath !== "") ? 0 : 1
+            opacity: bgRoot.liveActive ? 0 : 1
             visible: opacity > 0
             
             Image {
@@ -278,12 +246,5 @@ Variants {
             }
         }
 
-        Rectangle {
-            id: overlay
-            anchors.fill: parent
-            color: "black"
-            opacity: GlobalStates.screenLocked ? 0.3 : 0
-            Behavior on opacity { NumberAnimation { duration: 300 } }
-        }
     }
 }

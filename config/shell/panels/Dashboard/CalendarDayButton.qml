@@ -18,6 +18,15 @@ RippleButton {
     implicitWidth: button.cellSize
     implicitHeight: button.cellSize
     toggled: !isLabel && (isToday == 1)
+    // the chosen day has a ring; today is filled anyway
+    property bool picked: false
+    Rectangle {
+        anchors.fill: parent
+        visible: button.picked && button.isToday !== 1
+        radius: height / 2
+        color: "transparent"
+        border { width: 2 * Appearance.effectiveScale; color: Appearance.colors.colPrimary }
+    }
     buttonRadius: Appearance.rounding.full
     colBackground: "transparent"
     colBackgroundHover: Appearance.colors.colLayer2Hover

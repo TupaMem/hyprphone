@@ -74,7 +74,8 @@ Scope {
             anchors {
                 horizontalCenter: parent.horizontalCenter
                 bottom: parent.bottom
-                bottomMargin: 12 * Appearance.effectiveScale
+                // above the on-screen keyboard while it is open
+                bottomMargin: 12 * Appearance.effectiveScale + OnScreenKeyboard.height
             }
             transform: Translate { id: snackbarSlide }
 
@@ -99,7 +100,7 @@ Scope {
                     font.pixelSize: Math.round(13 * Appearance.effectiveScale)
                     color: Appearance.m3colors.m3inverseOnSurface
                     elide: Text.ElideRight
-                    Layout.maximumWidth: 420 * Appearance.effectiveScale
+                    Layout.maximumWidth: Math.min(420 * Appearance.effectiveScale, window.width - 96 * Appearance.effectiveScale)
                     Layout.fillWidth: true
                 }
 

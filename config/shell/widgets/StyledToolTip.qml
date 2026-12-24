@@ -28,7 +28,8 @@ ToolTip {
     }
 
     delay: 0
-    visible: internalVisibleCondition
+    // hyprphone: a finger does not hover, a tap only left the hint standing over the next row
+    visible: internalVisibleCondition && !PhoneConfig.enabled
     
     contentItem: StyledToolTipContent {
         id: contentItem

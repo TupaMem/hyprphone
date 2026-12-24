@@ -45,9 +45,9 @@ Scope {
                 || GlobalStates.notificationCenterOpen
                 || GlobalStates.quickSettingsOpen
                 || GlobalStates.dashboardOpen
+                || GlobalStates.wallpaperSelectorOpen
                 || GlobalStates.sessionOpen
                 || GlobalStates.launcherOpen
-                || GlobalStates.spotlightOpen
                 || GlobalStates.overviewOpen
                 || !!Notifications.activePopup
                 || GlobalStates.mediaNotchOpen
@@ -70,12 +70,12 @@ Scope {
                 return swState[mon.name] !== undefined && swState[mon.name] !== "";
             }
 
-            // Hyprphone: while a top sheet (quick settings, notifications, dashboard)
+            // Hyprphone: while a top sheet (quick settings, notifications, clock, wallpapers)
             // is open or sliding, the bar goes one layer up so the sheet moves
             // behind it and shows through its transparent parts. Kept a little
             // past the close so the exit animation (300-400 ms) finishes first.
             readonly property bool topSheetOpen: PhoneConfig.enabled && !HyprlandData.fullscreenActive
-                && (GlobalStates.quickSettingsOpen || GlobalStates.notificationCenterOpen || GlobalStates.dashboardOpen)
+                && (GlobalStates.quickSettingsOpen || GlobalStates.notificationCenterOpen || GlobalStates.dashboardOpen || GlobalStates.wallpaperSelectorOpen)
             property bool raisedForSheet: false
             onTopSheetOpenChanged: {
                 if (topSheetOpen) { sheetLowerTimer.stop(); raisedForSheet = true; }

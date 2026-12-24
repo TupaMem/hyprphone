@@ -48,6 +48,24 @@ Each swipe up logs where it went: `journalctl --user -u hyprphone-touch | grep p
 `Streamed` (the drawer followed the finger), `App` (home, recents), `Window` and `Unheard` (no shell connected: the old
 toggle) or `Ignored`. `touch-shell --replay FILE` plays recorded touches (`size W H`, `down ID X Y`,
 `move ID X Y`, `up ID`, `sleep MS`) through the same path, for testing without a touchscreen.
+## Quick settings and power menu
+
+- `services/QuickToggles.qml` says what a tile is and does, `panels/QuickSettings/phone/` draws it.
+  The media player is a tile too (type `media`), four or two columns wide.
+- Everything about the device is in one script, `config/shell/scripts/hyprphone-ctl.sh`: mobile data and
+  hotspot (NetworkManager, ModemManager), airplane mode, flashlight (LED class), rotation sensor
+  (iio-sensor-proxy), battery saver, sleep. `hyprphone-ctl.sh status` prints one line per control. A control
+  without a backend is shown as an outline with the reason and comes alive when the backend appears. To
+  replace one on your phone, put an executable at `~/.config/hyprphone/controls/NAME` that answers
+  `status`, `on` and `off`. None of this has run on the phone yet; `tests/ctl.sh` checks it against
+  stand-ins for the tools (`tests/fake-phone`).
+- Tap switches, a long press opens the details. The pencil starts editing: drag to move, the badges
+  remove, add and resize. A tile list from an older config is converted once: an untouched one becomes
+  the phone default, an edited one keeps its order, sizes and removals (the old list stays in
+  `quickSettings.togglesBefore`).
+- The power menu's "Screen off" goes through `hyprphone-screen`, never `systemctl suspend`. Power off,
+  restart and log out need a second tap.
+
 ## Keyboard and rescue picker (no Quickshell needed)
 
 Both are small Rust programs in `touch/` that draw their own Wayland layer surfaces, so they keep
@@ -116,6 +134,12 @@ need hyprgrass (`install.sh` adds it via `hyprpm` when available). If 3-finger g
   from DPMS off and the phone reset itself. The phone does not sleep, apps keep running.
   `hyprphone-screen on|off|toggle|status` does the same from a terminal or SSH. If the screen ever
   stays dark: `pkill hyprphone-scr` (over SSH, as root too): it lights the screen as it exits and is started again.
+- **Lock screen** (Settings > Lock screen): opens with the password of the user account; a digits-only
+  password makes the PIN pad enough, letters can be turned on. It shows notifications in full, only
+  the apps, or none. Lock now, or automatically when the screen turns off and at the start; the
+  automatic lock and the screen timeout are off until turned on. It refuses to lock when the account
+  has no password that could open it again. If Quickshell dies while locked, it locks again at its
+  next start.
 - **Buttons**: a press is cancelled when the finger slides off the button before lifting.
 - **Battery**: `upower` is installed and its service enabled; the status bar battery icon reads it.
 - **Brightness**: on the phone the Quick Settings slider is the backlight only (no "Dim" range),
@@ -130,9 +154,11 @@ need hyprgrass (`install.sh` adds it via `hyprpm` when available). If 3-finger g
 - `config/shell/panels/Gestures/` + `shell.qml` — invisible edge gesture strips (Back, keyboard toggle).
 - `config/shell/panels/Settings/Settings.qml`, `widgets/PhoneNavList.qml` — Settings fills the screen below the status bar; the nav rail becomes a full-width category list, a category opens full screen with a back button (Back gesture / Escape returns to the list); network/Bluetooth details take the whole width.
 - `config/shell/panels/SystemMonitor/` — full-screen window, top-level pages as tabs, stacked overview header, narrower process table (no User column).
-- `config/shell/panels/Dashboard/DashboardContent.qml`, `DashCalendar.qml` — tabs on top, calendar above the clock card.
-- `config/shell/panels/Session/SessionContent.qml`, `panels/QuickActions/QuickActionsContent.qml`, `panels/Overview/Overview.qml` — power buttons, tool bar and workspace previews sized to the screen width.
-- `config/shell/panels/WallpaperSelector/` — near full-screen, icon-only rail, 2-column grid, details replace the grid.
+- `config/shell/panels/Dashboard/` — clock and calendar as a full-screen sheet: the month with the picked day's events, alarms, timer, stopwatch. Notes, kanban, translator and pomodoro are gone (their files in `~/.cache/nandoroid` are left alone).
+- `config/shell/panels/Session/SessionContent.qml`, `panels/Overview/Overview.qml` — power buttons and workspace previews sized to the screen width.
+- `config/shell/panels/WallpaperSelector/` — a full-screen sheet: home or lock screen, a row of folders and online sources, previews in the shape of the screen.
+- `config/shell/widgets/phone/` — what these screens share: the sheet that slides from behind the bar, setting rows, round buttons, the media card.
+- Spotlight and the Quick actions bar are gone: the app drawer searches, quick settings hold the tools.
 - Settings pages (Audio, System, headers) — subtitles wrap; label + control rows put the controls on their own line on phones.
 - `config/shell/panels/StatusBar/` — bar is 54 px so the front camera (28 px hole, centred 27 px from the top; from LineageOS `device/oneplus/dodge`) sits inside it; the island pill is tall enough to hide the camera and the workspace dots leave the middle slot empty under it (`PhoneConfig.cameraCutout*`); the gradient fades with eased stops, and the text colour is picked from the strip of wallpaper actually under the bar.
 - `config/nandoroid/config.json` — dock on, shown only while the workspace has no tiled windows (empty or only floating); 4 workspace dots (2 on each side of the camera).

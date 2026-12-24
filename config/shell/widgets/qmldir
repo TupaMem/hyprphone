@@ -19,7 +19,6 @@ StyledScrollBar StyledScrollBar.qml
 StyledSlider StyledSlider.qml
 StyledStepper StyledStepper.qml
 StyledText StyledText.qml
-ShadeFollow ShadeFollow.qml
 StyledToolTip StyledToolTip.qml
 StyledToolTipContent StyledToolTipContent.qml
 WavyLine WavyLine.qml

@@ -23,7 +23,6 @@ ColumnLayout {
     // Helper to pick appropriate icons for IPC commands
     function getIpcIcon(target, method) {
         if (target === "launcher") return "apps";
-        if (target === "spotlight") return "search";
         if (target === "notifications") return "notifications";
         if (target === "quicksettings") return "tune";
         if (target === "systemmonitor" || target === "sysmon") return "monitoring";
@@ -41,7 +40,6 @@ ColumnLayout {
             if (method.startsWith("record")) return "videocam";
         }
         if (target === "brightness") return "brightness_6";
-        if (target === "pomodoro") return "timer";
         if (target === "wallpaper") return "wallpaper";
         return "terminal";
     }
@@ -49,14 +47,12 @@ ColumnLayout {
     // Curated primary IPC items list with readable names
     readonly property var allIpcItems: [
         { name: "Toggle App Launcher", target: "launcher", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call launcher toggle" },
-        { name: "Toggle Spotlight Search", target: "spotlight", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call spotlight toggle" },
         { name: "Toggle Notification Center", target: "notifications", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call notifications toggle" },
         { name: "Toggle Quick Settings", target: "quicksettings", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call quicksettings toggle" },
         { name: "Toggle System Monitor", target: "systemmonitor", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call systemmonitor toggle" },
         { name: "Toggle Workspace Overview", target: "overview", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call overview toggle" },
         { name: "Toggle Session Menu", target: "session", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call session toggle" },
         { name: "Toggle Dashboard", target: "dashboard", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call dashboard toggle" },
-        { name: "Toggle Quick Actions", target: "quickactions", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call quickactions toggle" },
         { name: "Toggle Settings Window", target: "settings", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call settings toggle" },
         { name: "Toggle Wallpaper Selector", target: "wallpaper", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call wallpaper toggle" },
         { name: "Select Desktop Wallpaper", target: "wallpaper", method: "openDesktop", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call wallpaper openDesktop" },
@@ -73,7 +69,6 @@ ColumnLayout {
 
         { name: "Increase Display Brightness", target: "brightness", method: "increase", category: "Media & System", cmd: "quickshell -c nandoroid ipc call brightness increase" },
         { name: "Decrease Display Brightness", target: "brightness", method: "decrease", category: "Media & System", cmd: "quickshell -c nandoroid ipc call brightness decrease" },
-        { name: "Toggle Pomodoro Timer", target: "pomodoro", method: "toggle", category: "Media & System", cmd: "quickshell -c nandoroid ipc call pomodoro toggle" },
         { name: "Select Wallpaper Accent Color", target: "wallpaper", method: "pickAccent", category: "Media & System", cmd: "quickshell -c nandoroid ipc call wallpaper pickAccent" }
     ]
 

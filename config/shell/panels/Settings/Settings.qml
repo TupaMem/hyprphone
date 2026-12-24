@@ -26,7 +26,6 @@ Scope {
     // Hyprphone: on a narrow portrait screen the nav rail becomes a full-width
     // category list; tapping a category opens the page full screen with a back
     // button in the header (Android Settings style).
-    readonly property bool phoneLayout: PhoneConfig.enabled
     property bool phonePageOpen: false
 
     function openPhonePage(index) {
@@ -77,6 +76,11 @@ Scope {
         }
     }
 
+    Connections {
+        target: SettingsPages
+        function onOpened() { root.phonePageOpen = true; }
+    }
+
     FloatingWindow {
         id: settingsWindow
         visible: GlobalStates.settingsOpen
@@ -88,10 +92,8 @@ Scope {
 
         // Since it's a real window, it defaults to a reasonable size.
         // Hyprphone: the whole screen below the status bar.
-        implicitWidth: root.phoneLayout ? screen.width : Math.min(1100 * Appearance.effectiveScale, screen.width * 0.85)
-        implicitHeight: root.phoneLayout
-            ? screen.height - Appearance.sizes.statusBarHeightCurrent
-            : Math.min(800 * Appearance.effectiveScale, screen.height * 0.8)
+        implicitWidth: screen.width
+        implicitHeight: screen.height - Appearance.sizes.statusBarHeightCurrent
 
         onVisibleChanged: {
             if (!visible) {
@@ -139,7 +141,7 @@ Scope {
             focus: visible
             // Back (edge swipe sends Escape) goes to the category list first on phones.
             Keys.onEscapePressed: {
-                if (root.phoneLayout && root.phonePageOpen) root.phonePageOpen = false;
+                if (root.phonePageOpen) root.phonePageOpen = false;
                 else GlobalStates.settingsOpen = false;
             }
 
@@ -171,7 +173,7 @@ Scope {
 
                         // Hyprphone: back to the category list
                         RippleButton {
-                            visible: root.phoneLayout && root.phonePageOpen
+                            visible: root.phonePageOpen
                             Layout.alignment: Qt.AlignVCenter
                             implicitWidth: 48 * Appearance.effectiveScale
                             implicitHeight: 48 * Appearance.effectiveScale
@@ -188,13 +190,13 @@ Scope {
                         }
 
                         RippleButton {
-                            visible: !(root.phoneLayout && root.phonePageOpen)
+                            visible: !root.phonePageOpen
                             Layout.alignment: Qt.AlignVCenter
                             implicitWidth: 48 * Appearance.effectiveScale
                             implicitHeight: 48 * Appearance.effectiveScale
                             buttonRadius: 24 * Appearance.effectiveScale
                             colBackground: "transparent"
-                            onClicked: root.openPhonePage(9)
+                            onClicked: root.openPhonePage(SettingsPages.indexOf("profile"))
 
                             Image {
                                 id: headerAvatar
@@ -242,12 +244,6 @@ Scope {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 56 * Appearance.effectiveScale
                             Layout.alignment: Qt.AlignVCenter
-                            // Extra left padding so the pill starts right after
-                            // the nav sidebar (never inside it), aligned with the
-                            // content area's left edge. It stays put when the sub
-                            // sidebar island opens, so it never shrinks.
-                            // 16 margin + 48 avatar + 8 spacing are to its left.
-                            Layout.leftMargin: root.phoneLayout ? 0 : Math.max(0, sidebar.width + 12 * Appearance.effectiveScale - 72 * Appearance.effectiveScale)
                             radius: height / 2
                             color: Appearance.colors.colLayer1 // Using colLayer1 for search as it sits on colLayer0
                             
@@ -377,62 +373,10 @@ Scope {
                     Layout.fillHeight: true
                     spacing: 0
 
-                    SettingsSidebar {
-                        id: sidebar
-                        visible: !root.phoneLayout
-                        Layout.fillHeight: true
-                        Layout.rightMargin: 12 * Appearance.effectiveScale
-                        currentIndex: GlobalStates.settingsPageIndex
-                        onPageSelected: (index) => {
-                            GlobalStates.settingsPageIndex = index
-                        }
-                    }
-
-                    Item {
-                        id: subSidebarWrapper
-                        
-                        readonly property bool shouldShow: subSidebar.hasSections && settingsWindow.width >= 850 * Appearance.effectiveScale
-                        // Width snaps in one frame (animating it would re-layout
-                        // the active page every frame and stutter); the island's
-                        // own fade/slide provides the motion. Collapse is delayed
-                        // so the fade-out finishes before the slot collapses.
-                        property bool collapsed: true
-
-                        onShouldShowChanged: {
-                            if (shouldShow) {
-                                hideDelay.stop();
-                                collapsed = false;
-                            } else {
-                                hideDelay.restart();
-                            }
-                        }
-
-                        Timer {
-                            id: hideDelay
-                            interval: 180
-                            onTriggered: subSidebarWrapper.collapsed = true
-                        }
-
-                        Layout.fillHeight: true
-                        implicitWidth: collapsed ? 0 : (192 + 12) * Appearance.effectiveScale
-                        clip: true
-
-                        SettingsSubSidebar {
-                            id: subSidebar
-                            anchors.left: parent.left
-                            anchors.top: parent.top
-                            anchors.bottom: parent.bottom
-                            width: 192 * Appearance.effectiveScale
-                            
-                            // Let SubSidebar handle sections from SearchRegistry
-                            pageIndex: GlobalStates.settingsPageIndex
-                        }
-                    }
-
                     Rectangle {
                         id: mainCard
                         // Hyprphone: details islands take the whole width instead.
-                        visible: !(root.phoneLayout && (netDetailsCard.visible || btDetailsCard.visible))
+                        visible: !(netDetailsCard.visible || btDetailsCard.visible)
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         color: Appearance.colors.colLayer1
@@ -442,33 +386,23 @@ Scope {
                             id: phoneNavList
                             anchors.fill: parent
                             anchors.topMargin: 8 * Appearance.effectiveScale
-                            visible: root.phoneLayout && !root.phonePageOpen
+                            visible: !root.phonePageOpen
                             currentIndex: -1
-                            model: [
-                                { name: I18nService.tr("Network"), icon: "wifi", description: I18nService.tr("Wi-Fi, Ethernet") },
-                                { name: I18nService.tr("Bluetooth"), icon: "bluetooth", description: I18nService.tr("Devices, pairing") },
-                                { name: I18nService.tr("Audio"), icon: "volume_up", description: I18nService.tr("Output, input, system sounds") },
-                                { name: I18nService.tr("Display"), icon: "monitor", description: I18nService.tr("Scaling, night light") },
-                                { name: I18nService.tr("Customize"), icon: "palette", description: I18nService.tr("Wallpaper, colors, status bar") },
-                                { name: I18nService.tr("Widgets"), icon: "widgets", description: I18nService.tr("Desktop widgets") },
-                                { name: I18nService.tr("System"), icon: "settings_applications", description: I18nService.tr("Date & time, language, power") },
-                                { name: I18nService.tr("Services"), icon: "cloud", description: I18nService.tr("Weather, media, search") },
-                                { name: I18nService.tr("About"), icon: "info", description: I18nService.tr("Shell and system information") }
-                            ]
+                            model: SettingsPages.list
                             onItemClicked: (index) => root.openPhonePage(index)
                         }
 
                         Item {
                             anchors.fill: parent
                             clip: true
-                            visible: !root.phoneLayout || root.phonePageOpen
+                            visible: root.phonePageOpen
 
                             // Keep-alive page loaders (end4-pC style):
                             // Each page is loaded on first visit and stays alive afterwards,
                             // so switching pages never re-parses QML.
                             Repeater {
                                 id: pagesRepeater
-                                model: root.pages
+                                model: SettingsPages.list
                                 delegate: Loader {
                                     id: pageLoader
                                     required property var modelData
@@ -476,9 +410,9 @@ Scope {
                                     active: GlobalStates.settingsPageIndex === index || item !== null
                                     anchors.fill: parent
                                     anchors.bottomMargin: 24 * Appearance.effectiveScale
-                                    anchors.leftMargin: (root.phoneLayout ? 16 : 24) * Appearance.effectiveScale
-                                    anchors.rightMargin: root.phoneLayout ? 4 * Appearance.effectiveScale : 0
-                                    source: modelData.component
+                                    anchors.leftMargin: 16 * Appearance.effectiveScale
+                                    anchors.rightMargin: 4 * Appearance.effectiveScale
+                                    source: "pages/" + modelData.component
 
                                     readonly property bool isActive: GlobalStates.settingsPageIndex === index
 
@@ -535,8 +469,7 @@ Scope {
                     NetworkDetailsSidebar {
                         id: netDetailsCard
                         Layout.fillHeight: true
-                        Layout.fillWidth: root.phoneLayout
-                        Layout.leftMargin: (netDetailsCard.width > 1 && !root.phoneLayout) ? 12 * Appearance.effectiveScale : 0
+                        Layout.fillWidth: true
                         network: GlobalStates.networkDetailsTarget
                         onClosed: GlobalStates.closeNetworkDetails()
                     }
@@ -545,8 +478,7 @@ Scope {
                     BluetoothDeviceDetailsSidebar {
                         id: btDetailsCard
                         Layout.fillHeight: true
-                        Layout.fillWidth: root.phoneLayout
-                        Layout.leftMargin: (btDetailsCard.width > 1 && !root.phoneLayout) ? 12 * Appearance.effectiveScale : 0
+                        Layout.fillWidth: true
                         device: GlobalStates.bluetoothDetailsTarget
                         onClosed: GlobalStates.closeBluetoothDetails()
                     }
@@ -554,17 +486,4 @@ Scope {
             }
         }
     }
-
-    readonly property var pages: [
-        { name: "Network", component: "pages/Network/NetworkSettings.qml" },
-        { name: "Bluetooth", component: "pages/Bluetooth/BluetoothSettings.qml" },
-        { name: "Audio", component: "pages/Audio/AudioSettings.qml" },
-        { name: "Display", component: "pages/Display/DisplaySettings.qml" },
-        { name: "Customize", component: "pages/WallpaperStyle/WallpaperStyleSettings.qml" },
-        { name: "Widgets", component: "pages/Widgets/WidgetsSettings.qml" },
-        { name: "System", component: "pages/System/SystemSettings.qml" },
-        { name: "Services", component: "pages/Services/ServicesSettings.qml" },
-        { name: "About", component: "pages/About/AboutSettings.qml" },
-        { name: "Profile", component: "pages/Profile/ProfileSettings.qml" }
-    ]
 }

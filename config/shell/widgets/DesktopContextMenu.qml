@@ -185,9 +185,7 @@ PanelWindow {
                 menuText: I18nService.tr("%1 Settings").replace("%1", I18nService.tr(root.activeWidgetName))
                 menuIcon: "settings" // Generic settings icon for widgets
                 onClicked: {
-                    GlobalStates.settingsPageIndex = 5 // Widgets panel is index 5
-                    SearchRegistry.currentSearch = root.activeWidgetSearchKeyword
-                    GlobalStates.activateSettings()
+                    SettingsPages.open("widgets", root.activeWidgetSearchKeyword);
                     root.close()
                 }
             }
@@ -219,9 +217,7 @@ PanelWindow {
                 }
                 
                 onClicked: {
-                    GlobalStates.settingsPageIndex = 5 // Widgets panel
-                    SearchRegistry.currentSearch = ""
-                    GlobalStates.activateSettings()
+                    SettingsPages.open("widgets", "");
                     root.close()
                 }
             }
@@ -237,9 +233,7 @@ PanelWindow {
                 }
                 
                 onClicked: {
-                    GlobalStates.settingsPageIndex = 3 // Display
-                    SearchRegistry.currentSearch = ""
-                    GlobalStates.activateSettings()
+                    SettingsPages.open("display", "");
                     root.close()
                 }
             }
@@ -254,9 +248,7 @@ PanelWindow {
                 }
                 
                 onClicked: {
-                    GlobalStates.settingsPageIndex = 4 // Customize
-                    SearchRegistry.currentSearch = ""
-                    GlobalStates.activateSettings()
+                    SettingsPages.open("customize", "");
                     root.close()
                 }
             }

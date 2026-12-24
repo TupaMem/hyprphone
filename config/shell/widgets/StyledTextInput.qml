@@ -88,7 +88,7 @@ Item {
             color: root.placeholderColor
             font: input.font
             opacity: 0.6
-            visible: input.text === "" && !input.activeFocus
+            visible: input.text === ""
         }
 
         onActiveFocusChanged: {

@@ -80,9 +80,9 @@ Item {
             Repeater {
                 model: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "00", "0", "DEL"]
                 delegate: RippleButton {
-                    implicitWidth: 72 * Appearance.effectiveScale
-                    implicitHeight: 40 * Appearance.effectiveScale
-                    buttonRadius: 20 * Appearance.effectiveScale
+                    implicitWidth: 96 * Appearance.effectiveScale
+                    implicitHeight: 64 * Appearance.effectiveScale
+                    buttonRadius: 32 * Appearance.effectiveScale
                     colBackground: Appearance.m3colors.m3surfaceContainerHigh
                     
                     onClicked: {
@@ -96,7 +96,7 @@ Item {
                             anchors.centerIn: parent
                             visible: modelData === "DEL"
                             text: "backspace"
-                            iconSize: 20 * Appearance.effectiveScale
+                            iconSize: 24 * Appearance.effectiveScale
                             color: Appearance.colors.colOnLayer1
                         }
                         StyledText {
@@ -104,7 +104,7 @@ Item {
                             visible: modelData !== "DEL"
                             text: modelData
                             font.family: modelData === "DEL" ? Appearance.font.family.main : Appearance.font.family.numbers
-                            font.pixelSize: 18 * Appearance.effectiveScale
+                            font.pixelSize: 24 * Appearance.effectiveScale
                             font.weight: Font.Medium
                             color: Appearance.colors.colOnLayer1
                         }
@@ -118,9 +118,9 @@ Item {
         // Start Button
         RippleButton {
             Layout.alignment: Qt.AlignHCenter
-            implicitWidth: 72 * Appearance.effectiveScale
-            implicitHeight: 40 * Appearance.effectiveScale
-            buttonRadius: 20 * Appearance.effectiveScale
+            implicitWidth: 120 * Appearance.effectiveScale
+            implicitHeight: 64 * Appearance.effectiveScale
+            buttonRadius: 32 * Appearance.effectiveScale
             enabled: parseInputToSeconds() > 0
             colBackground: enabled ? root.calAccent : Appearance.m3colors.m3surfaceContainerHigh
             

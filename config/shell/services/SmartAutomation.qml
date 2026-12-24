@@ -13,12 +13,11 @@ Singleton {
     // --- State ---
     property bool dndActive: false
     property bool scheduleDndActive: false
-    property bool pomodoroDndActive: PomodoroService.active && PomodoroService.mode === 0
     property string lastUpdateCheckDate: "" // Track daily update check
 
     // Focus mode writes to Config (persistent source of truth) on event start/end
     // _ready guard prevents startup from overriding user's saved preference
-    readonly property bool shouldBeDnd: scheduleDndActive || pomodoroDndActive
+    readonly property bool shouldBeDnd: scheduleDndActive
     onShouldBeDndChanged: {
         if (!_ready && shouldBeDnd) return;
         _setDnd(shouldBeDnd);
@@ -74,7 +73,7 @@ Singleton {
     onScheduleDndActiveChanged: {
         if (scheduleDndActive) {
             sendNotification("Scheduled Focus Active", "Do Not Disturb has been enabled for your event.");
-        } else if (!pomodoroDndActive) {
+        } else {
             sendNotification("Scheduled Focus Ended", "Do Not Disturb has been disabled.");
         }
     }

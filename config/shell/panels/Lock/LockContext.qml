@@ -1,130 +1,113 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 import "../../core"
+import "../../services"
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pam
 
 /**
- * Shared lock context — auth state synced across all monitor surfaces.
- * Ported from the ii example's common/panels/lock/LockContext.qml.
+ * What the lock knows: the characters typed so far and what PAM says to them.
  */
 Scope {
     id: root
 
-    enum ActionEnum { Unlock, Poweroff, Reboot, Suspend }
-
-    signal shouldReFocus()
-    signal unlocked(var targetAction)
-    signal failed()
+    signal unlocked()
+    signal refused()
 
     property string currentText: ""
-    property bool unlockInProgress: false
-    property bool showFailure: false
-    property bool fingerprintsConfigured: false
-    property var targetAction: LockContext.ActionEnum.Unlock
-    property bool alsoInhibitIdle: false
+    property bool checking: false
+    // what PAM said when it refused, e.g. that the account is locked for some minutes
+    property string error: ""
+    property bool fingerprint: false
+    // from `passwd -S`: P a password, NP none, L one that nothing matches; "" unknown
+    property string passwordState: ""
+    readonly property bool openWithoutPassword: passwordState === "NP"
+    readonly property bool cannotUnlock: passwordState === "L" && !fingerprint
 
-    function resetTargetAction() {
-        root.targetAction = LockContext.ActionEnum.Unlock
+    function type(text: string): void {
+        if (root.checking) return;
+        root.error = "";
+        root.currentText += text;
+    }
+    function backspace(): void { if (!root.checking) root.currentText = root.currentText.slice(0, -1); }
+    function clear(): void { if (!root.checking) root.currentText = ""; }
+
+    function submit(): void {
+        if (root.checking) return;
+        root.checking = true;
+        root.error = "";
+        pam.said = "";
+        if (!pam.start()) root.refuse(I18nService.tr("Could not check the password"));
     }
 
-    function clearText() {
-        root.currentText = ""
+    function refuse(why: string): void {
+        root.checking = false;
+        root.currentText = "";
+        root.error = why;
+        root.refused();
     }
 
-    function resetClearTimer() {
-        passwordClearTimer.restart()
+    // the password may have been set since the last look
+    function lookAgain(): void { accountCheck.running = true; }
+
+    function begin(): void {
+        root.checking = false;
+        root.currentText = "";
+        root.error = "";
+        root.lookAgain();
+        if (root.fingerprint) fingerPam.start();
     }
 
-    function reset() {
-        root.resetTargetAction()
-        root.clearText()
-        root.unlockInProgress = false
-        stopFingerPam()
+    function end(): void {
+        root.checking = false;
+        root.currentText = "";
+        root.error = "";
+        if (fingerPam.active) fingerPam.abort();
     }
 
-    // Clear password after 10s of inactivity
+    // half a password does not stay on the screen
     Timer {
-        id: passwordClearTimer
-        interval: 10000
-        onTriggered: root.reset()
+        interval: 30000
+        running: root.currentText !== "" && !root.checking
+        onTriggered: root.clear()
     }
 
-    onCurrentTextChanged: {
-        if (currentText.length > 0) {
-            showFailure = false
-            GlobalStates.screenUnlockFailed = false
-        }
-        GlobalStates.screenLockContainsCharacters = currentText.length > 0
-        passwordClearTimer.restart()
-    }
-
-    function tryUnlock(alsoInhibitIdle = false) {
-        root.alsoInhibitIdle = alsoInhibitIdle
-        root.unlockInProgress = true
-        pam.start()
-    }
-
-    function tryFingerUnlock() {
-        if (root.fingerprintsConfigured) {
-            fingerPam.start()
-        }
-    }
-
-    function stopFingerPam() {
-        if (fingerPam.active) {
-            fingerPam.abort()
-        }
-    }
-
-    // Check if fingerprints are enrolled
-    Process {
-        id: fingerprintCheckProc
-        running: true
-        command: ["bash", "-c", "fprintd-list $(whoami) 2>/dev/null"]
-        stdout: StdioCollector {
-            id: fingerprintOutput
-            onStreamFinished: {
-                root.fingerprintsConfigured = fingerprintOutput.text.includes("Fingerprints for user")
-            }
-        }
-        onExited: (code, status) => {
-            if (code !== 0) root.fingerprintsConfigured = false
-        }
-    }
-
-    // Password PAM auth
     PamContext {
         id: pam
+        property string said: ""
         onPamMessage: {
-            if (this.responseRequired) this.respond(root.currentText)
+            if (responseRequired) respond(root.currentText);
+            else if (message !== "") said = message;
         }
         onCompleted: result => {
-            if (result === PamResult.Success) {
-                root.unlocked(root.targetAction)
-                stopFingerPam()
-            } else {
-                root.clearText()
-                root.unlockInProgress = false
-                GlobalStates.screenUnlockFailed = true
-                root.showFailure = true
-            }
+            if (result === PamResult.Success) root.unlocked();
+            else root.refuse(said !== "" ? said : result === PamResult.Error ? I18nService.tr("Could not check the password") : I18nService.tr("Wrong, try again"));
         }
     }
 
-    // Fingerprint PAM auth
     PamContext {
         id: fingerPam
         configDirectory: "pam"
         config: "fprintd.conf"
         onCompleted: result => {
-            if (result === PamResult.Success) {
-                root.unlocked(root.targetAction)
-                stopFingerPam()
-            } else if (result === PamResult.Error) {
-                tryFingerUnlock()  // retry on timeout/error
+            if (result === PamResult.Success) root.unlocked();
+            else if (result === PamResult.Error && GlobalStates.screenLocked) fingerAgain.restart();
+        }
+    }
+    Timer { id: fingerAgain; interval: 1000; onTriggered: if (GlobalStates.screenLocked) fingerPam.start() }
+
+    Process {
+        id: accountCheck
+        running: true
+        command: ["sh", "-c", "passwd -S 2>/dev/null | cut -d' ' -f2; fprintd-list \"$(id -un)\" 2>/dev/null | grep -c 'Fingerprints for user'"]
+        environment: ({ LC_ALL: "C" })
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = text.trim().split("\n");
+                root.fingerprint = lines.length > 0 && Number(lines[lines.length - 1]) > 0;
+                root.passwordState = lines.length > 1 ? lines[0].trim() : "";
             }
         }
     }

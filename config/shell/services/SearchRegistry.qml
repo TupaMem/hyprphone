@@ -29,68 +29,9 @@ Item {
 
     function startIndexing() {
         sections = []
-        pageFile.startIndex([
-            { file: "panels/Settings/pages/Network/NetworkSettings.qml", pageIndex: 0 },
-            { file: "panels/Settings/pages/Network/NetworkMainView.qml", pageIndex: 0 },
-            { file: "panels/Settings/pages/Network/NetworkSavedView.qml", pageIndex: 0 },
-            { file: "panels/Settings/pages/Network/NetworkWiredView.qml", pageIndex: 0 },
-            { file: "panels/Settings/pages/Bluetooth/BluetoothSettings.qml", pageIndex: 1 },
-            { file: "panels/Settings/pages/Audio/AudioSettings.qml", pageIndex: 2 },
-{ file: "panels/Settings/pages/Audio/SysSounds.qml", pageIndex: 2 },
-            { file: "panels/Settings/pages/Display/DisplaySettings.qml", pageIndex: 3 },
-            { file: "panels/Settings/pages/Display/DisplayEyeCare.qml", pageIndex: 3 },
-            { file: "panels/Settings/pages/WallpaperStyle/WsWallpaperCycle.qml", pageIndex: 4 },
-            { file: "panels/Settings/pages/WallpaperStyle/WsWallpaperTransition.qml", pageIndex: 4 },
-            { file: "panels/Settings/pages/WallpaperStyle/WallpaperStyleSettings.qml", pageIndex: 4 },
-            { file: "panels/Settings/pages/WallpaperStyle/WsThemeColor.qml", pageIndex: 4 },
-            { file: "panels/Settings/pages/WallpaperStyle/WsLauncher.qml", pageIndex: 4 },
-            { file: "panels/Settings/pages/WallpaperStyle/WsDock.qml", pageIndex: 4 },
-            { file: "panels/Settings/pages/WallpaperStyle/WsOverview.qml", pageIndex: 4 },
-            { file: "panels/Settings/pages/WallpaperStyle/WsCava.qml", pageIndex: 4 },
-            { file: "panels/Settings/pages/WallpaperStyle/WsLockscreen.qml", pageIndex: 4 },
-            { file: "panels/Settings/pages/WallpaperStyle/WsOverlay.qml", pageIndex: 4 },
-            { file: "panels/Settings/pages/WallpaperStyle/WsStatusBar.qml", pageIndex: 4 },
-            { file: "panels/Settings/pages/WallpaperStyle/WsScreenDecor.qml", pageIndex: 4 },
-            { file: "panels/Settings/pages/WallpaperStyle/WsTypography.qml", pageIndex: 4 },
-            // Widgets Page components (pageIndex: 5)
-            { file: "panels/Settings/pages/Widgets/WidgetsSettings.qml", pageIndex: 5 },
-            { file: "panels/Settings/pages/WallpaperStyle/WsClock.qml", pageIndex: 5 },
-            { file: "panels/Settings/pages/Widgets/WsAtAGlance.qml", pageIndex: 5 },
-            { file: "panels/Settings/pages/Widgets/WsDesktopMedia.qml", pageIndex: 5 },
-            { file: "panels/Settings/pages/Widgets/WsSystemMonitor.qml", pageIndex: 5 },
-            { file: "panels/Settings/pages/Widgets/WsWeather.qml", pageIndex: 5 },
-            { file: "panels/Settings/pages/Widgets/WsCurrency.qml", pageIndex: 5 },
-            { file: "panels/Settings/pages/Widgets/WsGithub.qml", pageIndex: 5 },
-            // System Page components (pageIndex: 6)
-            { file: "panels/Settings/pages/System/SystemSettings.qml", pageIndex: 6 },
-            { file: "panels/Settings/pages/System/SysDateTime.qml", pageIndex: 6 },
-{ file: "panels/Settings/pages/System/SysLanguage.qml", pageIndex: 6 },
-{ file: "panels/Settings/pages/System/SysScreenshot.qml", pageIndex: 6 },
-            { file: "panels/Settings/pages/System/SysPerformance.qml", pageIndex: 6 },
-            { file: "panels/Settings/pages/System/SysGameMode.qml", pageIndex: 6 },
-            { file: "panels/Settings/pages/System/SysPower.qml", pageIndex: 6 },
-            { file: "panels/Settings/pages/System/SysDisk.qml", pageIndex: 6 },
-            { file: "panels/Settings/pages/System/SysSystemInterface.qml", pageIndex: 6 },
-            // Services Page components (pageIndex: 7)
-            { file: "panels/Settings/pages/Services/ServicesSettings.qml", pageIndex: 7 },
-            { file: "panels/Settings/pages/Services/ServicesWeather.qml", pageIndex: 7 },
-            { file: "panels/Settings/pages/Services/ServicesSearch.qml", pageIndex: 7 },
-            { file: "panels/Settings/pages/Services/ServicesNetwork.qml", pageIndex: 7 },
-            { file: "panels/Settings/pages/Services/ServicesMedia.qml", pageIndex: 7 },
-            { file: "panels/Settings/pages/Services/ServicesLyrics.qml", pageIndex: 7 },
-            // { file: "panels/Settings/pages/Services/ServicesGitHub.qml", pageIndex: 7 },
-            // About Page components (pageIndex: 8)
-            { file: "panels/Settings/pages/About/AboutSettings.qml", pageIndex: 8 },
-            { file: "panels/Settings/pages/About/AboutMainView.qml", pageIndex: 8 },
-            { file: "panels/Settings/pages/About/AboutUpdate.qml", pageIndex: 8 },
-            { file: "panels/Settings/pages/About/AboutDependency.qml", pageIndex: 8 },
-            { file: "panels/Settings/pages/About/AboutCredits.qml", pageIndex: 8 },
-            // Profile Page components (pageIndex: 9)
-            { file: "panels/Settings/pages/Profile/ProfileSettings.qml", pageIndex: 9 },
-            { file: "panels/Settings/pages/Profile/PrAvatar.qml", pageIndex: 9 },
-            { file: "panels/Settings/pages/Profile/PrIdentity.qml", pageIndex: 9 },
-            { file: "panels/Settings/pages/Profile/PrPresets.qml", pageIndex: 9 }
-        ])
+        const files = [];
+        SettingsPages.list.forEach((page, i) => page.files.forEach(f => files.push({ file: SettingsPages.dir + f, pageIndex: i })));
+        pageFile.startIndex(files);
     }
 
     Component.onCompleted: startIndexing()
@@ -171,8 +112,7 @@ Item {
     }
 
     function getPageName(index) {
-        const names = ["Network", "Bluetooth", "Audio", "Display", "Customize", "Widgets", "System", "Services", "About", "Profile"]
-        return names[index] || "Unknown"
+        return SettingsPages.list[index]?.canonical ?? "Unknown";
     }
 
     function registerSection(data) {

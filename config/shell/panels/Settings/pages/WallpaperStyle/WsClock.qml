@@ -89,33 +89,6 @@ ColumnLayout {
             }
         }
 
-        // Context Switcher
-        Row {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 52 * Appearance.effectiveScale
-            spacing: 2 * Appearance.effectiveScale
-            visible: !rootClock.isDedicatedContext && Config.ready && !Config.options.appearance.clock.useSameStyle
-
-            SegmentedButton {
-                width: (parent.width - (2 * Appearance.effectiveScale)) / 2
-                height: parent.height
-                buttonText: I18nService.tr("Desktop")
-                isHighlighted: clockStyleSection.activeContext === "desktop"
-                onClicked: clockStyleSection.activeContext = "desktop"
-                colActive: Appearance.m3colors.m3primary
-                colActiveText: Appearance.m3colors.m3onPrimary
-            }
-            SegmentedButton {
-                width: (parent.width - (2 * Appearance.effectiveScale)) / 2
-                height: parent.height
-                buttonText: I18nService.tr("Lockscreen")
-                isHighlighted: clockStyleSection.activeContext === "lock"
-                onClicked: clockStyleSection.activeContext = "lock"
-                colActive: Appearance.m3colors.m3primary
-                colActiveText: Appearance.m3colors.m3onPrimary
-            }
-        }
-
         // Style Picker (single row)
         RowLayout {
             Layout.fillWidth: true
@@ -817,12 +790,12 @@ ColumnLayout {
                     spacing: 16 * Appearance.effectiveScale
                     MaterialSymbol { text: "text_fields"; iconSize: 24 * Appearance.effectiveScale; color: Appearance.colors.colPrimary }
                     StyledText { 
-                        text: Config.options.appearance.clock.useSameStyle ? I18nService.tr("Time Font") : (clockStyleSection.activeContext === "desktop" ? I18nService.tr("Desktop Time Font") : I18nService.tr("Lockscreen Time Font"))
+                        text: I18nService.tr("Time Font")
                         Layout.fillWidth: true; color: Appearance.colors.colOnLayer1 
                     }
                     StyledComboBox {
                         bgRadius: height / 2
-                        Layout.preferredWidth: 300 * Appearance.effectiveScale
+                        Layout.preferredWidth: 200 * Appearance.effectiveScale
                         enabled: !fontsCol.pixelFontLocked
                         model: SystemFonts.all
                         text: {
@@ -861,12 +834,12 @@ ColumnLayout {
                     spacing: 16 * Appearance.effectiveScale
                     MaterialSymbol { text: "calendar_month"; iconSize: 24 * Appearance.effectiveScale; color: Appearance.colors.colPrimary }
                     StyledText {
-                        text: Config.options.appearance.clock.useSameStyle ? I18nService.tr("Date Font") : (clockStyleSection.activeContext === "desktop" ? I18nService.tr("Desktop Date Font") : I18nService.tr("Lockscreen Date Font"))
+                        text: I18nService.tr("Date Font")
                         Layout.fillWidth: true; color: Appearance.colors.colOnLayer1
                     }
                     StyledComboBox {
                         bgRadius: height / 2
-                        Layout.preferredWidth: 300 * Appearance.effectiveScale
+                        Layout.preferredWidth: 200 * Appearance.effectiveScale
                         model: SystemFonts.all
                         text: {
                             if (!Config.ready) return "Default";
@@ -941,54 +914,6 @@ ColumnLayout {
                     AndroidToggle { checked: Config.ready && Config.options.appearance.clock.showDesktopDate; onToggled: if(Config.ready) Config.options.appearance.clock.showDesktopDate = !Config.options.appearance.clock.showDesktopDate }
                 }
             }
-        }
-
-        // Global Toggles
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 2 * Appearance.effectiveScale
-            visible: !rootClock.dedicatedIsLock
-            SegmentedWrapper {
-                id: syncStylesCard
-                Layout.fillWidth: true
-                implicitHeight: Math.max(64 * Appearance.effectiveScale, syncStylesRow.implicitHeight)
-                color: Appearance.m3colors.m3surfaceContainerHigh
-                orientation: Qt.Vertical
-
-                RippleButton {
-                    anchors.fill: parent
-                    colBackground: Appearance.m3colors.m3surfaceContainerHigh
-                    colBackgroundHover: Appearance.m3colors.m3surfaceContainerHigh
-                    buttonRadius: 0
-                    topLeftRadius: syncStylesCard.rTopLeft
-                    topRightRadius: syncStylesCard.rTopRight
-                    bottomLeftRadius: syncStylesCard.rBottomLeft
-                    bottomRightRadius: syncStylesCard.rBottomRight
-                    onClicked: if (Config.ready)
-                        Config.options.appearance.clock.useSameStyle = !Config.options.appearance.clock.useSameStyle
-                }
-
-                RowLayout {
-                    id: syncStylesRow
-                    anchors.fill: parent
-                    anchors {
-                        leftMargin: 16 * Appearance.effectiveScale
-                        rightMargin: 16 * Appearance.effectiveScale
-                    }
-                    spacing: 16 * Appearance.effectiveScale
-                    MaterialSymbol { text: "sync"; iconSize: 24 * Appearance.effectiveScale; color: Appearance.colors.colPrimary }
-                    StyledText { text: I18nService.tr("Sync desktop with lockscreen"); Layout.fillWidth: true; color: Appearance.colors.colOnLayer1 }
-                    AndroidToggle {
-                        checked: Config.ready && Config.options.appearance.clock.useSameStyle
-                        onToggled: {
-                            if (Config.ready) {
-                                Config.options.appearance.clock.useSameStyle = !Config.options.appearance.clock.useSameStyle
-                            }
-                        }
-                    }
-                }
-            }
-
         }
     }
 }

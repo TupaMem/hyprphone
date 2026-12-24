@@ -677,7 +677,6 @@ Singleton {
                     if (!current.includes(path)) {
                         current.push(path);
                         Config.options.appearance.background.customFolders = current;
-                        root.customFoldersChanged();
                     }
                 }
                 // Use a timer to ensure the process has fully detached before reopening UI
@@ -693,7 +692,6 @@ Singleton {
         onTriggered: root.pickerFinished()
     }
 
-    signal customFoldersChanged()
     signal pickerFinished()
 
     function browseFolder() {

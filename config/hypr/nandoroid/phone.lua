@@ -50,7 +50,9 @@ hl.config({
         disable_hyprland_logo = true,
         disable_splash_rendering = true,
         focus_on_activate = true,
-        enable_swallow = false
+        enable_swallow = false,
+        -- a shell that crashed while the phone was locked may take the lock over again
+        allow_session_lock_restore = true
     },
     cursor = {
         inactive_timeout = 3

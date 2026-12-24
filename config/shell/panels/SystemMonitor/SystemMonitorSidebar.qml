@@ -31,8 +31,7 @@ StyledNavigationRail {
             compact: !root.expanded
             onClicked: {
                 GlobalStates.systemMonitorOpen = false
-                GlobalStates.settingsPageIndex = 9
-                GlobalStates.activateSettings()
+                SettingsPages.open("profile", "");
             }
         }
     }

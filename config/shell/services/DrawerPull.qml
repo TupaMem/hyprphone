@@ -9,7 +9,7 @@ import "../core"
 // $XDG_RUNTIME_DIR/hyprphone-touch.sock. One pull at a time:
 //   pull  up on an empty desktop: the app drawer (Launcher.qml)
 //   app   from the bottom edge: home, recents, the neighbouring app (Recents.qml)
-//   top   down from the status bar: the shades (ShadeFollow.qml)
+//   top   down from the status bar: the shades (widgets/phone/TopSheet.qml)
 //   back  inward from a side (BackGesture.qml)
 // What follows it decides on release by the finger's speed and position, as in Android.
 Singleton {

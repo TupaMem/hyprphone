@@ -1,11 +1,7 @@
 import "../../core"
-import "../../core/functions" as Functions
 import QtQuick
-import Qt5Compat.GraphicalEffects
 import Quickshell
-import Quickshell.Io
 import Quickshell.Wayland
-import Quickshell.Hyprland
 
 Variants {
     id: root
@@ -14,7 +10,7 @@ Variants {
     delegate: Loader {
         id: panelLoader
         required property var modelData
-        active: GlobalStates.sessionOpen && GlobalStates.activeScreen === modelData
+        active: GlobalStates.sessionOpen && !GlobalStates.screenLocked && GlobalStates.activeScreen === modelData
         sourceComponent: PanelWindow {
             id: sessionWindow
             screen: modelData
@@ -33,29 +29,24 @@ Variants {
 
             color: "transparent"
 
-            // ── Tonal Scrim (Backdrop) ──
             Rectangle {
-                id: backdrop
                 anchors.fill: parent
-                color: Functions.ColorUtils.applyAlpha(Appearance.colors.colLayer0, 0.2)
-                opacity: GlobalStates.sessionOpen ? 1 : 0
-
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: 250
-                        easing.type: Easing.OutQuart
-                    }
-                }
-
+                color: Appearance.colors.colScrim
+                NumberAnimation on opacity { from: 0; to: 1; duration: 200 }
                 MouseArea {
                     anchors.fill: parent
                     onClicked: GlobalStates.sessionOpen = false
                 }
             }
 
-            // Content centered
             SessionContent {
-                anchors.centerIn: parent
+                id: content
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: implicitHeight
+                onClosed: GlobalStates.sessionOpen = false
+                transform: Translate {
+                    NumberAnimation on y { from: content.implicitHeight; to: 0; duration: 260; easing.type: Easing.OutCubic }
+                }
             }
         }
     }

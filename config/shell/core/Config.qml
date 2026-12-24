@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "functions/quickToggles.js" as QuickTiles
 
 /* 
  * WIDGET CONFIGURATION GUIDE
@@ -77,6 +78,16 @@ Singleton {
         onAdapterUpdated: fileWriteTimer.restart()
         onLoaded: {
             root.ready = true;
+            // hyprphone: the lock has a clock of its own, so nothing is shared with the
+            // desktop's any more; a config that shared it keeps the look it had
+            const clock = root.options.appearance.clock;
+            if (clock.useSameStyle) {
+                clock.style = clock.styleLocked;
+                const fonts = root.options.appearance.clockFonts;
+                fonts.desktopTimeFont = fonts.lockscreenTimeFont;
+                fonts.desktopDateFont = fonts.lockscreenDateFont;
+                clock.useSameStyle = false;
+            }
         }
         onLoadFailed: error => {
             console.error("[Config] FileView load failed:", error);
@@ -168,7 +179,7 @@ property JsonObject background: JsonObject {
                     property bool showOnDesktop: true
                     property bool showDesktopDate: true
                     property bool showLockscreenDate: true
-                    property bool useSameStyle: true
+                    property bool useSameStyle: false
                     property int offsetX: 0
                     property int offsetY: -50
                     property real desktopX: -1
@@ -431,28 +442,15 @@ property JsonObject background: JsonObject {
             // --- Quick Settings ---
             property JsonObject quickSettings: JsonObject {
                 property bool caffeineActive: false
-                property bool showBanner: false
-                property bool showPerformanceStats: true
-                property string quickActionsPosition: "top" 
-                property list<var> toggles: [
-                    { "type": "wifi", "size": 2 },
-                    { "type": "bluetooth", "size": 2 },
-                    { "type": "dnd", "size": 1 },
-                    { "type": "darkMode", "size": 1 },
-                    { "type": "caffeine", "size": 1 },
-                    { "type": "nightLight", "size": 1 },
-                    { "type": "colorPicker", "size": 1 },
-                    { "type": "screenSnip", "size": 1 },
-                    { "type": "gameMode", "size": 1 },
-                    { "type": "screenRecord", "size": 1 },
-                    { "type": "musicRecognition", "size": 1 },
-                    { "type": "easyEffects", "size": 1 },
-                    { "type": "conservationMode", "size": 1 },
-                    { "type": "warp", "size": 2 },
-                    { "type": "audioOutput", "size": 1 },
-                    { "type": "audioInput", "size": 1 },
-                    { "type": "powerProfile", "size": 2 }
-                ]
+                property bool showPerformanceStats: false
+                // Version of the tile list below; QuickToggles moves older lists over
+                property int layoutVersion: 0
+                property list<var> toggles: QuickTiles.PHONE_DEFAULT
+                // The list as it was before the last move to a newer version
+                property list<var> togglesBefore: []
+                property bool autoRotate: false
+                // Bluetooth was on when airplane mode turned it off
+                property bool airplaneBluetooth: false
             }
 
             // --- Dock ---
@@ -552,20 +550,17 @@ property JsonObject background: JsonObject {
 
             // --- Lock ---
             property JsonObject lock: JsonObject {
-                property bool launchOnStartup: false
-                property bool useHyprlock: false
-                property string wallpaperPath: ""
-                property bool useSeparateWallpaper: false
-                property bool showCava: true
-                property real cavaOpacity: 0.15
-                property string cavaStyle: "wave" // "wave" | "bars" | "mirror" | "aurora" | "dots"
-                property real cavaSensitivity: 1 // shader styles only (0.5 - 3.0)
-                property int cavaHeight: 260 // shader styles only (120 - 600)
-                property string cavaColorSource: "theme" // "theme" | "cover"
+                property bool auto: false // when the screen turns off and at the first start
+                property string notifications: "full" // "full" | "apps" (who, not what) | "none"
                 property bool showMediaCard: true
-                property bool showWeather: true
-                property JsonObject weather: JsonObject { property string textColorMode: "adaptive" }
-                property JsonObject security: JsonObject { property bool requirePasswordToPower: true }
+                property bool letters: false // the keys that opened it last time
+                property bool useSeparateWallpaper: false
+                property string wallpaperPath: ""
+            }
+
+            // --- Screen ---
+            property JsonObject screen: JsonObject {
+                property int offAfter: 0 // seconds without a touch; 0 = never
             }
 
             // --- System ---

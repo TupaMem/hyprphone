@@ -23,9 +23,6 @@ Item {
     property string _editingReminderId: ""
     property int dayOffset: 0 // 0 = today
 
-    // ── Items from parent (for reminder linked-item picker) ──
-    property var notepadItems: []
-    property var todoItems: []
     // ── Timeline metrics ──
     readonly property real hourHeight: 40 * Appearance.effectiveScale
     readonly property real gutterWidth: 46 * Appearance.effectiveScale

@@ -48,16 +48,24 @@ grep -q 'EdgeGestures' "$REPO/config/shell/shell.qml"
 grep -q 'singleton PhoneConfig' "$REPO/config/shell/core/qmldir"
 echo "ok:   phone patches wired"
 
+# Quick settings: the device script against stand-ins, and the tile list rules
+sh "$REPO/tests/ctl.sh" || fail=1
+sh "$REPO/tests/settings_pages.sh" || fail=1
+if command -v node >/dev/null 2>&1; then node "$REPO/tests/quick_toggles.js" || fail=1; fi
+# systemctl suspend makes NetworkManager drop Wi-Fi, DPMS hung this panel
+! grep -vE '^ *#' "$REPO/config/shell/scripts/hyprphone-ctl.sh" | grep -qiE 'systemctl|dpms'
+
 # Phone window layouts: full-screen single-pane windows instead of desktop sidebars.
 grep -q 'PhoneNavList 1.0 PhoneNavList.qml' "$REPO/config/shell/widgets/qmldir"
 grep -q 'PhoneNavList {' "$REPO/config/shell/panels/Settings/Settings.qml"
 grep -q 'phonePageOpen' "$REPO/config/shell/panels/Settings/Settings.qml"
 grep -q 'phoneTabs' "$REPO/config/shell/panels/SystemMonitor/SystemMonitorPanel.qml"
-grep -q 'phoneLayout' "$REPO/config/shell/panels/Dashboard/DashboardContent.qml"
-grep -q 'phoneLayout' "$REPO/config/shell/panels/Dashboard/DashCalendar.qml"
-grep -q 'phoneFit' "$REPO/config/shell/panels/Session/SessionContent.qml"
-grep -q 'btnSize' "$REPO/config/shell/panels/QuickActions/QuickActionsContent.qml"
-grep -q 'phoneLayout' "$REPO/config/shell/panels/WallpaperSelector/WallpaperSelectorContent.qml"
+grep -q 'TopSheet {' "$REPO/config/shell/panels/Dashboard/DashboardPanel.qml"
+grep -q 'TopSheet {' "$REPO/config/shell/panels/WallpaperSelector/WallpaperSelector.qml"
+grep -q 'PhoneControls.reason' "$REPO/config/shell/panels/Session/SessionContent.qml"
+# desktop panels that are gone: a leftover use would only show as an error when it is reached
+! grep -rqE 'PomodoroService|TranslationService|quickActionsOpen|spotlightOpen|isSpotlight|WallSelSidebar' \
+    "$REPO/config/shell" --include=*.qml --include=qmldir
 grep -q 'cameraGap' "$REPO/config/shell/panels/StatusBar/WorkspaceIndicator.qml"
 grep -q 'cameraCutoutWidth' "$REPO/config/shell/core/PhoneConfig.qml"
 grep -q 'workspaceDotSize' "$REPO/config/shell/core/PhoneConfig.qml"
@@ -140,16 +148,16 @@ if command -v qmlformat >/dev/null 2>&1; then
              panels/Settings/pages/System/SysDateTime.qml panels/Settings/pages/System/SysScreenshot.qml \
              panels/StatusBar/StatusBar.qml panels/StatusBar/StatusBarContent.qml panels/StatusBar/DynamicIsland.qml panels/StatusBar/WorkspaceIndicator.qml \
              panels/Launcher/AppIcon.qml panels/Launcher/LauncherSearchField.qml \
-             widgets/RippleButton.qml panels/QuickSettings/ToggleDelegate.qml \
+             widgets/RippleButton.qml panels/Session/SessionPanel.qml \
              panels/Settings/pages/About/AboutMainView.qml panels/Settings/pages/About/AboutDependency.qml \
              panels/Settings/pages/About/AboutUpdate.qml panels/Settings/pages/About/AboutCredits.qml \
-             panels/Settings/pages/About/AboutSettings.qml panels/QuickSettings/QuickSettingsContent.qml \
+             panels/Settings/pages/About/AboutSettings.qml $(cd "$REPO/config/shell" && ls panels/QuickSettings/phone/*.qml) \
              panels/OSD/indicators/BrightnessIndicator.qml; do
         qmlformat "$REPO/config/shell/$f" >/dev/null
     done
     # qmlformat chokes on pragma Singleton/ComponentBehavior; strip pragmas to parse.
     TMPQ="$(mktemp --suffix=.qml)"
-    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml services/DrawerPull.qml core/Appearance.qml; do
+    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml services/DrawerPull.qml services/PhoneControls.qml services/QuickToggles.qml services/AutoRotate.qml services/Screenshot.qml core/Appearance.qml; do
         grep -v '^pragma ' "$REPO/config/shell/$f" > "$TMPQ"
         qmlformat "$TMPQ" >/dev/null
     done

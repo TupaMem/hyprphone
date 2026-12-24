@@ -18,11 +18,10 @@ Item {
     id: root
     
     property HyprlandMonitor monitor
-    property bool pomodoroActive: PomodoroService.isSessionRunning
     property bool stopwatchActive: StopwatchService.active
     property bool timerActive: TimerService.active || TimerService.overflowing
     
-    readonly property bool clockActive: pomodoroActive || stopwatchActive || timerActive
+    readonly property bool clockActive: stopwatchActive || timerActive
     property real indicatorWidth: 52 * Appearance.effectiveScale 
     
     width: 0 
@@ -76,6 +75,9 @@ Item {
 
     readonly property string islandState: {
         if (islandStateOverride !== "") return islandStateOverride
+        // hyprphone: the clock and the icons begin right beside it, so names and titles
+        // would run over them. Notifications have their popup, media its tile.
+        if (PhoneConfig.enabled) return "idle"
         if (Notifications.activePopup) return "notification"
         if (ScreenRecord.active) return "recording"
         if ((mediaShowing || GlobalStates.mediaNotchOpen) && MprisController.activePlayer) return "media"
@@ -258,10 +260,10 @@ Item {
             }
         }
 
-        // Clock Widgets (Pomodoro/Stopwatch/Timer) - centered
+        // Clock Widgets (Stopwatch/Timer) - centered
         StyledText {
             id: clockModeLabel; anchors.centerIn: parent
-            text: pomodoroActive ? I18nService.tr(PomodoroService.modeName) : (stopwatchActive ? I18nService.tr("Stopwatch") : I18nService.tr("Timer"))
+            text: stopwatchActive ? I18nService.tr("Stopwatch") : I18nService.tr("Timer")
             opacity: parent.width > (20 * Appearance.effectiveScale) ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 200 } }
             font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold; color: Appearance.colors.colNotchText
             visible: islandState === "clock"
@@ -325,7 +327,7 @@ Item {
 
         StyledText {
             id: clockTimeLabel; anchors.centerIn: parent
-            text: pomodoroActive ? PomodoroService.timeString : (stopwatchActive ? StopwatchService.timeString : TimerService.timeString)
+            text: stopwatchActive ? StopwatchService.timeString : TimerService.timeString
             opacity: parent.width > (10 * Appearance.effectiveScale) ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 200 } }
             font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold; color: Appearance.colors.colNotchText
             font.family: Appearance.font.family.numbers; font.features: { "tnum": 1 }; visible: islandState === "clock"
@@ -392,7 +394,6 @@ Item {
                 if (mouse.button === Qt.RightButton) { GlobalStates.overviewOpen = !GlobalStates.overviewOpen; return; }
                 if (islandState === "notification" && Notifications.activePopup) { Notifications.activePopup.expanded = !Notifications.activePopup.expanded }
                 else if (islandState === "media") { MprisController.raisePlayer(); GlobalStates.closeAllPanels() }
-                else if (islandState === "pomodoro") { GlobalStates.dashboardOpen = true }
             }
             onScrollUp: {
                 if (root.monitor && root.monitor.activeWorkspace && root.monitor.activeWorkspace.id > 1) {

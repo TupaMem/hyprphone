@@ -15,6 +15,8 @@ Singleton {
     property bool registered: false
     property int signal: 0          // 0-100
     property string tech: ""        // "5G", "LTE", "3G", "2G" or ""
+    property string operator: ""
+    property bool roaming: false
 
     readonly property int bars: !registered ? 0 : (signal >= 75 ? 4 : signal >= 50 ? 3 : signal >= 25 ? 2 : signal > 0 ? 1 : 0)
     readonly property string materialSymbol: !hasSim ? "signal_cellular_nodata"
@@ -51,6 +53,9 @@ Singleton {
             const sim = kv["modem.generic.sim"] || "--";
             root.hasSim = root.available && sim !== "--" && state !== "failed";
             root.registered = ["registered", "connecting", "connected"].includes(state);
+            const name = kv["modem.3gpp.operator-name"] || "--";
+            root.operator = name === "--" ? "" : name;
+            root.roaming = kv["modem.3gpp.registration-state"] === "roaming";
             root.signal = parseInt(kv["modem.generic.signal-quality.value"] || "0") || 0;
             root.tech = root.techLabel(kv["modem.generic.access-technologies.value[1]"] || "");
         }

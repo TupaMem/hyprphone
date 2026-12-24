@@ -67,7 +67,19 @@ Singleton {
 
     onMonitorsChanged: {
         ddcMonitors = [];
-        ddcProc.running = true;
+        // A phone has only its own panel. Without ddcutil installed the detection never
+        // finishes either, and the level stayed at 0.
+        if (PhoneConfig.enabled) Qt.callLater(root.refresh);
+        else ddcProc.running = true;
+    }
+
+    // Read the level again: hyprphone-screen and other programs change it too
+    function refresh(): void { root.initializeMonitor(0); }
+
+    Connections {
+        target: GlobalStates
+        enabled: PhoneConfig.enabled
+        function onQuickSettingsOpenChanged() { if (GlobalStates.quickSettingsOpen) root.refresh(); }
     }
 
     function initializeMonitor(i: int): void {

@@ -323,8 +323,7 @@ Item {
                         onClicked: {
                             if (modelData.active) {
                                 GlobalStates.quickSettingsOpen = false;
-                                GlobalStates.settingsPageIndex = 0; // Network settings page
-                                GlobalStates.activateSettings();
+                                SettingsPages.open("network", "");
                                 root.dismiss();
                             } else if (modelData.isSaved || !modelData.isSecure) {
                                 Network.connectToWifiNetwork(modelData);
@@ -389,8 +388,7 @@ Item {
                         onYChanged: if (root.navEngaged) Qt.callLater(() => root.syncNavRing())
                         
                         onClicked: {
-                            GlobalStates.settingsPageIndex = 0;
-                            GlobalStates.activateSettings();
+                            SettingsPages.open("network", "");
                             root.dismiss();
                         }
                         

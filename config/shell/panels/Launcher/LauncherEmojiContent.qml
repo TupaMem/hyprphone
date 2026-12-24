@@ -7,8 +7,6 @@ import Quickshell
 
 ColumnLayout {
     id: root
-
-    property bool isSpotlight: false
     property var launcherContent: null
     property int selectedIndex: 0
     property bool isKeyboardNavigation: false
@@ -16,7 +14,7 @@ ColumnLayout {
     property bool jumpPending: false
     readonly property real emojiCellSize: 54 * Appearance.effectiveScale
     readonly property real emojiGridSpacing: 2 * Appearance.effectiveScale
-    readonly property real emojiGridWidth: launcherContent ? (launcherContent.width - (isSpotlight ? 32 : 48) * Appearance.effectiveScale) : width
+    readonly property real emojiGridWidth: launcherContent ? (launcherContent.width - 48 * Appearance.effectiveScale) : width
     readonly property int emojiColumns: Math.max(4, Math.floor((root.emojiGridWidth + root.emojiGridSpacing) / (root.emojiCellSize + root.emojiGridSpacing)))
     readonly property real emojiCellW: (root.emojiGridWidth - (root.emojiColumns - 1) * root.emojiGridSpacing) / root.emojiColumns
     readonly property real emojiHeaderHeight: 30 * Appearance.effectiveScale
@@ -218,12 +216,12 @@ ColumnLayout {
         }
     }
 
-    spacing: isSpotlight ? 12 * Appearance.effectiveScale : 16 * Appearance.effectiveScale
+    spacing: 16 * Appearance.effectiveScale
     onSelectedIndexChanged: {
         if (!visible)
             return ;
 
-        if (GlobalStates.spotlightOpen || GlobalStates.launcherOpen) {
+        if (GlobalStates.launcherOpen) {
             if (root.isKeyboardNavigation) {
                 if (root.emojiView.rowMap) {
                     const rowIdx = root.emojiView.rowMap[selectedIndex];
@@ -349,7 +347,7 @@ ColumnLayout {
                             emoji: modelData
                             selected: rowData.startIndex + index === root.selectedIndex
                             onHoveredChanged: {
-                                if (hovered && (GlobalStates.launcherOpen || GlobalStates.spotlightOpen)) {
+                                if (hovered && (GlobalStates.launcherOpen)) {
                                     root.isKeyboardNavigation = false;
                                     root.jumpPending = false;
                                     root.selectedIndex = rowData.startIndex + index;

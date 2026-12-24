@@ -123,6 +123,8 @@ Scope {
 
                 property bool reveal: {
                     if (!Config.ready) return true;
+                    // hyprphone: a sheet from the top can reach down to the dock
+                    if (PhoneConfig.enabled && (GlobalStates.notificationCenterOpen || GlobalStates.quickSettingsOpen)) return false;
                     
                     // Standard reveal logic (Menus, Hovers, Pinned)
                     if (root.pinned || GlobalStates.dockMenuOpen || dockPreview.visible || dockPreview.hovered || dockApps.buttonHovered || dockMouseArea.containsMouse) return true;
