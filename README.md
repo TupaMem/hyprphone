@@ -24,7 +24,8 @@ After install: reboot, or run `quickshell -c nandoroid` in an existing Hyprland 
 | Swipe from left/right edge inward | Back (`wtype -k Escape`) | QML edge strips + hyprgrass |
 | Text field gets focus | Keyboard opens; leaving the field closes it | hyprphone-kbd |
 | Hold both bottom corners for a second | Rescue app picker (works without the shell) | touch-shell → hyprphone-rescue |
-| Swipe up from bottom edge, window focused | Home: an empty workspace; the windows stay | touch-shell |
+| Swipe up from bottom edge, window focused | Put the window away (it stays in recents) | touch-shell |
+| Swipe up from above the bottom edge, empty workspace | App drawer | touch-shell, shell |
 | The same, resting before the lift; or a bottom corner swipe | Recents: a card a workspace, swipe a window up to close it | touch-shell, shell |
 | Swipe along the bottom edge | Next or previous workspace | touch-shell |
 | Swipe up from bottom edge, or from anywhere on an empty desktop | App launcher, as in Android: it moves with the finger from the first pixel and fades in, follows it back down, and on release opens on a flick up or past a quarter of its height, settling at the finger's speed (from the bottom edge, rescue picker if the shell is not running) | touch-shell + shell |

@@ -209,11 +209,13 @@ impl Session {
         let focus = focused_window();
         let took = t0.elapsed().as_millis();
         let listening = self.stream.listening();
+        // The bottom edge is for home only; the drawer is pulled from above it.
         self.pull = match (focus, bottom) {
             (Some(true), true) => Pull::Window,
             (Some(true), false) => Pull::Ignored,
-            _ if listening => Pull::Streamed,
+            (_, true) if listening => Pull::Ignored,
             (_, true) => Pull::Unheard,
+            _ if listening => Pull::Streamed,
             (_, false) => Pull::Ignored,
         };
         // one line per pull, so `journalctl --user -u hyprphone-touch` shows which way it went
@@ -253,6 +255,8 @@ impl Session {
             }
             // the drawer already followed the finger and decided
             Kind::EdgeUpBottom | Kind::EdgeHoldBottom if self.pull == Pull::Streamed => return,
+            // already home
+            Kind::EdgeUpBottom if self.pull == Pull::Ignored => return,
             _ => {}
         }
         // the focus query is an IPC round trip: only the bottom edge needs it

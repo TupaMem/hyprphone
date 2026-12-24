@@ -8,8 +8,9 @@ import "../../services"
 import "../../widgets"
 
 /**
- * hyprphone: Android-like recents, one card a workspace. A window swiped up
- * closes, a tap on it goes there, a tap beside the cards leaves.
+ * hyprphone: Android-like recents, one card a workspace and one for each window
+ * put away by the home swipe. A window swiped up closes, a tap on it goes there
+ * (or brings it back), a tap beside the cards leaves.
  */
 Variants {
     model: Quickshell.screens
@@ -24,15 +25,25 @@ Variants {
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
 
-        readonly property var windows: HyprlandData.windowList.filter(w => w.mapped && w.workspace.id > 0)
-        readonly property var workspaces: Array.from(new Set(windows.map(w => w.workspace.id))).sort((a, b) => a - b)
-        property int shown: HyprlandData.activeWorkspace?.id ?? 1
+        readonly property var windows: HyprlandData.windowList.filter(
+            w => w.mapped && (w.workspace.id > 0 || w.workspace.name === "special:minimized"))
+        function cardOf(w) { return w.workspace.id > 0 ? String(w.workspace.id) : w.address }
+        // workspaces in order, then the windows put away
+        readonly property var workspaces: Array.from(new Set(windows.slice().sort(
+            (a, b) => (a.workspace.id > 0 ? a.workspace.id : 1e9) - (b.workspace.id > 0 ? b.workspace.id : 1e9)).map(cardOf)))
+        property string shown: String(HyprlandData.activeWorkspace?.id ?? 1)
 
         function close() { GlobalStates.recentsOpen = false }
         function closeWindow(address) { Hyprland.dispatch(HyprlandCompat.dspClose(`address:${address}`)) }
-        // the card of `shown`, or the one after it when that workspace emptied
+        function go(w) {
+            if (w.workspace.id < 0)
+                Hyprland.dispatch(HyprlandCompat.dspMoveToWsSilent(HyprlandData.activeWorkspace?.id ?? 1, `address:${w.address}`));
+            Hyprland.dispatch(HyprlandCompat.dspFocusWindow(`address:${w.address}`));
+            close();
+        }
+        // the card last shown, else the last one
         function settle() {
-            const i = workspaces.findIndex(id => id >= shown);
+            const i = workspaces.indexOf(shown);
             cards.currentIndex = i >= 0 ? i : workspaces.length - 1;
             cards.positionViewAtIndex(cards.currentIndex, ListView.SnapPosition);
         }
@@ -67,12 +78,12 @@ Variants {
 
             delegate: Item {
                 id: card
-                required property int modelData
+                required property string modelData
                 width: cards.cardWidth
                 height: cards.height
 
                 Repeater {
-                    model: panel.windows.filter(w => w.workspace.id === card.modelData)
+                    model: panel.windows.filter(w => panel.cardOf(w) === card.modelData)
                     delegate: Item {
                         id: slot
                         required property var modelData
@@ -127,10 +138,7 @@ Variants {
                                         back.restart(); // still here: the app refused
                                     } else face.y = 0;
                                 }
-                                onClicked: {
-                                    Hyprland.dispatch(HyprlandCompat.dspFocusWindow(`address:${slot.modelData.address}`));
-                                    panel.close();
-                                }
+                                onClicked: panel.go(slot.modelData)
                             }
                             Timer { id: back; interval: 1500; onTriggered: face.y = 0 }
                         }
