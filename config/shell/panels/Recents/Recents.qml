@@ -46,14 +46,14 @@ Variants {
         onVisibleChanged: {
             grow.stop(); homing.stop(); back.stop(); away.stop(); enter.stop(); hold.stop();
             if (!visible) return;
-            zoom = 1 / part; drop = 0; fade = 1; leaving = false; ready = false; restY = 1;
+            zoom = 1 / part; drop = 0; fade = 1; leaving = false; ready = false; restY = 1; waiting = false;
             cover.restart();
             HyprlandData.updateAll();
             Qt.callLater(settle);
-            if (!pulling) settleTo(1, 240); // zoom out of the screen
+            if (!pulling) settleTo(1, 280); // zoom out of the screen
         }
         // the card came to rest where the finger is: recents proper
-        function expand() { release(); settleTo(1, 220); homing.restart(); }
+        function expand() { release(); settleTo(1, 260); }
         // a pull on an empty desktop shows nothing until it is held
         readonly property bool empty: pulling && !windows.some(w => w.workspace.id === HyprlandData.activeWorkspace?.id)
         // zoom and drop while the finger holds the card
@@ -61,7 +61,14 @@ Variants {
         readonly property real shownDrop: pulling
             ? (1 - pulled) * height - height / 2 - height * part * shownZoom / 2 : drop * height
 
-        function settleTo(z, ms) { grow.duration = ms; grow.to = z; grow.restart(); }
+        // the move to card size waits for the picture, or nobody would see it
+        property bool waiting: false
+        function settleTo(z, ms) {
+            grow.duration = ms; grow.to = z; homing.duration = ms;
+            waiting = !ready;
+            if (ready) { grow.restart(); homing.restart(); }
+        }
+        onReadyChanged: if (ready && waiting) { waiting = false; grow.restart(); homing.restart(); }
         NumberAnimation { id: grow; target: panel; property: "zoom"; easing.type: Easing.OutCubic }
         // take the card where the finger left it
         function release() { zoom = shownZoom; drop = shownDrop / height; pulling = false; }
@@ -97,8 +104,7 @@ Variants {
                     if (w) Hyprland.dispatch(HyprlandCompat.dspMoveToWsSilent("special:minimized", `address:${w.address}`));
                     away.start();
                 } else if (up > 0.08 && speed > -0.5) {
-                    panel.settleTo(1, 220);
-                    homing.restart();
+                    panel.settleTo(1, 260);
                 } else back.start();
             }
         }
@@ -139,7 +145,9 @@ Variants {
         Rectangle {
             anchors.fill: parent
             color: "#0b0e14"
-            opacity: !panel.ready || panel.empty ? 0 : panel.fade * (panel.pulling ? Math.min(1, panel.pulled * 8) : 0.96)
+            opacity: !panel.ready || panel.empty ? 0 : panel.fade * (panel.pulling ? Math.min(1, panel.pulled * 8)
+                // dims as the card leaves full screen, and clears as it grows back
+                : 0.96 * Math.max(0, Math.min(1, (1 / panel.part - panel.shownZoom) / (1 / panel.part - 1))))
         }
 
         readonly property var windows: HyprlandData.windowList.filter(
