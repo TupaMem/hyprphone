@@ -76,6 +76,9 @@ Item {
 
     readonly property string islandState: {
         if (islandStateOverride !== "") return islandStateOverride
+        // hyprphone: the clock and the icons begin right beside it, so names and titles
+        // would run over them. Notifications have their popup, media its tile.
+        if (PhoneConfig.enabled) return "idle"
         if (Notifications.activePopup) return "notification"
         if (ScreenRecord.active) return "recording"
         if ((mediaShowing || GlobalStates.mediaNotchOpen) && MprisController.activePlayer) return "media"

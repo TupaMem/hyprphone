@@ -2,12 +2,12 @@ import QtQuick
 import "../../../core"
 import "../../../services"
 import "../../../widgets"
+import "../../../core/functions/quickToggles.js" as Tiles
 
 /** Edit mode: the tiles that are not in the list, one tap to add. */
 Column {
     id: root
-    property var hiddenTypes: []
-    readonly property var types: QuickToggles.unused.filter(t => !hiddenTypes.includes(t))
+    readonly property var types: QuickToggles.unused
     visible: types.length > 0
     spacing: 14 * Appearance.effectiveScale
 
@@ -21,6 +21,6 @@ Column {
         width: parent.width
         editMode: true
         listed: false
-        list: root.types.map(type => ({ type: type, size: 1 }))
+        cells: Tiles.packSmall(root.types, columns)
     }
 }

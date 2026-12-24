@@ -4,16 +4,22 @@
 // and the move from the desktop list. No QML in here, so tests/quick_toggles.js runs it
 // with node.
 //
-// A list is what config.json holds: [{ type, size }], size 1 (one column) or 2 (two).
+// A list is what config.json holds: [{ type, size }], size being the columns it takes.
 
 var COLUMNS = 4;
 var LAYOUT_VERSION = 2;
+
+// widths a tile can have, its usual one first
+var SIZES = { media: [4, 2] };
+function sizes(type) { return SIZES[type] || [1, 2]; }
+function validSize(type, size) { return sizes(type).indexOf(size) >= 0 ? size : sizes(type)[0]; }
 
 var PHONE_DEFAULT = [
     { type: "wifi", size: 2 },
     { type: "mobileData", size: 2 },
     { type: "bluetooth", size: 2 },
     { type: "hotspot", size: 2 },
+    { type: "media", size: 4 },
     { type: "airplane", size: 1 },
     { type: "autoRotate", size: 1 },
     { type: "flashlight", size: 1 },
@@ -39,13 +45,13 @@ var DESKTOP_DEFAULT = [
 // desktop tools: out of the list, still offered under "Available" in edit mode
 var DESKTOP_ONLY = ["colorPicker", "easyEffects", "warp", "gameMode", "conservationMode"];
 // new on the phone
-var PHONE_NEW = ["mobileData", "hotspot", "airplane", "autoRotate", "flashlight", "batterySaver"];
+var PHONE_NEW = ["mobileData", "hotspot", "airplane", "autoRotate", "flashlight", "batterySaver", "media"];
 
 function copy(list) {
     var out = [];
     for (var i = 0; i < (list ? list.length : 0); i++) {
         var t = list[i];
-        if (t && t.type) out.push({ type: t.type, size: t.size === 2 ? 2 : 1 });
+        if (t && t.type) out.push({ type: t.type, size: validSize(t.type, t.size) });
     }
     return out;
 }
@@ -91,19 +97,31 @@ function pack(list, columns) {
     });
 }
 
+// every tile one column wide, whatever its usual size: the ones that can be added
+function packSmall(types, columns) {
+    return types.map(function (type, i) {
+        return { type: type, size: 1, index: i, row: Math.floor(i / columns), column: i % columns };
+    });
+}
+
 function rowCount(cells) { return cells.length ? cells[cells.length - 1].row + 1 : 0; }
 
 function add(list, type) {
     var out = copy(list);
-    if (indexOf(out, type) < 0) out.push({ type: type, size: 1 });
+    if (indexOf(out, type) < 0) out.push({ type: type, size: sizes(type)[0] });
     return out;
 }
 
 function remove(list, type) { return copy(list).filter(function (t) { return t.type !== type; }); }
 
+function nextSize(type, size) {
+    var all = sizes(type);
+    return all[(all.indexOf(size) + 1) % all.length];
+}
+
 function resize(list, type) {
     return copy(list).map(function (t) {
-        return t.type === type ? { type: t.type, size: t.size === 1 ? 2 : 1 } : t;
+        return t.type === type ? { type: t.type, size: nextSize(t.type, t.size) } : t;
     });
 }
 

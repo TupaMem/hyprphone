@@ -8,7 +8,7 @@ import "../core/functions/quickToggles.js" as Tiles
 
 /**
  * What the quick settings can show and do, apart from how it looks: one Toggle per tile
- * type, the user's list from config.json and the edits to it. The layouts in
+ * type, the user's list from config.json and the edits to it. The tiles in
  * panels/QuickSettings/phone only draw this.
  *
  * To add a tile: a Toggle below, and its type in Tiles.PHONE_DEFAULT if it is there from
@@ -88,6 +88,15 @@ Singleton {
         ControlToggle {
             type: "airplane"; control: "airplane"; name: I18nService.tr("Airplane mode")
             icon: "flight"; iconOff: "flight"
+        },
+
+        // Drawn by QsMedia instead of an icon and a name; those are for the list of
+        // tiles that can be added.
+        Toggle {
+            type: "media"; name: I18nService.tr("Media player")
+            icon: "play_circle"
+            on: MprisController.isPlaying
+            run: () => MprisController.togglePlaying()
         },
 
         // ── Phone ──

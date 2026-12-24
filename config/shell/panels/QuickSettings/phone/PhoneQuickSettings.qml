@@ -5,9 +5,8 @@ import "../../../services"
 import ".."
 
 /**
- * The phone's quick settings: background, one of the layouts, and the pages that open
- * over it (Wi-Fi, Bluetooth, sound...). config.json's quickSettings.phoneStyle picks the
- * layout; both draw the same QuickToggles.
+ * The quick settings panel: a sheet from the top with QsSheet on it, and the pages that
+ * open over it (Wi-Fi, Bluetooth, sound...).
  */
 Item {
     id: root
@@ -16,12 +15,10 @@ Item {
     // height of the screen, and of the status bar that stays visible above
     property real screenHeight: 0
     property real barHeight: 0
-    readonly property bool fullScreen: Config.options.quickSettings.phoneStyle === "center"
     readonly property bool editMode: GlobalStates.quickSettingsEditMode
     property string page: ""
 
-    implicitHeight: fullScreen ? screenHeight
-        : Math.min(screenHeight, barHeight + (layout.item?.implicitHeight ?? 0) + handle.height)
+    implicitHeight: Math.min(screenHeight, barHeight + sheet.implicitHeight + footer.height + handle.height)
     focus: true
 
     function close() { root.closed(); }
@@ -46,38 +43,38 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: root.fullScreen ? Functions.ColorUtils.applyAlpha(Appearance.colors.colLayer0, 0.94) : Appearance.colors.colLayer0
-        bottomLeftRadius: root.fullScreen ? 0 : PhoneConfig.sheetCornerRadius * Appearance.effectiveScale
+        color: Appearance.colors.colLayer0
+        bottomLeftRadius: PhoneConfig.sheetCornerRadius * Appearance.effectiveScale
         bottomRightRadius: bottomLeftRadius
-        // a tap between the tiles closes the full screen, and does nothing on the sheet
-        MouseArea {
-            anchors.fill: parent
-            onClicked: if (root.fullScreen && !root.editMode) root.close()
-        }
+        // a tap between the tiles does nothing, rather than reach the scrim and close
+        MouseArea { anchors.fill: parent }
     }
 
     // Scrolls only when it does not fit, as a long list in edit mode may not
     Flickable {
         id: flick
-        anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: root.barHeight; bottom: handle.top }
-        contentHeight: layout.height
+        anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: root.barHeight; bottom: footer.top }
+        contentHeight: sheet.height
         interactive: contentHeight > height + 1
         boundsBehavior: Flickable.StopAtBounds
         clip: interactive
 
-        Loader {
-            id: layout
+        QsSheet {
+            id: sheet
             width: flick.width
-            height: root.fullScreen ? Math.max(flick.height, item?.implicitHeight ?? 0) : (item?.implicitHeight ?? 0)
-            source: root.fullScreen ? "LayoutCenter.qml" : "LayoutTiles.qml"
-            Binding { target: layout.item; property: "editMode"; value: root.editMode; when: layout.item !== null }
-            Binding { target: layout.item; property: "available"; value: flick.height; when: layout.item !== null }
-            Connections {
-                target: layout.item
-                function onOpenPage(page) { root.page = page; }
-                function onCloseThen(action) { root.closeThen(action); }
-            }
+            height: implicitHeight
+            editMode: root.editMode
+            onOpenPage: page => root.page = page
+            onCloseThen: action => root.closeThen(action)
         }
+    }
+
+    QsFooter {
+        id: footer
+        anchors { left: parent.left; right: parent.right; bottom: handle.top; leftMargin: 14 * Appearance.effectiveScale; rightMargin: 14 * Appearance.effectiveScale }
+        editMode: root.editMode
+        onSettings: root.closeThen(() => GlobalStates.activateSettings())
+        onPower: root.closeThen(() => { GlobalStates.sessionOpen = true; })
     }
 
     // Swipe up here to put the panel away

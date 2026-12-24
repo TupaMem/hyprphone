@@ -49,8 +49,7 @@ toggle) or `Ignored`. `touch-shell --replay FILE` plays recorded touches (`size 
 ## Quick settings and power menu
 
 - `services/QuickToggles.qml` says what a tile is and does, `panels/QuickSettings/phone/` draws it.
-  Two layouts share the same tiles: `quickSettings.phoneStyle` in `config.json` is `"tiles"` (a sheet
-  from the top) or `"center"` (full screen, controls near the thumb).
+  The media player is a tile too (type `media`), four or two columns wide.
 - Everything about the device is in one script, `config/shell/scripts/hyprphone-ctl.sh`: mobile data and
   hotspot (NetworkManager, ModemManager), airplane mode, flashlight (LED class), rotation sensor
   (iio-sensor-proxy), battery saver, sleep. `hyprphone-ctl.sh status` prints one line per control. A control

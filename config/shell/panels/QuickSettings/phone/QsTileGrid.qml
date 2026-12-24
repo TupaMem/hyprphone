@@ -12,11 +12,10 @@ Item {
     id: root
 
     // [{ type, size }]
-    required property var list
+    property var list: []
     property int columns: Tiles.COLUMNS
     property bool editMode: false
     property bool listed: true
-    property bool resizable: true
     property real tileHeight: 64 * s
     property real gap: 8 * s
 
@@ -25,16 +24,22 @@ Item {
 
     readonly property real s: Appearance.effectiveScale
     readonly property real captionHeight: 22 * s
-    readonly property var cells: Tiles.pack(list, columns)
+    // set directly for tiles that are not in the list
+    property var cells: Tiles.pack(list, columns)
     readonly property real cellWidth: (width - gap * (columns - 1)) / columns
 
+    // the player across the whole width has a second line of controls while it has a track
+    function heightOf(cell) {
+        return cell.type === "media" && cell.size === 4 && MprisController.activePlayer ? 124 * s : tileHeight;
+    }
     // a row of wide tiles has no captions and needs no room for them
     readonly property var rowTops: {
         const tops = [];
         let y = 0;
         for (let row = 0; row < Tiles.rowCount(cells); row++) {
             tops.push(y);
-            y += tileHeight + gap + (cells.some(c => c.row === row && c.size === 1) ? captionHeight : 0);
+            const inRow = cells.filter(c => c.row === row);
+            y += Math.max(...inRow.map(heightOf)) + gap + (inRow.some(c => c.size === 1) ? captionHeight : 0);
         }
         tops.push(y);
         return tops;
@@ -69,14 +74,13 @@ Item {
             size: cell?.size ?? 1
             editMode: root.editMode
             listed: root.listed
-            resizable: root.resizable
             dropTarget: root.target === modelData && !moving
-            bodyHeight: root.tileHeight
+            bodyHeight: cell ? root.heightOf(cell) : root.tileHeight
             x: homeX + dx
             y: homeY + dy
             z: moving ? 2 : 0
             width: root.cellWidth * size + root.gap * (size - 1)
-            height: root.tileHeight + (caption ? root.captionHeight : 0)
+            height: bodyHeight + (caption ? root.captionHeight : 0)
 
             Behavior on x { enabled: !tile.moving && root.editMode; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
             Behavior on y { enabled: !tile.moving && root.editMode; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }

@@ -434,8 +434,6 @@ property JsonObject background: JsonObject {
                 property bool caffeineActive: false
                 property bool showPerformanceStats: false
                 property string quickActionsPosition: "top" 
-                // hyprphone: "tiles" or "center", see panels/QuickSettings/phone
-                property string phoneStyle: "tiles"
                 // Version of the tile list below; QuickToggles moves older lists over
                 property int layoutVersion: 0
                 property list<var> toggles: QuickTiles.PHONE_DEFAULT

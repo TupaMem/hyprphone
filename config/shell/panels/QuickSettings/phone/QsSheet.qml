@@ -5,12 +5,20 @@ import "../../../services"
 import ".."
 
 /**
- * "tiles": a sheet from the top. Sliders, then the user's tiles with the connections as
- * wide pills that show the network's name.
+ * What is on the sheet: sliders, the user's tiles with the connections as wide pills that
+ * show the network's name.
  */
-QsLayout {
+Item {
     id: root
-    implicitHeight: column.implicitHeight + 24 * s
+    property bool editMode: false
+    readonly property real s: Appearance.effectiveScale
+
+    signal openPage(string page)
+    signal closeThen(var action)
+
+    implicitHeight: column.implicitHeight + 16 * s
+
+    QsLevels { id: levels }
 
     ColumnLayout {
         id: column
@@ -22,18 +30,18 @@ QsLayout {
 
         QsSlider {
             Layout.fillWidth: true
-            icon: root.levels.brightnessIcon
-            value: root.levels.brightness
-            onMoved: value => root.levels.setBrightness(value)
+            icon: levels.brightnessIcon
+            value: levels.brightness
+            onMoved: value => levels.setBrightness(value)
         }
         RowLayout {
             Layout.fillWidth: true
             spacing: 8 * root.s
             QsSlider {
                 Layout.fillWidth: true
-                icon: root.levels.volumeIcon
-                value: root.levels.volume
-                onMoved: value => root.levels.setVolume(value)
+                icon: levels.volumeIcon
+                value: levels.volume
+                onMoved: value => levels.setVolume(value)
             }
             QsRoundButton {
                 implicitWidth: 56 * root.s
@@ -57,15 +65,7 @@ QsLayout {
             sourceComponent: QsUnused {}
         }
 
-        QsMedia { Layout.fillWidth: true; visible: active && !root.editMode }
         PerformanceStats { visible: Config.options.quickSettings.showPerformanceStats && !root.editMode }
         QsPrivacy { Layout.fillWidth: true }
-
-        QsFooter {
-            Layout.fillWidth: true
-            editMode: root.editMode
-            onSettings: root.openSettings()
-            onPower: root.openPowerMenu()
-        }
     }
 }

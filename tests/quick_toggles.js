@@ -22,7 +22,7 @@ eq(got.slice(0, 5), [{ type: "dnd", size: 2 }, { type: "wifi", size: 1 }, { type
     { type: "somethingNew", size: 1 }, { type: "powerProfile", size: 1 }]);
 assert(!types(got).includes("warp"));
 assert(!types(got).includes("bluetooth"), "a tile the user removed stays removed");
-eq(types(got).slice(5), ["hotspot", "airplane", "autoRotate", "flashlight", "batterySaver"]);
+eq(types(got).slice(5), ["hotspot", "airplane", "autoRotate", "flashlight", "batterySaver", "media"]);
 eq(lib.migrate(got), got);
 eq(mine.length, 5);
 
@@ -32,12 +32,17 @@ eq(cells.map(c => [c.row, c.column]), [[0, 0], [0, 2], [1, 0], [1, 2]]);
 eq(lib.rowCount(cells), 2);
 eq(lib.rowCount([]), 0);
 const def = lib.pack(lib.PHONE_DEFAULT, 4);
-eq(lib.rowCount(def), 5);
+eq(lib.rowCount(def), 6);
+eq(def.filter(c => c.type === "media").map(c => [c.size, c.row, c.column]), [[4, 2, 0]]);
 
 // edits
 eq(types(lib.move(lib.PHONE_DEFAULT, "dnd", 0)).slice(0, 2), ["dnd", "wifi"]);
 eq(types(lib.move(lib.PHONE_DEFAULT, "wifi", 99)).pop(), "wifi");
 eq(lib.resize(mine, "dnd")[0].size, 1);
+eq(lib.resize([{ type: "media", size: 4 }], "media"), [{ type: "media", size: 2 }]);
+eq(lib.resize([{ type: "media", size: 2 }], "media"), [{ type: "media", size: 4 }]);
+eq(lib.add([], "media"), [{ type: "media", size: 4 }]);
+eq(lib.copy([{ type: "media", size: 1 }, { type: "dnd", size: 4 }]).map(t => t.size), [4, 1]);
 eq(types(lib.add(mine, "dnd")), types(mine));
 eq(types(lib.remove(mine, "warp")).length, 4);
 eq(lib.indexAt(cells, 0, 1), 0);

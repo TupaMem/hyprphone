@@ -596,11 +596,24 @@ Item {
         horizontalAlignment: Text.AlignRight
         x: dynamicIsland.x + dynamicIsland.pill.x - width - 16 * Appearance.effectiveScale
         font.family: Appearance.font.family.numbers
-        // hyprphone: the date left of the island; the time moved to the left edge
-        text: PhoneConfig.enabled ? DateTime.currentDate : DateTime.currentTime
+        // hyprphone: the date left of the island; the time moved to the left edge. A
+        // recording or a running timer takes its place, since the island has no room for it.
+        readonly property bool recording: PhoneConfig.enabled && ScreenRecord.active
+        readonly property string running: recording ? "● " + Functions.General.formatDuration(ScreenRecord.seconds)
+            : TimerService.active || TimerService.overflowing ? TimerService.timeString
+            : StopwatchService.active ? StopwatchService.timeString.split(".")[0]
+            : PomodoroService.isSessionRunning ? PomodoroService.timeString : ""
+        text: PhoneConfig.enabled ? (running || DateTime.currentDate) : DateTime.currentTime
         font.pixelSize: Appearance.font.pixelSize.small
-        font.weight: Font.Normal
-        color: centerHugBg.visible ? Appearance.colors.colNotchText : root.centerContentColor
+        font.weight: running !== "" ? Font.DemiBold : Font.Normal
+        color: centerHugBg.visible ? Appearance.colors.colNotchText : recording ? Appearance.colors.colError : root.centerContentColor
+
+        MouseArea {
+            anchors.fill: parent
+            anchors.margins: -10 * Appearance.effectiveScale
+            enabled: centerTimeText.recording
+            onClicked: ScreenRecord.stop()
+        }
     }
 
     // Date (Right of Notch)

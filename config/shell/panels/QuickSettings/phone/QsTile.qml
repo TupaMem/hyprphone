@@ -1,6 +1,6 @@
 import QtQuick
 import "../../../core"
-import "../../../core/functions" as Functions
+import "../../../core/functions/quickToggles.js" as Tiles
 import "../../../services"
 import "../../../widgets"
 
@@ -8,6 +8,7 @@ import "../../../widgets"
  * One quick settings tile, drawn from a QuickToggles.Toggle.
  *   size 2: icon, name and state in one pill, an arrow when it has a page
  *   size 1: a round-cornered icon with its name below
+ *   the player: QsMedia, with its own buttons
  * Tap switches, long press opens the page. A tile that cannot work now is an outline and
  * says why when tapped.
  * In edit mode a tap on the badge adds or removes, the corner arrow resizes and the tile
@@ -21,8 +22,6 @@ Item {
     property bool editMode: false
     // in the list, or offered under "Available"
     property bool listed: true
-    // offers the other width in edit mode; a layout that draws one size does not
-    property bool resizable: true
     property bool dropTarget: false
     property real bodyHeight: 64 * s
     property bool caption: size === 1
@@ -34,7 +33,9 @@ Item {
 
     readonly property real s: Appearance.effectiveScale
     readonly property var toggle: QuickToggles.get(type)
-    readonly property bool on: toggle !== null && toggle.available && toggle.on
+    // the player in the list; under "Available" it is an icon like the rest
+    readonly property bool player: type === "media" && listed
+    readonly property bool on: !player && toggle !== null && toggle.available && toggle.on
     readonly property bool available: toggle !== null && toggle.available
     readonly property string page: toggle?.page ?? ""
     readonly property color ink: !available ? Appearance.colors.colSubtext
@@ -56,7 +57,7 @@ Item {
         id: body
         width: parent.width
         height: root.bodyHeight
-        radius: root.on ? 20 * root.s : height / 2
+        radius: root.on ? 20 * root.s : Math.min(height / 2, 32 * root.s)
         color: root.on ? Appearance.colors.colPrimary
             : root.available ? Appearance.colors.colLayer3 : "transparent"
         border.width: root.dropTarget ? 2 : (root.available ? 0 : 1)
@@ -69,6 +70,7 @@ Item {
 
         MaterialSymbol {
             id: glyph
+            visible: !root.player
             anchors.verticalCenter: parent.verticalCenter
             x: root.size === 2 ? 20 * root.s : (parent.width - width) / 2
             text: root.toggle ? (root.on ? root.toggle.icon : root.toggle.iconOff) : ""
@@ -86,7 +88,7 @@ Item {
         }
 
         Column {
-            visible: root.size === 2
+            visible: root.size === 2 && !root.player
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: glyph.right
             anchors.leftMargin: 12 * root.s
@@ -127,12 +129,19 @@ Item {
         MouseArea {
             id: press
             anchors.fill: parent
-            enabled: !root.editMode
+            enabled: !root.editMode && !root.player
             onClicked: mouse => {
                 if (arrow.visible && mouse.x > arrow.x) root.showPage();
                 else root.activate();
             }
             onPressAndHold: root.showPage()
+        }
+
+        Loader {
+            anchors.fill: parent
+            active: root.player
+            enabled: !root.editMode
+            sourceComponent: QsMedia { wide: root.size === 4; onOpenApp: root.closeThen(() => MprisController.raisePlayer()) }
         }
 
         // ── Edit mode ──
@@ -159,14 +168,15 @@ Item {
 
         EditBadge {
             visible: root.editMode
-            x: -6 * root.s; y: -6 * root.s
+            // inside the sides: the outer 20 px of the screen belong to the Back gesture
+            x: 4 * root.s; y: -8 * root.s
             icon: root.listed ? "remove" : "add"
             onTapped: root.listed ? QuickToggles.remove(root.type) : QuickToggles.add(root.type)
         }
         EditBadge {
-            visible: root.editMode && root.listed && root.resizable
-            x: body.width - width + 6 * root.s; y: body.height - height + 6 * root.s
-            icon: root.size === 1 ? "chevron_right" : "chevron_left"
+            visible: root.editMode && root.listed
+            x: body.width - width - 4 * root.s; y: body.height - height + 8 * root.s
+            icon: Tiles.nextSize(root.type, root.size) > root.size ? "chevron_right" : "chevron_left"
             onTapped: QuickToggles.resize(root.type)
         }
     }
