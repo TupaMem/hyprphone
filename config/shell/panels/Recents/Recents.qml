@@ -35,7 +35,8 @@ Variants {
         readonly property real part: 0.68
         property real zoom: 1 / part
         property real drop: 0
-        property real fade: 1
+        property real fade: 1 // the cards
+        property real veil: 1 // the backdrop
         property bool pulling: false
         // nothing is covered before there is a picture to show instead
         property bool ready: false
@@ -46,7 +47,7 @@ Variants {
         onVisibleChanged: {
             grow.stop(); slideIn.stop(); homing.stop(); back.stop(); away.stop(); enter.stop(); hold.stop();
             if (!visible) return;
-            zoom = 1 / part; drop = 0; fade = 1; leaving = false; ready = false; restY = 1; waiting = false;
+            zoom = 1 / part; drop = 0; fade = 1; veil = 1; leaving = false; ready = false; restY = 1; waiting = false;
             cover.restart();
             HyprlandData.updateAll();
             Qt.callLater(settle);
@@ -146,7 +147,8 @@ Variants {
                 NumberAnimation { target: panel; property: "drop"; to: 0.45; duration: 250; easing.type: Easing.InCubic }
                 NumberAnimation { target: panel; property: "fade"; to: 0; duration: 250 }
             }
-            PauseAnimation { duration: 500 } // the window has left by now
+            PauseAnimation { duration: 450 } // the window has left by now
+            NumberAnimation { target: panel; property: "veil"; to: 0; duration: 150 }
             ScriptAction { script: panel.close() }
         }
         // a tapped card grows back into the screen
@@ -159,10 +161,11 @@ Variants {
         Rectangle {
             anchors.fill: parent
             color: "#0b0e14"
-            opacity: !panel.ready || panel.empty ? 0 : panel.fade * (panel.pulling ? Math.min(1, panel.pulled * 8)
-                // dims as the card leaves full screen, and clears as it grows back
-                : 0.96 * (panel.fromEmpty ? 1 - panel.slide
-                    : Math.max(0, Math.min(1, (1 / panel.part - panel.shownZoom) / (1 / panel.part - 1)))))
+            // solid almost at once: behind a see-through one the real window shows
+            // under its own card
+            opacity: !panel.ready || panel.empty ? 0 : panel.veil * Math.min(1, panel.pulling ? panel.pulled * 30
+                : panel.fromEmpty ? (1 - panel.slide) * 3
+                : (1 / panel.part - panel.shownZoom) * 30)
         }
 
         readonly property var windows: HyprlandData.windowList.filter(
