@@ -11,6 +11,7 @@ StartLimitBurst=20
 [Service]
 Type=simple
 Environment="TS_SHADE=quickshell -c nandoroid ipc call notifications toggle"
+Environment="TS_QUICK=quickshell -c nandoroid ipc call quicksettings toggle"
 Environment="TS_RECENTS=quickshell -c nandoroid ipc call overview toggle"
 Environment="TS_DRAWER=pgrep -x quickshell >/dev/null && quickshell -c nandoroid ipc call launcher toggle || %h/.local/bin/hyprphone-rescue"
 Environment="TS_RESCUE=%h/.local/bin/hyprphone-rescue"

@@ -27,7 +27,8 @@ After install: reboot, or run `quickshell -c nandoroid` in an existing Hyprland 
 | Swipe up from bottom edge, window focused | Minimize to `special:minimized` | touch-shell |
 | Swipe up from bottom edge, or from anywhere on an empty desktop | App launcher, as in Android: it moves with the finger from the first pixel and fades in, follows it back down, and on release opens on a flick up or past a quarter of its height, settling at the finger's speed (from the bottom edge, rescue picker if the shell is not running) | touch-shell + shell |
 | Swipe down on the open launcher, list at its top | Closes on a flick down or past 110 px, with the same settling; less springs back | shell |
-| Swipe down from top edge | Notification center | touch-shell |
+| Swipe down from the top, left half | Notification center | touch-shell |
+| Swipe down from the top, right half | Quick Settings | touch-shell |
 | Swipe from a bottom corner, diagonal inward | Overview (Recents) | touch-shell |
 | 1 finger rests, 2nd finger swipes left/right | Next / previous workspace | touch-shell |
 | 3 fingers rest, then drag | Window floats and follows the fingers; drag to a side edge moves it to the neighbouring workspace | touch-shell |

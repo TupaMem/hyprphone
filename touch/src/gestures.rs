@@ -6,7 +6,9 @@
 //! pinch in the centre) produces no gesture.
 use std::collections::BTreeMap;
 
-pub const EDGE: f64 = 0.05; // edge zone (top, sides)
+pub const EDGE: f64 = 0.05; // edge zone (sides; below it a pull up counts)
+/// Where the swipe down starts: the status bar (real fingers land well below the rim).
+pub const TOP_EDGE: f64 = 0.12;
 /// Bottom edge zone for the swipe up (minimise the app / open the drawer): twice the
 /// other edges, about 48 px of a 480 px wide phone screen. Touches are only read, never
 /// taken from the app, so taps there (keyboard's bottom row, dock) still reach it.
@@ -264,8 +266,9 @@ impl Recognizer {
         if c.y0 >= h - BOTTOM_EDGE * s && up >= SWIPE * s && dx.abs() < 0.5 * up {
             out.push(Gesture::at(Kind::EdgeUpBottom, c.t));
         }
-        if c.y0 <= EDGE * s && dy >= SWIPE * s && dy.abs() >= dx.abs() {
-            out.push(Gesture::at(Kind::EdgeDownTop, c.t));
+        if c.y0 <= TOP_EDGE * s && dy >= SWIPE * s && dy.abs() >= dx.abs() {
+            // dx: where it started across the screen (0 left, 1 right)
+            out.push(Gesture { dx: c.x0 / w, ..Gesture::at(Kind::EdgeDownTop, c.t) });
         }
         out
     }
@@ -314,6 +317,13 @@ mod tests {
     type Step = (f64, u8, f64, f64);
 
     /// One finger: touches at `from`, rests `hold` s, moves to `to` in `dur` s, lifts.
+    #[test]
+    fn swipe_down_says_where_it_started() {
+        let g = run(vec![quick((900.0, 100.0), (900.0, 500.0))]);
+        assert_eq!(g[0].kind, Kind::EdgeDownTop);
+        assert!(g[0].dx > 0.8);
+    }
+
     fn finger(from: (f64, f64), to: (f64, f64), start: f64, hold: f64, dur: f64, steps: usize) -> Vec<Step> {
         let mut out = vec![(start, 0, from.0, from.1)];
         for i in 1..=steps {

@@ -16,6 +16,7 @@ pub enum Action {
 #[derive(Debug, Clone, Default)]
 pub struct Commands {
     pub shade: Option<String>,
+    pub quick: Option<String>,
     pub recents: Option<String>,
     pub drawer: Option<String>,
     pub rescue: Option<String>,
@@ -61,6 +62,8 @@ impl Mapper {
         match g.kind {
             Kind::EdgeUpBottom if has_window => dispatch("movetoworkspacesilent special:minimized"),
             Kind::EdgeUpBottom => spawn(&self.cmds.drawer),
+            // from the right half: quick settings, as on Android
+            Kind::EdgeDownTop if g.dx > 0.5 && self.cmds.quick.is_some() => spawn(&self.cmds.quick),
             Kind::EdgeDownTop => spawn(&self.cmds.shade),
             Kind::CornerLeft | Kind::CornerRight => spawn(&self.cmds.recents),
             Kind::AnchorNext => dispatch("workspace e+1"),

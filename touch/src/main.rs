@@ -1,6 +1,6 @@
 //! touch-shell daemon: reads a multitouch digitizer (evdev) and drives Hyprland.
 //!
-//! Env: TS_DEVICE (evdev path, default: first multitouch device), TS_SHADE, TS_RECENTS,
+//! Env: TS_DEVICE (evdev path, default: first multitouch device), TS_SHADE, TS_QUICK, TS_RECENTS,
 //! TS_DRAWER, TS_RESCUE (shell commands), TS_SCALE (window pixels per raw touch unit, default 1).
 //!
 //! The swipe up from the bottom edge on an empty desktop is streamed to the shell over
@@ -307,7 +307,7 @@ fn replay(path: &str, session_for: impl FnOnce(f64, f64) -> Session) -> io::Resu
 
 fn commands_from_env() -> Commands {
     let var = |k: &str| env::var(k).ok().filter(|s| !s.is_empty());
-    Commands { shade: var("TS_SHADE"), recents: var("TS_RECENTS"), drawer: var("TS_DRAWER"), rescue: var("TS_RESCUE") }
+    Commands { shade: var("TS_SHADE"), quick: var("TS_QUICK"), recents: var("TS_RECENTS"), drawer: var("TS_DRAWER"), rescue: var("TS_RESCUE") }
 }
 
 fn open_touchscreen() -> io::Result<Device> {

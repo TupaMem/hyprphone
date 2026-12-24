@@ -13,6 +13,7 @@ local power = os.getenv("HOME") .. "/.local/bin/hyprphone-power"
 -- Commands the touch-shell daemon runs for its edge and corner gestures
 local touch_env = table.concat({
     "TS_SHADE='" .. nandoroid .. " notifications toggle'",
+    "TS_QUICK='" .. nandoroid .. " quicksettings toggle'",
     -- the shell's drawer, or the rescue picker when the shell is not running
     "TS_DRAWER='pgrep -x quickshell >/dev/null && " .. nandoroid .. " launcher toggle || " .. rescue .. "'",
     "TS_RESCUE='" .. rescue .. "'",
