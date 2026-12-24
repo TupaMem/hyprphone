@@ -44,12 +44,15 @@ Variants {
         Timer { id: cover; interval: 200; onTriggered: panel.ready = true }
         // every opening starts from the full screen
         onVisibleChanged: {
-            grow.stop(); homing.stop(); back.stop(); away.stop(); enter.stop(); hold.stop();
+            grow.stop(); slideIn.stop(); homing.stop(); back.stop(); away.stop(); enter.stop(); hold.stop();
             if (!visible) return;
             zoom = 1 / part; drop = 0; fade = 1; leaving = false; ready = false; restY = 1; waiting = false;
             cover.restart();
             HyprlandData.updateAll();
             Qt.callLater(settle);
+            fromEmpty = !windows.some(w => w.workspace.id === HyprlandData.activeWorkspace?.id);
+            slide = fromEmpty ? 1 : 0;
+            if (!pulling && fromEmpty) zoom = 1;
             if (!pulling) settleTo(1, 280); // zoom out of the screen
         }
         // the card came to rest where the finger is: recents proper
@@ -61,17 +64,26 @@ Variants {
         readonly property real shownDrop: pulling
             ? (1 - pulled) * height - height / 2 - height * part * shownZoom / 2 : drop * height
 
+        // with no window on screen there is nothing to shrink: the cards come in from the left
+        property bool fromEmpty: false
+        property real slide: 0
+        NumberAnimation { id: slideIn; target: panel; property: "slide"; to: 0; duration: 300; easing.type: Easing.OutCubic }
         // the move to card size waits for the picture, or nobody would see it
         property bool waiting: false
         function settleTo(z, ms) {
             grow.duration = ms; grow.to = z; homing.duration = ms;
             waiting = !ready;
-            if (ready) { grow.restart(); homing.restart(); }
+            if (ready) start();
         }
-        onReadyChanged: if (ready && waiting) { waiting = false; grow.restart(); homing.restart(); }
+        onReadyChanged: if (ready && waiting) { waiting = false; start(); }
+        function start() { grow.restart(); homing.restart(); slideIn.restart(); }
         NumberAnimation { id: grow; target: panel; property: "zoom"; easing.type: Easing.OutCubic }
         // take the card where the finger left it
-        function release() { zoom = shownZoom; drop = shownDrop / height; pulling = false; }
+        function release() {
+            zoom = fromEmpty ? 1 : shownZoom;
+            drop = fromEmpty ? 0 : shownDrop / height;
+            pulling = false;
+        }
 
         Connections {
             target: DrawerPull
@@ -95,6 +107,8 @@ Variants {
                 if (!panel.pulling) return; // held: recents is open already
                 hold.stop();
                 const up = DrawerPull.startY - y;
+                // nothing on screen to put away or to spring back
+                if (panel.fromEmpty && (speed > 0.8 || up <= 0.08 || speed <= -0.5)) { panel.close(); return; }
                 panel.release();
                 if (speed > 0.8) {
                     // under the cover, so Hyprland's own animation is not seen
@@ -147,7 +161,8 @@ Variants {
             color: "#0b0e14"
             opacity: !panel.ready || panel.empty ? 0 : panel.fade * (panel.pulling ? Math.min(1, panel.pulled * 8)
                 // dims as the card leaves full screen, and clears as it grows back
-                : 0.96 * Math.max(0, Math.min(1, (1 / panel.part - panel.shownZoom) / (1 / panel.part - 1))))
+                : 0.96 * (panel.fromEmpty ? 1 - panel.slide
+                    : Math.max(0, Math.min(1, (1 / panel.part - panel.shownZoom) / (1 / panel.part - 1)))))
         }
 
         readonly property var windows: HyprlandData.windowList.filter(
@@ -187,7 +202,7 @@ Variants {
             id: cards
             opacity: panel.ready && !panel.empty ? panel.fade : 0
             scale: panel.shownZoom
-            transform: Translate { y: panel.shownDrop }
+            transform: Translate { x: -panel.slide * panel.width; y: panel.shownDrop }
             readonly property real cardWidth: panel.width * panel.part
             readonly property real ratio: cardWidth / panel.width
             anchors.verticalCenter: parent.verticalCenter
