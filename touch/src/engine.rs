@@ -17,8 +17,12 @@
 //!   back armed 0|1                 past the threshold: lifting now goes back
 //!   back end 0|1                   lifted; 1 with `shell`: the shell goes back
 //!   pull Y0 Y, release Y V, cancel the app drawer (fractions of the height, V heights/s)
-//! From the shell: `back 0|1`, whether it has something open that Back closes. From
-//! hyprphone-screen: `hold`, no touches until it hangs up.
+//!   panels close                   a swipe up from the bottom edge over an open panel
+//! From the shell, `WORD 1` when it begins and `WORD 0` when it ends:
+//!   back      it has something open that Back closes
+//!   panel     a panel is open over the desktop: a swipe up closes it instead of going home
+//!   locked    the lock screen: no gestures at all
+//! From hyprphone-screen: `hold`, no touches until it hangs up.
 use std::collections::BTreeSet;
 use std::env;
 use std::process::Command;
@@ -85,6 +89,8 @@ enum Swipe {
     Nav { from_home: bool },
     /// The shell's app drawer follows the finger; `y0`: where it landed, of the height.
     Drawer { y0: f64 },
+    /// Over an open panel of the shell: up closes it.
+    Panel,
     /// On an empty desktop with no shell: TS_DRAWER at the lift.
     Unheard,
 }
@@ -157,7 +163,8 @@ impl Engine {
         let first = self.down.len() == 1;
         let keyboard = Keyboard::read();
         keyboard.note_touch(y / self.height);
-        let scene = if first { self.scene(&keyboard) } else { Scene { keyboard: keyboard.visible, back_left: 0.0, back_right: 0.0 } };
+        let none = Scene { keyboard: keyboard.visible, bottom: false, back_left: 0.0, back_right: 0.0 };
+        let scene = if first && !self.stream.shell_says("locked") { self.scene(&keyboard) } else { none };
         self.router.down(id, x, y, t, &scene);
         self.react();
     }
@@ -208,7 +215,7 @@ impl Engine {
         let strip = self.rules.strip * PX;
         let (to, left, right) = if keyboard.visible {
             (BackTo::Keyboard, true, true)
-        } else if self.stream.shell_wants_back() {
+        } else if self.stream.shell_says("back") {
             (BackTo::Shell, true, true)
         } else if desk.app.is_empty() {
             (BackTo::App(None), false, false) // the home screen: nothing to go back from
@@ -222,12 +229,15 @@ impl Engine {
         };
         self.back_to = to;
         let width = |on: bool| if on { strip } else { 0.0 };
-        Scene { keyboard: keyboard.visible, back_left: width(left), back_right: width(right) }
+        Scene { keyboard: keyboard.visible, bottom: true, back_left: width(left), back_right: width(right) }
     }
 
     fn react(&mut self) {
+        let locked = self.stream.shell_says("locked");
         for e in std::mem::take(&mut self.router.events) {
-            self.react_one(e);
+            if !locked {
+                self.react_one(e);
+            }
         }
     }
 
@@ -237,6 +247,7 @@ impl Engine {
             Event::HomeStart { side } => {
                 let from_home = self.watch.now().is_none_or(|d| d.is_home());
                 self.swipe = match (from_home && !side, self.stream.listening()) {
+                    _ if self.stream.shell_says("panel") => Swipe::Panel,
                     (false, _) => Swipe::Nav { from_home },
                     (true, true) => Swipe::Drawer { y0: 1.0 },
                     (true, false) => Swipe::Unheard,
@@ -316,6 +327,7 @@ impl Engine {
             Swipe::Drawer { y0 } => {
                 self.stream.send(&format!("release {:.4} {:.3}", y0 - self.last.1 * self.s_h, vy * self.s_h));
             }
+            Swipe::Panel if matches!(end, End::Home | End::Recents) => self.stream.send("panels close"),
             Swipe::Unheard if matches!(end, End::Home | End::Recents) => {
                 if let Some(cmd) = &self.drawer_cmd {
                     self.runner.run(Action::Spawn(cmd.clone()));

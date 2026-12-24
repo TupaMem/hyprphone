@@ -47,7 +47,7 @@ Variants {
         property string mode: "idle"
         // mapped while a swipe may start, so the pictures are there with its first pixel
         visible: root.mode !== "idle" || NavGesture.ready
-        onVisibleChanged: NavGesture.onScreen = visible
+        onModeChanged: NavGesture.onScreen = root.mode !== "idle"
         mask: Region { item: root.mode === "open" ? touch : null }
 
         // ── Desktops ──

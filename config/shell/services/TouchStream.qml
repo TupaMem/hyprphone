@@ -18,7 +18,9 @@ Singleton {
     signal heard(string word, list<string> args)
 
     function say(line: string): void {
-        if (sock.connected) sock.write(line + "\n");
+        if (!sock.connected) return;
+        sock.write(line + "\n");
+        sock.flush();
     }
 
     Socket {

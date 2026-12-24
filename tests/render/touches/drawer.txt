@@ -1,0 +1,12 @@
+# On the home screen: the drawer up from the middle with a flick, then a swipe up from the
+# edge over the open drawer closes it.
+size 1440 3168
+sleep 400
+down 0 720 2200
+drag 0 720 1500 180
+up 0
+sleep 900
+down 0 720 3150
+drag 0 720 2300 150
+up 0
+sleep 700

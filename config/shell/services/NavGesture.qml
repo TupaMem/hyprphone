@@ -26,7 +26,7 @@ Singleton {
 
     // Recents is on the screen without a finger
     property bool recentsOpen: false
-    // panels/Recents covers the desktop, or is about to
+    // panels/Recents covers the desktop: the status bar goes above it, the dock away
     property bool onScreen: false
 
     signal started()

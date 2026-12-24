@@ -28,6 +28,8 @@ const KEYBOARD_EDGE: f64 = 0.04;
 pub struct Scene {
     /// The on-screen keyboard is visible.
     pub keyboard: bool,
+    /// The bottom edge starts a swipe (not on the lock screen).
+    pub bottom: bool,
     /// Width of the Back strips as a fraction of the shorter side; 0 leaves that edge to the app.
     pub back_left: f64,
     pub back_right: f64,
@@ -219,7 +221,7 @@ impl Router {
     fn zone(&self, x: f64, y: f64, scene: &Scene) -> Option<Zone> {
         let s = self.s;
         let bottom = if scene.keyboard { KEYBOARD_EDGE } else { BOTTOM_EDGE };
-        if y >= self.h - bottom * s {
+        if scene.bottom && y >= self.h - bottom * s {
             Some(Zone::Bottom)
         } else if y <= 2.0 * EDGE * s || y >= self.h - CORNER * s {
             None // the status bar; the corners, for the rescue hold
@@ -348,7 +350,7 @@ mod tests {
 
     const W: f64 = 1440.0;
     const H: f64 = 3168.0;
-    const APP: Scene = Scene { keyboard: false, back_left: 20.0 / 480.0, back_right: 20.0 / 480.0 };
+    const APP: Scene = Scene { keyboard: false, bottom: true, back_left: 20.0 / 480.0, back_right: 20.0 / 480.0 };
 
     struct Hand {
         r: Router,

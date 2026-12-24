@@ -116,7 +116,7 @@ echo "ok:   keyboard, rescue picker and power-button hold wired"
 # Gestures have one owner: every word touch-shell says is heard by the shell, and nothing
 # else in the Hyprland config answers a touch.
 for s in TouchStream NavGesture BackNavigation; do grep -q "singleton $s " "$REPO/config/shell/services/qmldir"; done
-for w in nav recents back pull release cancel hello; do
+for w in nav recents panels back pull release cancel hello; do
     grep -q "\"$w\|($w\|\"$w " "$REPO/touch/src/engine.rs" "$REPO/touch/src/stream.rs" || { echo "FAIL: touch-shell never says $w"; fail=1; }
     grep -qE "\"$w\"" "$REPO"/config/shell/services/{TouchStream,NavGesture,BackNavigation,DrawerPull}.qml || { echo "FAIL: the shell does not hear $w"; fail=1; }
 done

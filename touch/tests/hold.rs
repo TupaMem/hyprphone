@@ -88,5 +88,29 @@ fn the_socket() {
         last = line(&mut r);
     }
     assert_eq!(last, "back end 1");
+
+    // a swipe up over that panel closes it, and goes nowhere
+    w.write_all(b"panel 1\n").unwrap();
+    e.serve();
+    let swipe_up = |e: &mut Engine, t: f64| {
+        e.down(0, 700.0, 3150.0, t);
+        for i in 1..=10 {
+            e.motion(0, 700.0, 3150.0 - 100.0 * f64::from(i), t + 0.01 * f64::from(i));
+        }
+        e.up(0, t + 0.1);
+    };
+    swipe_up(&mut e, 4.0);
+    assert_eq!((line(&mut r), line(&mut r)), ("nav ready 1".into(), "panels close".into()));
+    assert!(e.take_touches().is_empty());
+
+    // the lock screen has all touches for itself
+    w.write_all(b"locked 1\n").unwrap();
+    e.serve();
+    swipe_up(&mut e, 5.0);
+    assert_eq!(e.take_touches().len(), 12);
+    w.write_all(b"locked 0\npanel 0\nback 0\n").unwrap();
+    e.serve();
+    swipe_up(&mut e, 6.0);
+    assert_eq!((line(&mut r), line(&mut r)), ("nav ready 1".into(), "pull 1.0000 0.9684".into()));
     std::fs::remove_dir_all(dir).unwrap();
 }

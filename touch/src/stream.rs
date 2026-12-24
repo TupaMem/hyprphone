@@ -1,6 +1,7 @@
 //! $XDG_RUNTIME_DIR/hyprphone-touch.sock: gestures to the shell, line by line, and a few
 //! words back. The lines are listed in engine.rs. Writes never block: a client that cannot
 //! keep up or went away is dropped.
+use std::collections::BTreeSet;
 use std::env;
 use std::io::{self, Read, Write};
 use std::os::fd::{AsRawFd, RawFd};
@@ -16,8 +17,8 @@ struct Client {
     unread: String,
     /// It asked to hold touch (hyprphone-screen, the screen is dark): no shell.
     holds: bool,
-    /// It said that Back would close something of its own now.
-    back: bool,
+    /// What it said is so now (`WORD 1`, until `WORD 0`): engine.rs lists the words.
+    says: BTreeSet<String>,
 }
 
 pub struct Stream {
@@ -56,7 +57,7 @@ impl Stream {
     /// Takes new clients and reads what the others said; notices who went away.
     pub fn serve(&mut self) {
         while let Some(Ok((sock, _))) = self.listener.as_ref().map(|l| l.accept()) {
-            let mut c = Client { sock, unread: String::new(), holds: false, back: false };
+            let mut c = Client { sock, unread: String::new(), holds: false, says: BTreeSet::new() };
             if c.sock.set_nonblocking(true).is_ok() && c.say(self.greeting) {
                 self.clients.push(c);
             }
@@ -74,8 +75,8 @@ impl Stream {
         self.clients.iter().any(|c| c.holds)
     }
 
-    pub fn shell_wants_back(&self) -> bool {
-        self.clients.iter().any(|c| c.back)
+    pub fn shell_says(&self, word: &str) -> bool {
+        self.clients.iter().any(|c| c.says.contains(word))
     }
 
     pub fn send(&mut self, line: &str) {
@@ -102,13 +103,17 @@ impl Client {
         };
         while let Some(i) = self.unread.find('\n') {
             let line: String = self.unread.drain(..=i).collect();
-            match line.trim() {
-                "hold" => {
+            match line.trim().split_once(' ') {
+                None if line.trim() == "hold" => {
                     self.holds = true;
                     self.say(if owner { "held" } else { "watching" });
                 }
-                "back 1" => self.back = true,
-                "back 0" => self.back = false,
+                Some((word, "1")) if self.says.len() < 16 => {
+                    self.says.insert(word.to_string());
+                }
+                Some((word, "0")) => {
+                    self.says.remove(word);
+                }
                 _ => {}
             }
         }

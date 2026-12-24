@@ -47,9 +47,13 @@ Singleton {
     readonly property real panelPull: root.active && root.target === "shell" ? Math.min(1, root.pulled / 0.5) : 0
 
     // touch-shell asks nobody during a swipe, so it is told beforehand
+    readonly property bool locked: GlobalStates.screenLocked
     onFrontChanged: root.tell()
+    onLockedChanged: root.tell()
     function tell(): void {
         TouchStream.say("back " + (root.front !== "" ? 1 : 0));
+        TouchStream.say("panel " + (root.front !== "" && root.front !== "recents" ? 1 : 0));
+        TouchStream.say("locked " + (root.locked ? 1 : 0));
     }
 
     function goBack(): void {
@@ -63,6 +67,8 @@ Singleton {
                 root.tell();
             } else if (word === "lost") {
                 root.active = false;
+            } else if (word === "panels") {
+                GlobalStates.closeAllPanels();
             } else if (word === "back") {
                 switch (args[0]) {
                 case "start":
