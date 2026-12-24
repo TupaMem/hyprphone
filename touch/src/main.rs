@@ -212,10 +212,10 @@ impl Session {
         let listening = self.stream.listening();
         // The bottom edge is for home only; the drawer is pulled from above it.
         self.pull = match (focus, bottom) {
-            (Some(true), true) if listening => Pull::App,
+            // home is the shell's: it may have a panel to close and no window at all
+            (_, true) if listening => Pull::App,
             (Some(true), true) => Pull::Window,
             (Some(true), false) => Pull::Ignored,
-            (_, true) if listening => Pull::Ignored,
             (_, true) => Pull::Unheard,
             _ if listening => Pull::Streamed,
             (_, false) => Pull::Ignored,
@@ -259,8 +259,6 @@ impl Session {
             }
             // the drawer already followed the finger and decided
             Kind::EdgeUpBottom | Kind::EdgeHoldBottom if matches!(self.pull, Pull::Streamed | Pull::App) => return,
-            // already home
-            Kind::EdgeUpBottom if self.pull == Pull::Ignored => return,
             _ => {}
         }
         // the focus query is an IPC round trip: only the bottom edge needs it

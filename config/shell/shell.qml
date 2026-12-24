@@ -256,13 +256,37 @@ ShellRoot {
 
     Loader { active: GlobalStates.recentsOpen; sourceComponent: Recents {} }
 
+    // hyprphone: opening an app that was put away shows the special workspace over the
+    // desktop, where home cannot put it away again: bring its window here instead
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name === "activespecial" && event.data.startsWith("special:minimized,")) unpark.restart();
+        }
+    }
+    Timer {
+        id: unpark
+        interval: 120
+        onTriggered: {
+            const w = HyprlandData.windowList.filter(w => w.workspace.name === "special:minimized")
+                .sort((a, b) => a.focusHistoryID - b.focusHistoryID)[0];
+            Hyprland.dispatch(HyprlandCompat.dspToggleSpecial("minimized"));
+            if (!w) return;
+            Hyprland.dispatch(HyprlandCompat.dspMoveToWsSilent(HyprlandData.activeWorkspace?.id ?? 1, `address:${w.address}`));
+            Hyprland.dispatch(HyprlandCompat.dspFocusWindow(`address:${w.address}`));
+        }
+    }
+
     // the pull up over a window is shown by Recents itself
     Connections {
         target: DrawerPull
         function onAppActiveChanged() {
             if (!DrawerPull.appActive) return;
+            // over the drawer or a panel, home only closes it
+            const panel = GlobalStates.launcherOpen || GlobalStates.quickSettingsOpen
+                || GlobalStates.notificationCenterOpen || GlobalStates.recentsOpen;
             GlobalStates.closeAllPanels();
-            GlobalStates.recentsOpen = true;
+            if (!panel) GlobalStates.recentsOpen = true;
         }
     }
 

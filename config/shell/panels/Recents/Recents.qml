@@ -41,6 +41,8 @@ Variants {
         readonly property real pulled: Math.max(0, DrawerPull.startY - DrawerPull.fingerY)
         property real restY: 1
         Timer { interval: 200; running: true; onTriggered: panel.ready = true }
+        // a pull on an empty desktop shows nothing until it is held
+        readonly property bool empty: pulling && !windows.some(w => w.workspace.id === HyprlandData.activeWorkspace?.id)
         // zoom and drop while the finger holds the card
         readonly property real shownZoom: pulling ? Math.max(1, (1 - 1.1 * pulled) / part) : zoom
         readonly property real shownDrop: pulling
@@ -116,7 +118,7 @@ Variants {
         Rectangle {
             anchors.fill: parent
             color: "#0b0e14"
-            opacity: !panel.ready ? 0 : panel.fade * (panel.pulling ? Math.min(1, panel.pulled * 8) : 0.96)
+            opacity: !panel.ready || panel.empty ? 0 : panel.fade * (panel.pulling ? Math.min(1, panel.pulled * 8) : 0.96)
         }
 
         readonly property var windows: HyprlandData.windowList.filter(
@@ -160,7 +162,7 @@ Variants {
 
         ListView {
             id: cards
-            opacity: panel.ready ? panel.fade : 0
+            opacity: panel.ready && !panel.empty ? panel.fade : 0
             scale: panel.shownZoom
             transform: Translate { y: panel.shownDrop }
             readonly property real cardWidth: panel.width * panel.part
