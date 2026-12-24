@@ -44,6 +44,10 @@ Singleton {
         || GlobalStates.notificationCenterOpen || GlobalStates.sessionOpen || GlobalStates.spotlightOpen
     onPanelOpenChanged: if (panelOpen) root.recentsOpen = false
 
+    // nothing stays open behind the lock screen
+    readonly property bool behindLock: root.recentsOpen && GlobalStates.screenLocked
+    onBehindLockChanged: if (behindLock) Qt.callLater(() => root.recentsOpen = false)
+
     function num(v): real {
         const f = parseFloat(v);
         return isNaN(f) ? 0 : f;
