@@ -35,12 +35,22 @@ Singleton {
         }
     }
 
+    // hyprphone: the screen goes off and eidolon-power's daemon suspends the phone later;
+    // systemctl suspend would drop Wi-Fi first (see scripts/hyprphone-ctl.sh, "sleep")
     function suspend() {
+        if (PhoneConfig.enabled) {
+            PhoneControls.set("sleep", true);
+            return;
+        }
         Quickshell.execDetached(["bash", "-c", "systemctl suspend || loginctl suspend"]);
     }
 
     function logout() {
         Quickshell.execDetached(["hyprctl", "dispatch", HyprlandCompat.dsp("exit", "exit")]);
+    }
+
+    function restartShell() {
+        Quickshell.execDetached(["setsid", "bash", Quickshell.shellPath("scripts/restartshell.sh")]);
     }
 
     function launchTaskManager() {

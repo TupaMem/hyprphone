@@ -1,0 +1,54 @@
+#!/bin/sh
+# Stand-in for nmcli: just the questions hyprphone asks, answered from files in $FAKE.
+# A file that exists means "yes": running wifi wwan ap modem wifi-up gsm gsm-up hotspot hotspot-up
+# $FAKE/log collects the commands; $FAKE/refuse makes every change fail.
+F="${FAKE:-/tmp/fake-phone}"
+is() { [ -e "$F/$1" ]; }
+yes_no() { if is "$1"; then echo "$2"; else echo "$3"; fi; }
+change() {
+    echo "nmcli $ALL" >> "$F/log"
+    is refuse && { echo "Error: Not authorized to control networking." >&2; exit 4; }
+    return 0
+}
+ALL="$*"
+[ "${1:-}" = -w ] && shift 2
+case "$*" in
+    "-g RUNNING general") yes_no running running "not running" ;;
+    "-t -f CONNECTIVITY g") echo full ;;
+    "-t -f DEVICE,TYPE,STATE device"|"-t -f DEVICE,TYPE,STATE d")
+        echo "wlan0:wifi:$(yes_no wifi-up connected disconnected)"
+        is modem && echo "wwan0qmi0:gsm:$(yes_no gsm-up connected disconnected)"
+        echo "lo:loopback:unmanaged" ;;
+    "-t -f TYPE,STATE d status") echo "wifi:$(yes_no wifi-up connected disconnected)" ;;
+    "-g GENERAL.CONNECTION device show wwan0qmi0") echo "Mobile data" ;;
+    "-g WIFI-PROPERTIES.AP device show wlan0") yes_no ap yes no ;;
+    "-t -f UUID,TYPE connection show") echo "u-wifi:802-11-wireless"; is gsm && echo "u-gsm:gsm"; : ;;
+    "-t -f NAME connection show") echo Home; is gsm && echo "Mobile data"; is hotspot && echo hyprphone-hotspot; : ;;
+    "-t -f NAME connection show --active") is wifi-up && echo Home; is gsm-up && echo "Mobile data"; is hotspot-up && echo hyprphone-hotspot; : ;;
+    "-t -f NAME,TYPE c show --active") is gsm-up && echo "Mobile data:gsm"; is wifi-up && echo "Home:802-11-wireless"; : ;;
+    "-t -f NAME,TYPE,AUTOCONNECT,AUTOCONNECT-PRIORITY,UUID,DEVICE connection show") echo "Home:802-11-wireless:yes:0:u-wifi:wlan0" ;;
+    "-f IN-USE,SIGNAL,SSID device wifi") echo "IN-USE  SIGNAL  SSID"; is wifi-up && echo "*       78      Home"; : ;;
+    "-g ACTIVE,SIGNAL,FREQ,SSID,BSSID,SECURITY d w")
+        is wifi || exit 0
+        echo "$(yes_no wifi-up yes no):78:5180 MHz:Home:AA\:AA\:AA\:AA\:AA\:01:WPA2"
+        echo "no:54:2437 MHz:Cafe:AA\:AA\:AA\:AA\:AA\:02:"
+        echo "no:31:2412 MHz:Neighbour:AA\:AA\:AA\:AA\:AA\:03:WPA2" ;;
+    "radio wifi"|"-g WIFI radio") yes_no wifi enabled disabled ;;
+    "-g WWAN radio") yes_no wwan enabled disabled ;;
+    "-g 802-11-wireless.ssid connection show hyprphone-hotspot") is hotspot && echo OnePlus13 ;;
+    "-s -g 802-11-wireless-security.psk connection show hyprphone-hotspot") echo example-pass ;;
+    "radio all off") change; rm -f "$F/wifi" "$F/wwan" "$F/wifi-up" "$F/gsm-up" "$F/hotspot-up" ;;
+    "radio wifi on") change; touch "$F/wifi" "$F/wifi-up" ;;
+    "radio wifi off") change; rm -f "$F/wifi" "$F/wifi-up" ;;
+    "radio wwan on") change; touch "$F/wwan" ;;
+    "connection add type gsm"*) change; touch "$F/gsm" ;;
+    "connection modify uuid u-gsm "*) change ;;
+    "connection up uuid u-gsm") change; touch "$F/gsm-up" ;;
+    "connection down uuid u-gsm") change; rm -f "$F/gsm-up" ;;
+    "device wifi hotspot ifname wlan0 con-name hyprphone-hotspot ssid "*) change; touch "$F/hotspot" "$F/hotspot-up"; rm -f "$F/wifi-up" ;;
+    "connection up hyprphone-hotspot") change; touch "$F/hotspot-up"; rm -f "$F/wifi-up" ;;
+    "connection down hyprphone-hotspot") change; rm -f "$F/hotspot-up" ;;
+    monitor) exec sleep 100000 ;;
+    "dev wifi list --rescan yes"|*"device show"*) : ;;
+    *) echo "fake nmcli: $ALL" >> "$F/unknown"; exit 2 ;;
+esac

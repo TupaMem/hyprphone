@@ -538,7 +538,7 @@ Singleton {
 
     Process {
         id: updateNetworkName
-        command: ["sh", "-c", "nmcli -t -f NAME,TYPE c show --active | awk -F: '$2 != \"loopback\" {print $1; exit}'"]
+        command: ["sh", "-c", "nmcli -t -f NAME,TYPE c show --active | awk -F: '$1 == \"hyprphone-hotspot\" || $2 == \"loopback\" || $2 == \"gsm\" {next} $2 == \"802-11-wireless\" {print $1; found = 1; exit} !other {other = $1} END {if (!found && other) print other}'"]
         running: false
         stdout: StdioCollector {
             onStreamFinished: { root.networkName = text.trim(); }

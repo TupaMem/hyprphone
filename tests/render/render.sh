@@ -21,6 +21,8 @@
 # about-main / about-update / about-dependency / about-credits,
 # wallpaper, and any IPC target with open/close (dashboard, session,
 # launcher, quicksettings, notifications, overview, quickactions, spotlight).
+# FAKE_PHONE=1 puts tests/fake-phone (nmcli, mmcli...) in front of the real tools, so the
+# quick settings show a phone with a SIM, Wi-Fi and a flashlight instead of a bare chroot.
 # Shots land in $OUT (default ./render-shots).
 set -euo pipefail
 
@@ -32,7 +34,10 @@ MIRROR="${MIRROR:-http://archive.ubuntu.com/ubuntu}"
 QS_REPO="${QS_REPO:-https://github.com/quickshell-mirror/quickshell}"
 BAR=47   # status bar height in logical px (48 * effectiveScale)
 
-in_root() { chroot "$R" runuser -u phone -- env LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/user/1000 HOME=/home/phone \
+FAKE_PATH=""; [ "${FAKE_PHONE:-0}" = 1 ] && FAKE_PATH=/opt/fake-phone:
+
+in_root() { chroot "$R" runuser -u phone -- env LANG=C.UTF-8 PATH="$FAKE_PATH/usr/bin:/bin" \
+    FAKE=/run/user/1000/fake-phone HYPRPHONE_LEDS_DIR=/run/user/1000/fake-phone/leds XDG_RUNTIME_DIR=/run/user/1000 HOME=/home/phone \
     WAYLAND_DISPLAY=wayland-1 QT_QPA_PLATFORM=wayland LIBGL_ALWAYS_SOFTWARE=1 "$@"; }
 
 mounts() {
@@ -112,6 +117,15 @@ s = s.replace(anchor, '''    IpcHandler {
 open(p, 'w').write(s)
 PY
     chroot "$R" chown -R phone:phone /home/phone
+    [ -n "$FAKE_PATH" ] || return 0
+    local state="$R/run/user/1000/fake-phone"
+    rm -rf "$R/opt/fake-phone" "$state"; cp -r "$REPO/tests/fake-phone" "$R/opt/fake-phone"
+    mkdir -p "$state/leds/led:torch_0" "$R/home/phone/.local/bin"
+    touch "$state"/{running,wifi,wifi-up,wwan,modem,gsm,gsm-up,ap}
+    echo 0 > "$state/leds/led:torch_0/brightness"; echo 500 > "$state/leds/led:torch_0/max_brightness"
+    printf '#!/bin/sh\necho "on, touch free, power key ok"\n' > "$R/home/phone/.local/bin/hyprphone-screen"
+    chmod +x "$R/home/phone/.local/bin/hyprphone-screen"
+    chroot "$R" chown -R phone:phone /run/user/1000/fake-phone /home/phone/.local
 }
 
 start() {

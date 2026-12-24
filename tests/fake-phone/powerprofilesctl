@@ -1,0 +1,15 @@
+#!/bin/sh
+# Stand-in for power-profiles-daemon's client. $FAKE/profile holds the profile;
+# $FAKE/profile-driver makes the driver a real one.
+F="${FAKE:-/tmp/fake-phone}"
+now="$(cat "$F/profile" 2>/dev/null || echo balanced)"
+case "$1" in
+    get) echo "$now" ;;
+    set) echo "$2" > "$F/profile" ;;
+    list)
+        driver=placeholder; [ -e "$F/profile-driver" ] && driver=eidolon
+        for p in balanced power-saver; do
+            if [ "$p" = "$now" ]; then echo "* $p:"; else echo "  $p:"; fi
+            printf '    CpuDriver:\t%s\n\n' "$driver"
+        done ;;
+esac

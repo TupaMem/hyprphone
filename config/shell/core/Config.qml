@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "functions/quickToggles.js" as QuickTiles
 
 /* 
  * WIDGET CONFIGURATION GUIDE
@@ -431,28 +432,18 @@ property JsonObject background: JsonObject {
             // --- Quick Settings ---
             property JsonObject quickSettings: JsonObject {
                 property bool caffeineActive: false
-                property bool showBanner: false
-                property bool showPerformanceStats: true
+                property bool showPerformanceStats: false
                 property string quickActionsPosition: "top" 
-                property list<var> toggles: [
-                    { "type": "wifi", "size": 2 },
-                    { "type": "bluetooth", "size": 2 },
-                    { "type": "dnd", "size": 1 },
-                    { "type": "darkMode", "size": 1 },
-                    { "type": "caffeine", "size": 1 },
-                    { "type": "nightLight", "size": 1 },
-                    { "type": "colorPicker", "size": 1 },
-                    { "type": "screenSnip", "size": 1 },
-                    { "type": "gameMode", "size": 1 },
-                    { "type": "screenRecord", "size": 1 },
-                    { "type": "musicRecognition", "size": 1 },
-                    { "type": "easyEffects", "size": 1 },
-                    { "type": "conservationMode", "size": 1 },
-                    { "type": "warp", "size": 2 },
-                    { "type": "audioOutput", "size": 1 },
-                    { "type": "audioInput", "size": 1 },
-                    { "type": "powerProfile", "size": 2 }
-                ]
+                // hyprphone: "tiles" or "center", see panels/QuickSettings/phone
+                property string phoneStyle: "tiles"
+                // Version of the tile list below; QuickToggles moves older lists over
+                property int layoutVersion: 0
+                property list<var> toggles: QuickTiles.PHONE_DEFAULT
+                // The list as it was before the last move to a newer version
+                property list<var> togglesBefore: []
+                property bool autoRotate: false
+                // Bluetooth was on when airplane mode turned it off
+                property bool airplaneBluetooth: false
             }
 
             // --- Dock ---

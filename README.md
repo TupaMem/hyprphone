@@ -46,6 +46,25 @@ Each swipe up logs where it went: `journalctl --user -u hyprphone-touch | grep p
 `Streamed` (the drawer followed the finger), `Window`, `Unheard` (no shell connected: the old
 toggle) or `Ignored`. `touch-shell --replay FILE` plays recorded touches (`size W H`, `down ID X Y`,
 `move ID X Y`, `up ID`, `sleep MS`) through the same path, for testing without a touchscreen.
+## Quick settings and power menu
+
+- `services/QuickToggles.qml` says what a tile is and does, `panels/QuickSettings/phone/` draws it.
+  Two layouts share the same tiles: `quickSettings.phoneStyle` in `config.json` is `"tiles"` (a sheet
+  from the top) or `"center"` (full screen, controls near the thumb).
+- Everything about the device is in one script, `config/shell/scripts/hyprphone-ctl.sh`: mobile data and
+  hotspot (NetworkManager, ModemManager), airplane mode, flashlight (LED class), rotation sensor
+  (iio-sensor-proxy), battery saver, sleep. `hyprphone-ctl.sh status` prints one line per control. A control
+  without a backend is shown as an outline with the reason and comes alive when the backend appears. To
+  replace one on your phone, put an executable at `~/.config/hyprphone/controls/NAME` that answers
+  `status`, `on` and `off`. None of this has run on the phone yet; `tests/ctl.sh` checks it against
+  stand-ins for the tools (`tests/fake-phone`).
+- Tap switches, a long press opens the details. The pencil starts editing: drag to move, the badges
+  remove, add and resize. A tile list from an older config is converted once: an untouched one becomes
+  the phone default, an edited one keeps its order, sizes and removals (the old list stays in
+  `quickSettings.togglesBefore`).
+- The power menu's "Screen off" goes through `hyprphone-screen`, never `systemctl suspend`. Power off,
+  restart and log out need a second tap.
+
 ## Keyboard and rescue picker (no Quickshell needed)
 
 Both are small Rust programs in `touch/` that draw their own Wayland layer surfaces, so they keep

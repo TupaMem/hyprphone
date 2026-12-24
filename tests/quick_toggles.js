@@ -1,0 +1,47 @@
+// node tests/quick_toggles.js: the tile list rules in core/functions/quickToggles.js
+const assert = require("assert"), fs = require("fs"), path = require("path"), vm = require("vm");
+const file = path.join(__dirname, "../config/shell/core/functions/quickToggles.js");
+const lib = {};
+vm.runInNewContext(fs.readFileSync(file, "utf8").replace(/^\.pragma library$/m, ""), lib);
+const plain = v => JSON.parse(JSON.stringify(v));
+const eq = (a, b) => assert.deepStrictEqual(plain(a), plain(b));
+const types = list => plain(list).map(t => t.type);
+
+// never edited: the phone default
+eq(lib.migrate(lib.DESKTOP_DEFAULT), lib.PHONE_DEFAULT);
+eq(lib.migrate([]), lib.PHONE_DEFAULT);
+eq(lib.migrate(undefined), lib.PHONE_DEFAULT);
+// running twice changes nothing
+eq(lib.migrate(lib.PHONE_DEFAULT), lib.PHONE_DEFAULT);
+
+// edited: order, sizes and removals stay, desktop tools go, phone tiles come
+const mine = [{ type: "dnd", size: 2 }, { type: "wifi", size: 1 }, { type: "warp", size: 2 },
+    { type: "somethingNew", size: 1 }, { type: "powerProfile", size: 1 }];
+const got = lib.migrate(mine);
+eq(got.slice(0, 5), [{ type: "dnd", size: 2 }, { type: "wifi", size: 1 }, { type: "mobileData", size: 2 },
+    { type: "somethingNew", size: 1 }, { type: "powerProfile", size: 1 }]);
+assert(!types(got).includes("warp"));
+assert(!types(got).includes("bluetooth"), "a tile the user removed stays removed");
+eq(types(got).slice(5), ["hotspot", "airplane", "autoRotate", "flashlight", "batterySaver"]);
+eq(lib.migrate(got), got);
+eq(mine.length, 5);
+
+// packing
+const cells = lib.pack([{ type: "a", size: 2 }, { type: "b", size: 1 }, { type: "c", size: 2 }, { type: "d", size: 1 }], 4);
+eq(cells.map(c => [c.row, c.column]), [[0, 0], [0, 2], [1, 0], [1, 2]]);
+eq(lib.rowCount(cells), 2);
+eq(lib.rowCount([]), 0);
+const def = lib.pack(lib.PHONE_DEFAULT, 4);
+eq(lib.rowCount(def), 5);
+
+// edits
+eq(types(lib.move(lib.PHONE_DEFAULT, "dnd", 0)).slice(0, 2), ["dnd", "wifi"]);
+eq(types(lib.move(lib.PHONE_DEFAULT, "wifi", 99)).pop(), "wifi");
+eq(lib.resize(mine, "dnd")[0].size, 1);
+eq(types(lib.add(mine, "dnd")), types(mine));
+eq(types(lib.remove(mine, "warp")).length, 4);
+eq(lib.indexAt(cells, 0, 1), 0);
+eq(lib.indexAt(cells, 1, 1), 2);
+eq(lib.indexAt(cells, 0, 3), 1);
+eq(lib.indexAt(cells, 5, 0), 3);
+console.log("ok:   quick settings tile list");

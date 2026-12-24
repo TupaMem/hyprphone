@@ -83,10 +83,11 @@ build_preset_json() {
         },
         statusBar: .statusBar,
         quickSettings: {
-            showBanner:            .quickSettings.showBanner,
             showPerformanceStats:  .quickSettings.showPerformanceStats,
             quickActionsPosition:  .quickSettings.quickActionsPosition,
-            toggles:               .quickSettings.toggles
+            toggles:               .quickSettings.toggles,
+            # a preset older than the phone tiles has none: 0 lets the shell convert it
+            layoutVersion:         (if .quickSettings.toggles then (.quickSettings.layoutVersion // 0) else null end)
             # excluded: caffeineActive (runtime state)
         },
         dock: {
