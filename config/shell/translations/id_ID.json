@@ -997,7 +997,7 @@
     "Update Shell Only": "Perbarui Shell Saja",
     "Update Status": "Status Pembaruan",
     "Update available": "Pembaruan tersedia",
-    "Update system unavailable. Installation state missing.": "Sistem pembaruan tidak tersedia. Status instalasi hilang.",
+    "No update checkout yet. Run hyprphone-update in a terminal, it fetches one.": "Checkout pembaruan belum ada. Jalankan hyprphone-update di terminal untuk mengambilnya.",
     "Updating...": "Memperbarui...",
     "Uptime": "Waktu Aktif",
     "Usage Rate": "Tingkat Penggunaan",
