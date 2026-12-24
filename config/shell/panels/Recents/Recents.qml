@@ -11,6 +11,10 @@ import "../../widgets"
  * hyprphone: Android-like recents, one card a workspace and one for each window
  * put away by the home swipe. A window swiped up closes, a tap on it goes there
  * (or brings it back), a tap beside the cards leaves.
+ *
+ * The swipe up from the bottom edge is this same surface: the current card starts as
+ * the whole screen and follows the finger. Rest and the other cards come; flick or
+ * let go high and the window is put away; let go low and it springs back.
  */
 Variants {
     model: Quickshell.screens
@@ -21,9 +25,99 @@ Variants {
         screen: modelData
         visible: GlobalStates.recentsOpen && GlobalStates.activeScreen === modelData
         anchors { top: true; bottom: true; left: true; right: true }
-        color: "#f20b0e14"
+        color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "quickshell:recents" // no_anim in nandoroid.lua
+
+        // one card's size in the list; `zoom` scales the list so that 1 / part fills the screen
+        readonly property real part: 0.68
+        property real zoom: 1 / part
+        property real drop: 0
+        property real fade: 1
+        property bool pulling: DrawerPull.appActive
+        // nothing is covered before there is a picture to show instead
+        property bool ready: false
+        readonly property real pulled: Math.max(0, DrawerPull.startY - DrawerPull.fingerY)
+        property real restY: 1
+        Timer { interval: 200; running: true; onTriggered: panel.ready = true }
+        // zoom and drop while the finger holds the card
+        readonly property real shownZoom: pulling ? Math.max(1, (1 - 1.1 * pulled) / part) : zoom
+        readonly property real shownDrop: pulling
+            ? (1 - pulled) * height - height / 2 - height * part * shownZoom / 2 : drop * height
+
+        function settleTo(z, ms) { grow.duration = ms; grow.to = z; grow.restart(); }
+        NumberAnimation { id: grow; target: panel; property: "zoom"; easing.type: Easing.OutCubic }
+        // take the card where the finger left it
+        function release() { zoom = shownZoom; drop = shownDrop / height; pulling = false; }
+
+        Connections {
+            target: DrawerPull
+            function onFingerYChanged() {
+                if (panel.pulling && Math.abs(DrawerPull.fingerY - panel.restY) > 0.008) {
+                    panel.restY = DrawerPull.fingerY;
+                    hold.restart();
+                }
+            }
+            function onAppReleased(y, speed) {
+                if (!panel.pulling) return; // held: recents is open already
+                hold.stop();
+                const up = DrawerPull.startY - y;
+                panel.release();
+                if (speed > 0.8 || (up > 0.18 && speed > -0.3)) {
+                    // under the cover, so Hyprland's own animation is not seen
+                    const w = panel.windows.filter(w => w.workspace.id === HyprlandData.activeWorkspace?.id)
+                        .sort((a, b) => a.focusHistoryID - b.focusHistoryID)[0];
+                    panel.leaving = true;
+                    if (w) Hyprland.dispatch(HyprlandCompat.dspMoveToWsSilent("special:minimized", `address:${w.address}`));
+                    away.start();
+                } else back.start();
+            }
+        }
+        property bool leaving: false
+        Timer {
+            id: hold
+            interval: 220
+            running: panel.pulling
+            onTriggered: {
+                if (!panel.pulling) return;
+                if (panel.pulled < 0.12) { restart(); return; }
+                panel.release();
+                panel.settleTo(1, 220);
+                homing.start();
+            }
+        }
+        NumberAnimation { id: homing; target: panel; property: "drop"; to: 0; duration: 220; easing.type: Easing.OutCubic }
+        SequentialAnimation {
+            id: back
+            ParallelAnimation {
+                NumberAnimation { target: panel; property: "zoom"; to: 1 / panel.part; duration: 180; easing.type: Easing.OutCubic }
+                NumberAnimation { target: panel; property: "drop"; to: 0; duration: 180; easing.type: Easing.OutCubic }
+            }
+            ScriptAction { script: panel.close() }
+        }
+        SequentialAnimation {
+            id: away
+            ParallelAnimation {
+                NumberAnimation { target: panel; property: "zoom"; to: 0.25; duration: 250; easing.type: Easing.InCubic }
+                NumberAnimation { target: panel; property: "drop"; to: 0.45; duration: 250; easing.type: Easing.InCubic }
+                NumberAnimation { target: panel; property: "fade"; to: 0; duration: 250 }
+            }
+            PauseAnimation { duration: 500 } // the window has left by now
+            ScriptAction { script: panel.close() }
+        }
+        // a tapped card grows back into the screen
+        SequentialAnimation {
+            id: enter
+            NumberAnimation { target: panel; property: "zoom"; to: 1 / panel.part; duration: 220; easing.type: Easing.OutCubic }
+            ScriptAction { script: panel.close() }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            color: "#0b0e14"
+            opacity: !panel.ready ? 0 : panel.fade * (panel.pulling ? Math.min(1, panel.pulled * 8) : 0.96)
+        }
 
         readonly property var windows: HyprlandData.windowList.filter(
             w => w.mapped && (w.workspace.id > 0 || w.workspace.name === "special:minimized"))
@@ -39,7 +133,8 @@ Variants {
             if (w.workspace.id < 0)
                 Hyprland.dispatch(HyprlandCompat.dspMoveToWsSilent(HyprlandData.activeWorkspace?.id ?? 1, `address:${w.address}`));
             Hyprland.dispatch(HyprlandCompat.dspFocusWindow(`address:${w.address}`));
-            close();
+            cards.currentIndex = workspaces.indexOf(cardOf(w));
+            enter.start();
         }
         // the card last shown, else the last one
         function settle() {
@@ -48,7 +143,11 @@ Variants {
             cards.positionViewAtIndex(cards.currentIndex, ListView.SnapPosition);
         }
         onWorkspacesChanged: Qt.callLater(settle)
-        Component.onCompleted: { HyprlandData.updateAll(); Qt.callLater(settle) }
+        Component.onCompleted: {
+            HyprlandData.updateAll();
+            Qt.callLater(settle);
+            if (!pulling) settleTo(1, 240); // zoom out of the screen
+        }
 
         MouseArea { anchors.fill: parent; onClicked: panel.close() }
 
@@ -61,10 +160,10 @@ Variants {
 
         ListView {
             id: cards
-            scale: 1.25
-            Component.onCompleted: scale = 1
-            Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-            readonly property real cardWidth: panel.width * 0.68
+            opacity: panel.ready ? panel.fade : 0
+            scale: panel.shownZoom
+            transform: Translate { y: panel.shownDrop }
+            readonly property real cardWidth: panel.width * panel.part
             readonly property real ratio: cardWidth / panel.width
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width
@@ -110,7 +209,8 @@ Variants {
                                 property bool again: false
                                 anchors.fill: parent
                                 captureSource: again ? null : slot.toplevel
-                                live: card.ListView.isCurrentItem
+                                live: card.ListView.isCurrentItem && !panel.pulling && !panel.leaving
+                                onHasContentChanged: if (hasContent && card.ListView.isCurrentItem) panel.ready = true
                             }
                             // a still window that was being resized gave no frame: ask again
                             Timer {
@@ -152,7 +252,7 @@ Variants {
 
         Rectangle {
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 72 }
-            visible: panel.workspaces.length > 0
+            visible: panel.workspaces.length > 0 && !panel.pulling && !panel.leaving && panel.zoom < 1.05
             width: label.implicitWidth + 40
             height: 44
             radius: 22

@@ -75,6 +75,7 @@ hl.bind("XF86PowerOff", hl.dsp.exec_cmd(power .. " up"), { locked = true, releas
 hl.layer_rule({ match = { namespace = "quickshell:.*" }, blur = 0 })
 hl.layer_rule({ match = { namespace = "nandoroid:.*" }, blur = 0 })
 hl.layer_rule({ match = { namespace = "overview" }, no_anim = 1 })
+hl.layer_rule({ match = { namespace = "quickshell:recents" }, no_anim = 1 })
 hl.layer_rule({ match = { namespace = "quickshell:regionSelector" }, no_anim = 1 })
 hl.layer_rule({ match = { namespace = "quickshell:recordingMarker" }, no_anim = 1 })
 hl.layer_rule({ match = { namespace = "quickshell:background" }, blur = 0 })
