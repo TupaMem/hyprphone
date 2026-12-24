@@ -140,6 +140,7 @@ Variants {
             ScriptAction { script: panel.close() }
         }
 
+        // the desktop as it looks without the window, dimmed only behind the cards
         Rectangle {
             anchors.fill: parent
             color: "#0b0e14"
@@ -148,6 +149,20 @@ Variants {
             opacity: !panel.ready || panel.empty ? 0 : panel.veil * Math.min(1, panel.pulling ? panel.pulled * 30
                 : panel.fromEmpty ? (1 - panel.slide) * 3
                 : (1 / panel.part - panel.shownZoom) * 30)
+
+            Image {
+                anchors.fill: parent
+                source: Config.options.appearance.background.wallpaperPath
+                fillMode: Image.PreserveAspectCrop
+                sourceSize: Qt.size(panel.screen.width, panel.screen.height)
+                asynchronous: true
+            }
+            Rectangle {
+                anchors.fill: parent
+                color: "#0b0e14"
+                opacity: panel.pulling || panel.leaving ? 0 : 0.6
+                Behavior on opacity { NumberAnimation { duration: 180 } }
+            }
         }
 
         readonly property var windows: HyprlandData.windowList.filter(
