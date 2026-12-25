@@ -151,6 +151,13 @@ Variants {
             property int startY: 0
             property bool isDragging: false
             Speedometer { id: downSpeed }
+            property bool pulling: false
+            function letGo(): void {
+                isDragging = false;
+                if (!pulling) return;
+                pulling = false;
+                DrawerPull.deskRelease(-downSpeed.speed() / PhoneConfig.screenHeight);
+            }
             
             onPressed: (mouse) => {
                 if (mouse.button === Qt.RightButton && widgetRoot.shouldInteract && !widgetRoot.isWorkspaceChanging) {
@@ -175,8 +182,16 @@ Variants {
                         GlobalStates.launcherOpen = true;
                     }
                     // Swipe Down -> Regional Panels
-                    // a phone: by speed (as the sheets' own flick), past 10 px so a tap's jitter is not one
-                    else if (PhoneConfig.enabled ? deltaY < -10 && downSpeed.speed() > 0.35 * parent.height : deltaY < -100) {
+                    // Swipe Down on a phone: the sheet comes with the finger (TopSheet decides)
+                    else if (PhoneConfig.enabled) {
+                        if (deltaY < -10 && -deltaY > Math.abs(mouse.x - startX)) pulling = true;
+                        if (!pulling) return;
+                        const third = startX / parent.width;
+                        DrawerPull.deskPull(third < 0.33 ? "notification-center" : third <= 0.66 ? "dashboard" : "quick-settings",
+                            startY / PhoneConfig.screenHeight, mouse.y / PhoneConfig.screenHeight);
+                    }
+                    // Swipe Down -> Regional Panels
+                    else if (deltaY < -100) {
                         isDragging = false;
                         let relativeX = startX / parent.width;
                         if (relativeX < 0.33) {
@@ -189,7 +204,8 @@ Variants {
                     }
                 }
             }
-            onReleased: { isDragging = false; }
+            onReleased: letGo()
+            onCanceled: letGo()
         }
 
         DesktopVisualizer {

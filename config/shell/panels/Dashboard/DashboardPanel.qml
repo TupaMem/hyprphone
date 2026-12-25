@@ -10,6 +10,8 @@ Variants {
     TopSheet {
         id: sheet
         name: "dashboard"
+        swipeAnywhere: true
+        onPulledOpen: { GlobalStates.closeAllPanels(); GlobalStates.dashboardOpen = true; }
         open: GlobalStates.dashboardOpen && GlobalStates.activeScreen === modelData
         contentHeight: roomHeight
         onDismissed: GlobalStates.dashboardOpen = false

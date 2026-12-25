@@ -25,6 +25,16 @@ Singleton {
     // sent while `kind` still holds, so what follows goes on from where it is
     signal released(real y, real speed)
     signal topReleased(real y, real speed)
+    // the sheet a swipe down on the desktop pulls, "" for the status bar's (by the half)
+    property string target: ""
+    function deskPull(target: string, startY: real, y: real): void {
+        root.target = target;
+        root.startY = startY;
+        root.fingerY = y;
+        root.kind = "top";
+    }
+    // speed in screens per second, up is positive, as touch-shell says it
+    function deskRelease(speed: real): void { root.end(root.fingerY, speed); }
 
     function frac(v: string, fallback: real): real {
         const f = parseFloat(v);
@@ -49,6 +59,7 @@ Singleton {
                 root.kind = "pull";
                 MotionLog.note("finger.pull", root.fingerY);
             } else if (word === "top" && args.length >= 3) {
+                root.target = "";
                 root.side = root.frac(args[0], 0);
                 root.startY = root.frac(args[1], 0);
                 root.fingerY = root.frac(args[2], 0);

@@ -16,6 +16,8 @@ PanelWindow {
 
     required property var modelData
     property string name
+    // a swipe up anywhere on the sheet puts it away, not only on its handle
+    property bool swipeAnywhere: false
     property bool open: false
     // what the content wants; it gets at most `roomHeight`
     property real contentHeight: 0
@@ -30,9 +32,12 @@ PanelWindow {
     property bool pullable: false
     property bool rightHalf: false
     signal pulledOpen()
-    readonly property bool dragging: pullable && DrawerPull.kind === "top" && !open && (DrawerPull.side > 0.5) === rightHalf
+    readonly property bool dragging: DrawerPull.kind === "top" && !open
+        && (DrawerPull.target !== "" ? DrawerPull.target === name : pullable && (DrawerPull.side > 0.5) === rightHalf)
     function follow(): real {
-        const at = DrawerPull.fingerY * PhoneConfig.screenHeight - sheet.height;
+        // from the status bar the edge is under the finger; from the desktop it goes by the travel
+        const from = DrawerPull.target !== "" ? DrawerPull.startY : 0;
+        const at = (DrawerPull.fingerY - from) * PhoneConfig.screenHeight - sheet.height;
         // all the way out it only gives way a little
         return at <= 0 ? Math.max(-sheet.height, at) : 24 * (1 - 1 / (1 + at / 120));
     }
@@ -49,8 +54,10 @@ PanelWindow {
         function onTopReleased(y, speed) {
             if (!root.dragging) return;
             slide.release(-speed * PhoneConfig.screenHeight);
-            // down is negative
-            if (speed < -0.35 || (speed < 0.35 && y > 0.25)) root.pulledOpen();
+            // the faster the swipe down, the shorter it may be: 150 px at rest, 10 from 400 px/s
+            const travel = (y - (DrawerPull.target !== "" ? DrawerPull.startY : 0)) * PhoneConfig.screenHeight;
+            const down = -speed * PhoneConfig.screenHeight;
+            if (down > -200 && travel >= Math.max(10, 150 - 0.35 * down)) root.pulledOpen();
             else root.settle();
         }
     }
@@ -79,6 +86,9 @@ PanelWindow {
     }
 
     screen: modelData
+    // on its way out it lets the next swipe through to the desktop
+    mask: open ? null : noInput
+    Region { id: noInput }
     visible: open || dragging || slide.running
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
@@ -137,6 +147,17 @@ PanelWindow {
             anchors { left: parent.left; right: parent.right; bottom: parent.top }
             height: 40
             color: parent.color
+        }
+
+        DragHandler {
+            enabled: root.swipeAnywhere && root.open
+            target: null
+            xAxis.enabled: false
+            onActiveChanged: {
+                if (active) root.pushedFrom = centroid.scenePressPosition.y;
+                else root.endPush();
+            }
+            onCentroidChanged: if (active) root.push(centroid.scenePosition.y)
         }
 
         // a tap between the controls does nothing, rather than reach the scrim and close
