@@ -194,6 +194,7 @@ CORE_PKGS=(
     python jq
     wtype brightnessctl
     rust fontconfig git modemmanager
+    gcc pkgconf
     squeekboard
     pipewire wireplumber networkmanager bluez bluez-utils
     libnotify polkit playerctl upower
@@ -290,6 +291,9 @@ do_uninstall() {
         "$HOME/.local/bin/hyprphone-kbd" \
         "$HOME/.local/bin/hyprphone-rescue" \
         "$HOME/.local/bin/hyprphone-screen" \
+        "$HOME/.local/bin/hyprphone-plugin" \
+        "$HOME/.local/share/hyprphone/plugin" \
+        "$HOME/.cache/hyprphone" \
         "$HOME/.config/systemd/user/hyprphone-kbd.service" \
         "$HOME/.config/systemd/user/hyprphone-touch.service" \
         "$HOME/.config/systemd/user/hyprphone-screen.service" \
@@ -514,6 +518,22 @@ else
     warn "cargo not found, so the on-screen keyboard (hyprphone-kbd), touch gestures (touch-shell), the rescue picker and screen off (hyprphone-screen) were NOT installed"
     warn "install rust (sudo pacman -S rust) and run ./install.sh again"
     FAILED_PKGS+=("rust (for hyprphone-kbd, touch-shell, hyprphone-rescue, hyprphone-screen)")
+fi
+
+# The Hyprland plugin: it is tied to one Hyprland build, so the helper builds it here and
+# again at a session's start after an update.
+if [ "$SHELL_ONLY" != "1" ]; then
+    run install -Dm755 "$REPO_DIR/scripts/hyprphone-plugin.sh" "$HOME/.local/bin/hyprphone-plugin"
+fi
+run install -Dm644 "$REPO_DIR/plugin/hpnav.cpp" "$HOME/.local/share/hyprphone/plugin/hpnav.cpp"
+if [ "$NO_BUILD" = "1" ] || [ "$SHELL_ONLY" = "1" ]; then
+    :
+elif [ "$DRY_RUN" = "1" ]; then
+    echo "${C_DIM}  [dry-run] hyprphone-plugin build${C_RST}"
+elif "$HOME/.local/bin/hyprphone-plugin" build; then
+    ok "Hyprland plugin built (the app window follows the finger)"
+else
+    warn "Hyprland plugin not built (g++, pkgconf and Hyprland headers needed); Recents moves pictures instead"
 fi
 
 # 5c. Updater (Settings > About > Shell Update, or hyprphone-update) ─────────

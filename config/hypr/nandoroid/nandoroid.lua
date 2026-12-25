@@ -25,6 +25,8 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE")
     hl.exec_cmd("command -v hyprpm >/dev/null 2>&1 && hyprpm reload -n || true")
     hl.exec_cmd("quickshell -c nandoroid")
+    -- the app window follows the finger in a swipe (plugin/hpnav), built anew after an update
+    hl.exec_cmd("~/.local/bin/hyprphone-plugin")
     -- SMS app stays in the background so an incoming message is announced
     hl.exec_cmd("command -v chatty >/dev/null 2>&1 && chatty --gapplication-service")
     -- touch-shell: every touch gesture, and the touches of the apps. Run as a user

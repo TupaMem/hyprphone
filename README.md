@@ -17,6 +17,8 @@ Useful flags: `--scale N` (default: auto from `/sys/class/drm/*/modes`, `clamp(r
 
 After install: reboot, or run `quickshell -c nandoroid` in an existing Hyprland session. tty1 autostart is written to `~/.bash_profile` plus a getty autologin drop-in (skip the system-wide part with `--no-autologin`).
 
+The installer also builds `plugin/hpnav`, a Hyprland plugin that lets the app window itself follow the finger in a swipe. `hyprphone-plugin` loads it at the start of a session and builds it again after a Hyprland update (needs g++, pkgconf and Hyprland's headers); without it Recents moves pictures of the windows.
+
 ## Gestures
 
 | Gesture | Action |

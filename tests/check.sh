@@ -10,6 +10,7 @@ check() { if "$@"; then echo "ok:   $*"; else echo "FAIL: $*"; fail=1; fi; }
 
 bash -n "$REPO/install.sh"
 sh -n "$REPO/scripts/hyprphone-keyboard.sh"
+sh -n "$REPO/scripts/hyprphone-plugin.sh"
 echo "ok:   shell syntax"
 
 python3 - "$REPO/config/nandoroid/config.json" <<'PY'
