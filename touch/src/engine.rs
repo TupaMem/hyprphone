@@ -273,7 +273,7 @@ impl Engine {
             Event::HomeMove { dx, up } => {
                 self.last = (dx, up);
                 if let Swipe::Nav { .. } = self.swipe {
-                    self.stream.send(&format!("nav move {dx:.4} {up:.4}"));
+                    self.stream.send(&format!("nav move {dx:.4} {up:.4} {}", now_ms()));
                 }
             }
             Event::HomePause(on) => self.pause(on),
@@ -312,7 +312,7 @@ impl Engine {
                 return;
             }
             self.stream.send("nav start 1 0");
-            self.stream.send(&format!("nav move {:.4} {:.4}", self.last.0, self.last.1));
+            self.stream.send(&format!("nav move {:.4} {:.4} {}", self.last.0, self.last.1, now_ms()));
             self.swipe = Swipe::Nav { from_home: true };
         }
         if let Swipe::Nav { .. } = self.swipe {
@@ -403,6 +403,12 @@ impl Engine {
             }
         }
     }
+}
+
+/// When the finger was there, on the clock of the shell's Date.now(): it draws the finger
+/// where it was at each frame's time.
+fn now_ms() -> u128 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis())
 }
 
 /// The word for the shell, and the desktop to go to. With a shell listening, the apps and

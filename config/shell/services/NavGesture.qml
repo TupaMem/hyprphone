@@ -61,12 +61,42 @@ Singleton {
         return isNaN(f) ? 0 : f;
     }
 
+    // Touch reports do not come in step with frames: each frame draws the finger where it
+    // was at one moment, between two reports or a little past the last. Ported from AOSP's
+    // InputConsumer::resampleTouchState (Apache License 2.0), with its 5 ms latency.
+    property var samples: []
+    FrameAnimation {
+        running: root.active
+        onTriggered: root.resample(Date.now() - 5)
+    }
+    function resample(at: real): void {
+        const n = root.samples.length;
+        if (n < 2) return;
+        let i = n - 1;
+        while (i > 1 && root.samples[i - 1].t > at) i--;
+        const a = root.samples[i - 1], b = root.samples[i], step = b.t - a.t;
+        if (at > b.t) {
+            // past the last report: guess ahead, but only from a sound pair and not far
+            if (step < 2 || step > 20) return root.put(b.dx, b.up);
+            at = Math.min(at, b.t + Math.min(step / 2, 8));
+        }
+        const k = step > 0 ? Math.max(0, (at - a.t) / step) : 1;
+        root.put(a.dx + (b.dx - a.dx) * k, a.up + (b.up - a.up) * k);
+    }
+    function put(dx: real, up: real): void {
+        if (dx === root.dx && up === root.up) return;
+        root.dx = dx;
+        root.up = up;
+        MotionLog.note("finger.nav", up);
+    }
+
     function nav(args: list<string>): void {
         switch (args[0]) {
         case "ready":
             root.ready = args[1] === "1";
             break;
         case "start":
+            root.samples = [];
             root.dx = 0;
             root.up = 0;
             root.paused = false;
@@ -75,11 +105,12 @@ Singleton {
             root.active = true;
             root.started();
             break;
-        case "move":
-            root.dx = root.num(args[1]);
-            root.up = root.num(args[2]);
-            MotionLog.note("finger.nav", root.up);
+        case "move": {
+            const s = { dx: root.num(args[1]), up: root.num(args[2]), t: root.num(args[3]) || Date.now() };
+            root.samples = root.samples.concat([s]).slice(-6);
+            if (root.samples.length === 1) root.put(s.dx, s.up);
             break;
+        }
         case "pause":
             root.paused = args[1] === "1";
             break;
@@ -92,6 +123,9 @@ Singleton {
     function finish(kind: string, desktop: int, vx: real, vy: real): void {
         root.ready = false;
         if (!root.active) return;
+        // let go from where the finger really is
+        const last = root.samples[root.samples.length - 1];
+        if (last) root.put(last.dx, last.up);
         root.active = false;
         MotionLog.note("release", vy);
         // a swipe over Recents that comes to nothing leaves Recents
