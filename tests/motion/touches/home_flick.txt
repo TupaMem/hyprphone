@@ -1,0 +1,9 @@
+# A quick swipe up from the bottom edge over an app: home.
+#: desktop 3
+size 1440 3168
+sleep 100
+down 0 720 3150
+drag 0 720 2900 50
+drag 0 740 2000 110
+up 0
+sleep 1100

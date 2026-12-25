@@ -1,0 +1,10 @@
+# The same edge, slowly and with a rest: the cards.
+#: desktop 3
+size 1440 3168
+sleep 100
+down 0 720 3150
+drag 0 730 2300 380
+drag 0 735 2150 180
+sleep 150
+up 0
+sleep 900

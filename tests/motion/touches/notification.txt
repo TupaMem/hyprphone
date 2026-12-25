@@ -1,0 +1,11 @@
+# A notification flicked aside.
+#: desktop 3
+#: run notify-send -a Mail "Lunch on Friday" "At noon, the usual place?"
+#: mouse
+size 1440 3168
+sleep 100
+down 0 600 260
+drag 0 700 260 40
+drag 0 900 265 70
+up 0
+sleep 700

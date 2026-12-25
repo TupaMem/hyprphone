@@ -62,3 +62,14 @@ hl.config({
         damage_tracking = 1
     }
 })
+
+-- Windows with weight, in the shell's own pace (Appearance.animationCurves): they come in and
+-- move with a little swing and go quickly. speed: tenths of a second.
+hl.curve("hyprphoneSwing", { type = "bezier", points = { { 0.38, 1.21 }, { 0.22, 1 } } })
+hl.curve("hyprphoneSettle", { type = "bezier", points = { { 0.2, 0 }, { 0, 1 } } })
+hl.animation({ leaf = "windowsIn", enabled = true, speed = 3.8, bezier = "hyprphoneSwing", style = "popin 85%" })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 3.8, bezier = "hyprphoneSwing" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 2, bezier = "hyprphoneSettle", style = "popin 85%" })
+hl.animation({ leaf = "fadeIn", enabled = true, speed = 1.8, bezier = "hyprphoneSettle" })
+hl.animation({ leaf = "fadeOut", enabled = true, speed = 1.8, bezier = "hyprphoneSettle" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 3, bezier = "hyprphoneSettle", style = "slide" })

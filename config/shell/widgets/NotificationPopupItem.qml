@@ -24,6 +24,7 @@ Item {
     property alias dragging: dragManager.dragging
     property bool wasDragging: false
     readonly property real currentXOffset: background.anchors.leftMargin
+    onCurrentXOffsetChanged: MotionLog.note("notification", currentXOffset)
 
     function destroyWithAnimation(left = false) {
         dragManager.resetDrag();
@@ -40,8 +41,9 @@ Item {
             target: background.anchors
             property: "leftMargin"
             to: (root.width + 100 * Appearance.effectiveScale) * (destroyAnimation.left ? -1 : 1)
-            duration: 300
-            easing.type: Easing.InQuint
+            // hyprphone: on at the finger's speed
+            duration: dragManager.flightTime(root.width)
+            easing.type: Easing.OutCubic
         }
         onFinished: {
             if (notificationObject) Notifications.discardNotification(notificationObject.notificationId);
@@ -89,7 +91,8 @@ Item {
             }
         }
         onDragReleased: (diffX, diffY) => {
-            if (Math.abs(diffX) > 70 * Appearance.effectiveScale) {
+            MotionLog.note("release", 0);
+            if (dragManager.flung(diffX, 70 * Appearance.effectiveScale)) {
                 root.destroyWithAnimation(diffX < 0);
             } else {
                 dragManager.resetDrag();

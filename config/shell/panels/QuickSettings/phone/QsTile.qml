@@ -67,7 +67,13 @@ Item {
 
         Behavior on radius { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
         Behavior on color { ColorAnimation { duration: 150 } }
-        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+        Behavior on scale {
+            NumberAnimation {
+                duration: press.pressed ? 90 : 320
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: press.pressed ? Appearance.animationCurves.standardDecel : Appearance.animationCurves.expressiveDefaultSpatial
+            }
+        }
 
         MaterialSymbol {
             id: glyph

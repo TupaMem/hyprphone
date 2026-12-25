@@ -25,40 +25,44 @@ Singleton {
     property real travelX: 0
     // top: where it started across the screen; back: 0 left side, 1 right side
     property real side: 0
+    // a card is still on its way out over the desktop (Recents.qml)
+    property bool covered: false
     // whether the shell hears touch-shell; without it a swipe falls back to the old toggle
     readonly property bool connected: sock.connected
 
-    // the finger lifted at `y` moving up at `speed` screens per second (down is negative);
+    // the finger lifted at `y` moving up at `speed` screens per second (down is negative) and
+    // sideways at `across` widths per second (app: to the right, back: inward);
     // sent while `kind` still holds, so what follows goes on from where it is
     signal released(real y, real speed)
-    signal appReleased(real y, real speed)
+    signal appReleased(real y, real speed, real across)
     signal topReleased(real y, real speed)
-    signal backReleased(real travel)
+    signal backReleased(real travel, real across)
 
     function frac(v: string, fallback: real): real {
         const f = parseFloat(v);
         return isNaN(f) ? fallback : Math.max(-1, Math.min(1, f));
     }
 
-    function end(y: real, speed: real): void {
+    function end(y: real, speed: real, across: real): void {
         const k = root.kind;
+        if (k !== "") MotionLog.note("release", speed);
         if (k === "pull") root.released(y, speed);
-        else if (k === "app") root.appReleased(y, speed);
+        else if (k === "app") root.appReleased(y, speed, across);
         else if (k === "top") root.topReleased(y, speed);
-        else if (k === "back") root.backReleased(root.travelX);
+        else if (k === "back") root.backReleased(root.travelX, root.side > 0.5 ? -across : across);
         root.kind = "";
     }
 
     function handle(line: string): void {
         const p = line.trim().split(" ");
         if (p[0] === "release") {
-            const v = parseFloat(p[2]);
-            root.end(root.frac(p[1], 1), isNaN(v) ? 0 : v);
+            const v = parseFloat(p[2]), across = parseFloat(p[3]);
+            root.end(root.frac(p[1], 1), isNaN(v) ? 0 : v, isNaN(across) ? 0 : across);
             return;
         }
         if (p[0] === "cancel") {
             root.travelX = 0;
-            root.end(root.kind === "top" ? 0 : 1, root.kind === "top" ? 1 : -1);
+            root.end(root.kind === "top" ? 0 : 1, root.kind === "top" ? 1 : -1, 0);
             return;
         }
         // nothing moves behind the lock screen
@@ -76,6 +80,7 @@ Singleton {
             root.side = n(1); root.travelX = n(2); root.fingerY = n(3);
         } else return;
         root.kind = p[0];
+        MotionLog.note("finger." + p[0], root.fingerY);
     }
 
     Socket {

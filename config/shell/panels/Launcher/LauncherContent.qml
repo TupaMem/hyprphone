@@ -151,7 +151,7 @@ Rectangle {
     // the top of the list: pulling the app grid or the results past their top edge (or
     // dragging the handle / margins) moves the whole drawer with the finger. A flick down
     // closes it however short, as does letting go past closeThreshold; anything less
-    // springs back. Launcher.qml decides, with the same rules as the swipe up.
+    // goes back. Launcher.qml decides, with the same rules as the swipe up.
     readonly property real closeThreshold: 110 * Appearance.effectiveScale
     // A list past its edge moves only about a third as far as the finger (Qt's drag
     // resistance); pullGain scales that back so the drawer keeps up with the finger.
@@ -167,34 +167,26 @@ Rectangle {
     property real _areaPull: 0
     readonly property bool pulling: appGrid.dragging || pluginList.dragging || sheetDrag.pressed
     readonly property real _pull: Math.max(_gridPull, _listPull, _areaPull)
-    // what the drawer is moved down by; eases back when a pull is let go short
-    property real pullOffset: _pull
-    Behavior on pullOffset {
-        enabled: !root.pulling
-        NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
-    }
-    // The pull's speed, so a flick closes the drawer however short it was, and the drawer
-    // settles at the finger's speed (see Launcher.qml). In screens per second, down.
+    // The drawer goes with the finger and on at its speed (Launcher.qml): how far down it is
+    // pulled, and at the lift also how fast, in screens per second. A flick closes it
+    // however short it was.
+    signal pulled(real amount)
     signal pullReleased(real amount, real speed)
-    property real _pullV: 0
-    property real _lastPull: 0
-    property real _lastPullAt: 0
+    Speedometer { id: pullSpeed }
     on_PullChanged: {
-        const now = Date.now(), dt = now - _lastPullAt;
-        if (pulling && _lastPullAt > 0 && dt > 0 && dt < 200)
-            _pullV = 0.5 * _pullV + 0.5 * (_pull - _lastPull) / dt;
-        else
-            _pullV = 0;
-        _lastPull = _pull;
-        _lastPullAt = now;
+        // at the lift the lists report no pull any more; finishPull says how it ended
+        if (!PhoneConfig.enabled || !(appGrid.dragging || pluginList.dragging || sheetDrag.pressed)) return;
+        pullSpeed.add(root._pull);
+        root.pulled(root._pull);
     }
-    onPullingChanged: if (pulling) { _pullV = 0; _lastPullAt = 0; }
+    onPullingChanged: {
+        if (pulling) pullSpeed.reset(0);
+        else Qt.callLater(root.finishPull, 0); // nothing if the pull has ended already
+    }
     function finishPull(amount) {
         if (!PhoneConfig.enabled) return;
-        // a finger that rested before lifting has no speed left
-        const v = Date.now() - root._lastPullAt > 80 ? 0 : root._pullV;
         const h = Quickshell.screens.length > 0 ? Quickshell.screens[0].height : 1000;
-        root.pullReleased(amount, v * 1000 / h);
+        root.pullReleased(amount, pullSpeed.speed() / h);
     }
     // the list's own overshoot already moves its icons down; cancel it so they
     // move once, with the drawer
@@ -347,7 +339,7 @@ Rectangle {
                 visible: !root.hasQuery
                 interactive: true
                 clip: true
-                // hyprphone: a pull past the top drags the drawer (see pullOffset)
+                // hyprphone: a pull past the top drags the drawer (see `pulled`)
                 boundsBehavior: PhoneConfig.enabled ? Flickable.DragOverBounds : Flickable.DragAndOvershootBounds
                 onDraggingChanged: {
                     if (dragging) root._gridFromTop = contentY <= originY + 1;
@@ -397,7 +389,7 @@ Rectangle {
                 ListView {
                     id: pluginList
 
-                    // hyprphone: a pull past the top drags the drawer (see pullOffset)
+                    // hyprphone: a pull past the top drags the drawer (see `pulled`)
                     boundsBehavior: PhoneConfig.enabled ? Flickable.DragOverBounds : Flickable.DragAndOvershootBounds
                     onDraggingChanged: {
                         if (dragging) root._listFromTop = contentY <= originY + 1;

@@ -4,11 +4,12 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import "../../core"
 import "../../services"
+import "../../widgets"
 
 PanelWindow {
     id: root
     
-    visible: GlobalStates.launcherOpen || root.dragging || (content && content.opacity > 0)
+    visible: GlobalStates.launcherOpen || root.dragging || rise.running
 
     // hyprphone: a finger pulls the closed drawer up, from the bottom edge or anywhere on
     // an empty desktop (touch-shell streams it, see services/DrawerPull.qml). As in
@@ -17,34 +18,40 @@ PanelWindow {
     readonly property bool dragging: PhoneConfig.enabled && DrawerPull.active && !GlobalStates.launcherOpen
     readonly property real openY: screen.height - content.height - root.keyboardInset + 2 * Appearance.effectiveScale
     readonly property real travel: Math.max(0, (DrawerPull.startY - DrawerPull.fingerY) * screen.height)
-    readonly property real dragY: Math.max(openY, screen.height - travel)
+    // past its place it only gives way a little
+    readonly property real dragY: screen.height - travel > openY ? screen.height - travel : openY - 16 * (1 - 1 / (1 + (openY - screen.height + travel) / 120))
     // 0 closed .. 1 open, from where the drawer actually is, so the shade behind it and the
     // drawer's own fade follow the finger, the settle after release and the swipe down
     readonly property real progress: Math.max(0, Math.min(1, (screen.height - content.y) / Math.max(1, screen.height - openY)))
 
-    // How the drawer settles after a finger lets go: an ease-out whose first frames
-    // move at the finger's speed, so the motion carries on instead of restarting.
-    property bool fromFinger: false
-    property int settleMs: 250
-    function settle(remaining: real, speed: real): void {
-        // speed: screens per second towards where the drawer is going
-        const pxPerMs = speed * screen.height / 1000;
-        // OutCubic starts at 3x its average speed
-        root.settleMs = pxPerMs > 0.05 ? Math.max(120, Math.min(400, 3 * remaining / pxPerMs)) : 250;
-        root.fromFinger = true;
-        fingerDone.restart();
+    // Where the drawer is. It goes on at the finger's speed when let go, and a finger may
+    // catch it on its way.
+    Spring {
+        id: rise
+        to: root.screen.height
+        response: 0.48
+        damping: 0.88
     }
-    Timer { id: fingerDone; interval: 450; onTriggered: root.fromFinger = false }
+    function settle(): void { rise.glideTo(GlobalStates.launcherOpen ? root.openY : root.screen.height); }
+    Connections {
+        target: GlobalStates
+        function onLauncherOpenChanged() { root.settle(); }
+    }
+    // the on-screen keyboard came or went, the content grew: the drawer's place is another
+    onOpenYChanged: if (GlobalStates.launcherOpen && !rise.held) rise.shift(openY)
+    onDraggingChanged: if (dragging) rise.grab(dragY, false)
+    onDragYChanged: if (dragging) rise.hold(dragY)
 
     Connections {
         target: DrawerPull
         enabled: PhoneConfig.enabled
         // open on a flick up, close on a flick down; otherwise by how far it came up
         function onReleased(y, speed) {
-            if (GlobalStates.launcherOpen) return;
+            if (GlobalStates.launcherOpen || !rise.held) return;
             const open = speed > 0.35 || (speed > -0.35 && root.progress >= 0.25);
-            root.settle(open ? content.y - root.openY : screen.height - content.y, open ? speed : -speed);
+            rise.release(-speed * root.screen.height);
             if (open) GlobalStates.launcherOpen = true;
+            else root.settle();
         }
     }
 
@@ -52,12 +59,18 @@ PanelWindow {
     Connections {
         target: content
         enabled: PhoneConfig.enabled
+        function onPulled(amount) {
+            if (!GlobalStates.launcherOpen) return;
+            if (!rise.held) rise.grab(root.openY + amount, false);
+            rise.hold(root.openY + amount);
+        }
         function onPullReleased(amount, speed) {
+            if (!rise.held || root.dragging) return;
+            MotionLog.note("release", -speed);
             // speed: screens per second downwards
-            if (speed > 0.35 || (speed > -0.35 && amount > content.closeThreshold)) {
-                root.settle(screen.height - content.y, speed);
-                GlobalStates.launcherOpen = false;
-            }
+            rise.release(speed * root.screen.height);
+            if (speed > 0.35 || (speed > -0.35 && amount > content.closeThreshold)) GlobalStates.launcherOpen = false;
+            else root.settle();
         }
     }
 
@@ -140,78 +153,21 @@ PanelWindow {
             : (screen.height * 0.7 + 1) * Appearance.effectiveScale
         anchors.horizontalCenter: parent.horizontalCenter
         
-        // Default state: below screen
-        y: screen.height
-        opacity: 0
+        y: rise.value
+        // fades in over the first third of the way, like Android's drawer, and out over the last
+        opacity: Math.min(1, 3 * root.progress)
         focus: true
+        onYChanged: if (root.visible) MotionLog.note("drawer", y)
 
-        states: [
-            State {
-                name: "dragging"
-                when: root.dragging
-                PropertyChanges {
-                    target: content
-                    y: root.dragY
-                    // fades in over the first third of the way, like Android's drawer
-                    opacity: Math.min(1, 0.2 + 2.4 * root.progress)
-                }
-            },
-            State {
-                name: "active"
-                when: GlobalStates.launcherOpen
-                PropertyChanges {
-                    target: content
-                    // Pushed 2px below screen to hide the border and avoid gaps
-                    y: screen.height - height - root.keyboardInset + content.pullOffset + 2 * Appearance.effectiveScale
-                    opacity: 1
-                }
-            }
-        ]
+        // when it swings a little past its place there is no gap below it
+        Rectangle {
+            visible: PhoneConfig.enabled && content.y < root.openY
+            anchors { left: parent.left; right: parent.right; top: parent.bottom; topMargin: -parent.radius }
+            height: parent.radius + 40
+            z: -2
+            color: parent.color
+        }
 
-        transitions: [
-            // from closed, or from where the finger left it
-            Transition {
-                from: "*"
-                to: "active"
-                ParallelAnimation {
-                    NumberAnimation {
-                        target: content
-                        property: "y"
-                        duration: root.fromFinger ? root.settleMs : 250
-                        easing.type: root.fromFinger ? Easing.OutCubic : Easing.BezierSpline
-                        easing.bezierCurve: Appearance.animationCurves.emphasizedDecel
-                    }
-                    NumberAnimation {
-                        target: content
-                        property: "opacity"
-                        duration: root.fromFinger ? Math.min(200, root.settleMs) : 200
-                    }
-                }
-            },
-            Transition {
-                from: "*"
-                to: ""
-                ParallelAnimation {
-                    NumberAnimation {
-                        target: content
-                        property: "y"
-                        to: screen.height
-                        duration: root.fromFinger ? root.settleMs : 300
-                        easing.type: root.fromFinger ? Easing.OutCubic : Easing.BezierSpline
-                        easing.bezierCurve: Appearance.animationCurves.emphasized
-                    }
-                    NumberAnimation {
-                        target: content
-                        property: "opacity"
-                        to: 0
-                        // stays solid until the last part of the way down
-                        duration: root.fromFinger ? root.settleMs : 200
-                        easing.type: root.fromFinger ? Easing.InQuad : Easing.Linear
-                    }
-                }
-            }
-        ]
-        
         // Capture Escape key to close
         Keys.onEscapePressed: GlobalStates.launcherOpen = false
     }

@@ -9,6 +9,7 @@ Variants {
 
     TopSheet {
         id: sheet
+        pullable: true
         rightHalf: true
         onPulledOpen: { GlobalStates.closeAllPanels(); GlobalStates.quickSettingsOpen = true; }
         name: "quick-settings"

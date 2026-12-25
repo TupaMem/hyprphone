@@ -1,0 +1,11 @@
+# The open drawer pulled down by its handle.
+#: desktop 4
+#: ipc launcher open
+#: mouse
+size 1440 3168
+sleep 100
+down 0 720 220
+drag 0 720 500 80
+drag 0 720 1100 120
+up 0
+sleep 700

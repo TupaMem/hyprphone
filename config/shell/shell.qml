@@ -99,6 +99,13 @@ ShellRoot {
     WallpaperSelector {}
     ScreenCorners {}
 
+    // tests/motion/motion.sh
+    IpcHandler {
+        target: "motion"
+        function start(): void { MotionLog.start() }
+        function stop(): string { return MotionLog.stop() }
+    }
+
     IpcHandler {
         target: "wallpaper"
         function openDesktop() {

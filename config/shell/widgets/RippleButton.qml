@@ -47,6 +47,16 @@ Button {
     property color colRipple: Functions.ColorUtils.applyAlpha(root.textColor, 0.12)
 
     opacity: root.enabled ? 1 : 0.4
+    // hyprphone: it gives way under the finger, by the same few pixels whatever its size,
+    // and comes back with a little swing
+    scale: root.down ? 1 - Math.min(0.07, 5 * Appearance.effectiveScale / Math.max(1, root.width, root.height)) : 1
+    Behavior on scale {
+        NumberAnimation {
+            duration: root.down ? 90 : 320
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.down ? Appearance.animationCurves.standardDecel : Appearance.animationCurves.expressiveDefaultSpatial
+        }
+    }
     
     // Simplified color logic: Use the specific color based on state
     property color baseColor: root.toggled ? 

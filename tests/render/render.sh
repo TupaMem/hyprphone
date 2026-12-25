@@ -178,5 +178,6 @@ case "${1:-}" in
     shot) shift; shot "$@" ;;
     ipc) shift; ipc "$@" ;;
     run) shift; in_root "$@" ;;
+    mounts | deploy) "$1" ;; # for tests/motion
     *) sed -n '2,25p' "$0"; exit 1 ;;
 esac

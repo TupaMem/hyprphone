@@ -7,6 +7,7 @@ singleton HyprlandData HyprlandData.qml
 singleton HyprlandCompat HyprlandCompat.qml
 singleton Hyprsunset Hyprsunset.qml
 singleton MaterialThemeLoader MaterialThemeLoader.qml
+singleton MotionLog MotionLog.qml
 singleton MprisController MprisController.qml
 singleton Network Network.qml
 singleton Notifications Notifications.qml

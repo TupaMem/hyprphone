@@ -125,6 +125,8 @@ Scope {
                     if (!Config.ready) return true;
                     // hyprphone: a sheet from the top can reach down to the dock
                     if (PhoneConfig.enabled && (GlobalStates.notificationCenterOpen || GlobalStates.quickSettingsOpen)) return false;
+                    // hyprphone: it rises when the card that goes home has landed
+                    if (PhoneConfig.enabled && DrawerPull.covered) return false;
                     
                     // Standard reveal logic (Menus, Hovers, Pinned)
                     if (root.pinned || GlobalStates.dockMenuOpen || dockPreview.visible || dockPreview.hovered || dockApps.buttonHovered || dockMouseArea.containsMouse) return true;
@@ -188,7 +190,12 @@ Scope {
                         opacity: dockWindow.reveal ? 1 : 0
 
                         Behavior on anchors.bottomMargin {
-                            NumberAnimation { duration: Appearance.animation.elementMoveFast.duration; easing.type: Appearance.animation.elementMoveFast.type }
+                            // hyprphone: up with a little swing, down without
+                            NumberAnimation {
+                                duration: PhoneConfig.enabled && dockWindow.reveal ? 380 : Appearance.animation.elementMoveFast.duration
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: PhoneConfig.enabled && dockWindow.reveal ? Appearance.animationCurves.expressiveDefaultSpatial : Appearance.animationCurves.expressiveEffects
+                            }
                         }
                         Behavior on opacity { NumberAnimation { duration: Appearance.animation.elementMoveFast.duration } }
 

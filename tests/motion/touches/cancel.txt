@@ -1,0 +1,9 @@
+# Up and back down: the app returns to its place.
+#: desktop 3
+size 1440 3168
+sleep 100
+down 0 720 3150
+drag 0 720 2500 200
+drag 0 720 2900 160
+up 0
+sleep 800

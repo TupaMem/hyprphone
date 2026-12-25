@@ -108,9 +108,9 @@ Item { // Notification item area
             target: background.anchors
             property: "leftMargin"
             to: (root.width + root.dismissOvershoot) * (destroyAnimation.left ? -1 : 1)
-            duration: Appearance.animation.elementMove.duration
-            easing.type: Appearance.animation.elementMove.type
-            easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
+            // hyprphone: on at the finger's speed
+            duration: dragManager.flightTime(root.width)
+            easing.type: Easing.OutCubic
         }
         onFinished: () => {
             if (notificationObject) Notifications.discardNotification(notificationObject.notificationId);
@@ -142,7 +142,7 @@ Item { // Notification item area
         }
 
         onDragReleased: (diffX, diffY) => {
-            if (Math.abs(diffX) > root.dragConfirmThreshold)
+            if (dragManager.flung(diffX, root.dragConfirmThreshold))
                 root.destroyWithAnimation(diffX < 0);
             else 
                 dragManager.resetDrag();

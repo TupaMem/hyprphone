@@ -78,6 +78,10 @@ hl.layer_rule({ match = { namespace = "quickshell:.*" }, blur = 0 })
 hl.layer_rule({ match = { namespace = "nandoroid:.*" }, blur = 0 })
 hl.layer_rule({ match = { namespace = "overview" }, no_anim = 1 })
 hl.layer_rule({ match = { namespace = "quickshell:recents" }, no_anim = 1 })
+-- These follow the finger and move by themselves (config/shell/widgets/Spring.qml); Hyprland
+-- would fade them in over 0.8 s meanwhile, which looks like lag
+hl.layer_rule({ match = { namespace = "quickshell:(launcher|back)" }, no_anim = 1 })
+hl.layer_rule({ match = { namespace = "nandoroid:(notification-center|quick-settings|dashboard|wallpaperselector|dock|notificationPopup)" }, no_anim = 1 })
 hl.layer_rule({ match = { namespace = "quickshell:regionSelector" }, no_anim = 1 })
 hl.layer_rule({ match = { namespace = "quickshell:recordingMarker" }, no_anim = 1 })
 hl.layer_rule({ match = { namespace = "quickshell:background" }, blur = 0 })

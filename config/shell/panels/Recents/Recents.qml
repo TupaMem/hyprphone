@@ -14,7 +14,8 @@ import "../../widgets"
  *
  * The swipe from the bottom edge: the current card starts as the whole screen and follows
  * the finger. A flick up goes home, a rest before the lift opens recents, sideways goes to
- * the neighbouring task, anything less springs back.
+ * the neighbouring task, anything less springs back. The card has weight: it goes on at the
+ * speed it was let go at, and a new swipe catches it on its way.
  * In recents: a tap goes to a card, a long press puts it next to what is on screen, a swipe
  * up closes that window, home or a tap beside the cards goes home, Back returns.
  */
@@ -42,20 +43,54 @@ Variants {
         // one card's size in the list; `zoom` scales the list so that 1 / part fills the screen
         readonly property real part: 0.68
         readonly property real full: 1 / part
-        property real zoom: full
-        property real drop: 0  // down, in screens
-        property real shove: 0 // sideways, in screens
+        // The card under the finger, or on its way: its lower edge and place across in screens,
+        // and its size. Each is a spring, so speed and place carry over whatever comes next.
+        Spring { id: foot; to: 1; rest: 0.001; give: 0.012; response: panel.heavyFoot; damping: panel.firm }
+        Spring { id: side; rest: 0.001; give: 0.02; response: panel.heavy; damping: panel.firm }
+        Spring { id: size; to: panel.full; rest: 0.0015; give: 0.02; response: panel.heavy; damping: panel.firm }
+        // seconds and swing (see Spring) of what goes on: home is the longest way
+        property real heavy: 0.36
+        property real heavyFoot: 0.36
+        property real firm: 1
+        readonly property real zoom: size.value
+        readonly property real drop: foot.value - 0.5 - part * zoom / 2 // down, in screens
+        readonly property real shove: side.value // sideways, in screens
         property real fade: 1  // the cards
         property real veil: 1  // the backdrop
         // with no window on screen there is nothing to shrink: the cards come in from the left
         property bool fromEmpty: false
-        property real slide: 0
+        Spring { id: entry; rest: 0.001; damping: 0.9 }
+        readonly property real slide: entry.value
         // the finger holds the current card
         property bool pulling: false
         readonly property real pulled: Math.max(0, DrawerPull.startY - DrawerPull.fingerY)
-        readonly property real shownZoom: pulling ? Math.max(1, (1 - 1.1 * pulled) * full) : zoom
-        readonly property real shownDrop: pulling ? (1 - pulled) - 0.5 - part * shownZoom / 2 : drop
-        readonly property real shownShove: pulling ? DrawerPull.travelX : shove
+        // where it has the card
+        readonly property real fingerFoot: 1 - pulled
+        readonly property real fingerZoom: Math.max(1, (1 - 1.1 * pulled) * full)
+        onFingerFootChanged: if (pulling) { foot.hold(fingerFoot); size.hold(fingerZoom); }
+        readonly property real fingerSide: DrawerPull.travelX
+        onFingerSideChanged: if (pulling) side.hold(fingerSide)
+        function grab(keep) {
+            foot.grab(fingerFoot, keep); size.grab(fingerZoom, keep); side.grab(fingerSide, keep);
+        }
+        // the card goes there from where it is, at the speed it has
+        function send(toFoot, toZoom, toSide, seconds, damping, footSeconds) {
+            heavy = seconds; heavyFoot = footSeconds ?? seconds; firm = damping;
+            foot.glideTo(toFoot); size.glideTo(toZoom); side.glideTo(toSide);
+        }
+        // the dock comes up when the picture goes (Dock.qml)
+        readonly property bool covering: up && closing && veil === 1
+        onCoveringChanged: DrawerPull.covered = covering
+        readonly property bool moving: foot.running || side.running || size.running
+        onMovingChanged: if (!moving && closing) landed()
+        // for tests/motion
+        readonly property real cardBottom: foot.value * height
+        readonly property real cardX: (0.5 + shove - slide) * width
+        onCardBottomChanged: if (up) MotionLog.note("card.bottom", cardBottom)
+        onCardXChanged: if (up) MotionLog.note("card.x", cardX)
+        onZoomChanged: if (up) MotionLog.note("card.width", zoom * part * width)
+        onVeilChanged: if (up) MotionLog.note("veil", veil)
+        onUpChanged: MotionLog.note("up", up ? 1 : 0)
         // from one full-screen card to the next
         readonly property real pitch: 1 + cards.spacing * full / width
 
@@ -64,110 +99,138 @@ Variants {
         property bool ready: false
         property var pending: null
         Timer { id: cover; interval: 200; onTriggered: panel.ready = true }
-        onReadyChanged: if (ready && pending) { const f = pending; pending = null; f(); }
+        onReadyChanged: {
+            if (!ready) return;
+            if (pulling) grab(false); // from the whole screen to the finger, not at once
+            if (pending) { const f = pending; pending = null; f(); }
+        }
         function whenReady(f) { if (ready) f(); else pending = f; }
 
         // --- in and out ---------------------------------------------------------------
         onWantChanged: {
-            if (want) begin();
+            if (want) { if (!caught) begin(); }
             else if (up && !closing) goBack(); // closed by somebody else: Back, another panel
         }
         function begin() {
-            for (const a of [move, slideIn, away, enter, fadeOut]) a.stop();
-            pending = null; closing = false; frozen = null; ready = false; had = false; enterShove.to = 0;
-            zoom = full; drop = 0; shove = 0; fade = 1; veil = 1;
+            for (const a of [appear, fadeOut, uncover]) a.stop();
+            pending = null; closing = false; frozen = null; ready = false; had = false; step = 0; caught = false; parked = false; askedAt = 0;
+            foot.jump(1); size.jump(full); side.jump(0); fade = 1; veil = 1;
             // right after a sideways swipe the order stays, so the next one goes further
             held = Date.now() - switchedAt < 5000 ? lastOrder : [];
             fromEmpty = Tasks.here().length === 0;
-            slide = fromEmpty ? 1 : 0;
+            entry.jump(fromEmpty ? 1 : 0);
             up = true;
             cover.restart();
             HyprlandData.updateAll();
             Qt.callLater(settle);
             if (!pulling) toCards();
         }
+        readonly property real listFoot: 0.5 + part / 2
         function toCards() {
-            if (fromEmpty) zoom = 1;
-            whenReady(() => { moveTo(1, 280); slideIn.restart(); });
+            if (fromEmpty) { size.jump(1); foot.jump(listFoot); side.jump(0); }
+            whenReady(() => { send(listFoot, 1, 0, 0.38, 0.84); entry.glideTo(0); });
         }
         // the way out begins: nobody else sees recents as open, the picture holds still
         function leave() {
             closing = true;
-            frozen = Tasks.windows;
+            caught = false;
+            frozen = frozen ?? Tasks.windows;
             GlobalStates.recentsOpen = false;
         }
         function finish() {
-            pulling = false; pending = null; up = false; closing = false; frozen = null;
+            for (const a of [appear, fadeOut, uncover]) a.stop();
+            pulling = false; pending = null; up = false; closing = false; frozen = null; caught = false; parked = false;
         }
+        // the card goes on up as far as its speed carries it, and falls into the dock
         function goHome() {
             leave();
-            whenReady(() => { Tasks.park(); away.restart(); });
+            whenReady(() => {
+                if (!parked) { Tasks.park(); parked = true; ask(560); }
+                fadeCards.restart();
+                // it shrinks at once but turns down slowly, so the throw is seen
+                send(1.0, 0.25, 0, 0.42, 1, 0.58);
+                landed();
+            });
         }
+        // the current card grows into the screen
         function goBack() {
+            const w = taskAt(cards.currentIndex);
+            if (parked && w) { go(w, false); return; } // home was called off after all
+            const i = caught ? cards.currentIndex : cardsOf.indexOf(current());
             leave();
-            const i = cardsOf.indexOf(current());
             if (i < 0) { fadeOut.restart(); return; }
             cards.currentIndex = i;
-            whenReady(() => enter.restart());
+            whenReady(() => send(1, full, 0, 0.34, 1));
         }
         function go(w, beside) {
             leave();
-            cards.currentIndex = cardsOf.indexOf(Tasks.key(w));
-            whenReady(() => { Tasks.show(w, beside); enter.restart(); });
+            cards.currentIndex = cardsOf.indexOf(cardOf(w));
+            whenReady(() => { show(w, beside); send(1, full, 0, 0.34, 1); });
         }
-        function goSideways(step) {
-            const i = cards.currentIndex + step;
-            const w = tasks.find(t => t.key === cardsOf[i])?.windows[0];
+        function goSideways(by) {
+            const w = taskAt(cards.currentIndex + by);
             if (!w) { goBack(); return; }
             lastOrder = [].concat(...tasks.map(t => t.windows.map(o => o.address)));
             switchedAt = Date.now();
             leave();
-            whenReady(() => { Tasks.show(w, false); enterShove.to = -step * pitch; enter.restart(); });
+            step = by;
+            whenReady(() => { show(w, false); send(1, full, -by * pitch, 0.34, 1); });
+        }
+        function show(w, beside) {
+            // the cards on their way out are a still picture: the window may be elsewhere now
+            Tasks.show(Tasks.windows.find(o => o.address === w.address) ?? w, beside);
+            parked = false;
+            ask(470);
         }
 
-        function moveTo(z, ms) { moveZoom.to = z; move.ms = ms; move.restart(); }
-        ParallelAnimation {
-            id: move
-            property int ms: 260
-            NumberAnimation { id: moveZoom; target: panel; property: "zoom"; duration: move.ms; easing.type: Easing.OutCubic }
-            NumberAnimation { target: panel; property: "drop"; to: 0; duration: move.ms; easing.type: Easing.OutCubic }
-            NumberAnimation { target: panel; property: "shove"; to: 0; duration: move.ms; easing.type: Easing.OutCubic }
+        // Hyprland was asked to move windows and does it with an animation of its own under
+        // the picture, which stays this long so that it is not seen (ms).
+        property real askedAt: 0
+        property int askedFor: 0
+        function ask(ms) { askedAt = Date.now(); askedFor = ms; }
+        // the windows of the current card were put away
+        property bool parked: false
+        // the card has arrived: show what is below
+        function landed() {
+            if (fadeOut.running) return;
+            uncover.interval = Math.max(1, askedAt + askedFor - Date.now());
+            uncover.restart();
         }
-        NumberAnimation { id: slideIn; target: panel; property: "slide"; to: 0; duration: 300; easing.type: Easing.OutCubic }
-        // home: the card goes on up to the dock and out
-        SequentialAnimation {
-            id: away
-            ParallelAnimation {
-                NumberAnimation { target: panel; property: "zoom"; to: 0.25; duration: 260; easing.type: Easing.OutCubic }
-                NumberAnimation { target: panel; property: "drop"; to: 0.45; duration: 260; easing.type: Easing.OutCubic }
-                NumberAnimation { target: panel; property: "fade"; to: 0; duration: 220 }
-            }
-            PauseAnimation { duration: 300 } // under the cover, so Hyprland's own animation is not seen
-            NumberAnimation { target: panel; property: "veil"; to: 0; duration: 150 }
-            ScriptAction { script: panel.finish() }
-        }
-        // the current card grows into the screen
-        SequentialAnimation {
-            id: enter
-            ParallelAnimation {
-                NumberAnimation { target: panel; property: "zoom"; to: panel.full; duration: 220; easing.type: Easing.OutCubic }
-                NumberAnimation { target: panel; property: "drop"; to: 0; duration: 220; easing.type: Easing.OutCubic }
-                NumberAnimation { id: enterShove; target: panel; property: "shove"; duration: 220; easing.type: Easing.OutCubic }
-            }
-            PauseAnimation { duration: 250 }
-            ParallelAnimation {
-                NumberAnimation { target: panel; property: "fade"; to: 0; duration: 120 }
-                NumberAnimation { target: panel; property: "veil"; to: 0; duration: 120 }
-            }
-            ScriptAction { script: panel.finish() }
-        }
+        Timer { id: uncover; onTriggered: if (panel.closing && (!panel.moving || panel.fade === 0)) fadeOut.restart() }
+        // home: the card is gone by the time it reaches the dock
+        NumberAnimation { id: fadeCards; target: panel; property: "fade"; to: 0; duration: 300; easing.type: Easing.InQuad }
+        NumberAnimation { id: appear; target: panel; property: "fade"; to: 1; duration: 100 }
         SequentialAnimation {
             id: fadeOut
             ParallelAnimation {
-                NumberAnimation { target: panel; property: "fade"; to: 0; duration: 150 }
-                NumberAnimation { target: panel; property: "veil"; to: 0; duration: 150 }
+                NumberAnimation { target: panel; property: "fade"; to: 0; duration: 130 }
+                NumberAnimation { target: panel; property: "veil"; to: 0; duration: 130 }
             }
             ScriptAction { script: panel.finish() }
+        }
+
+        // A new swipe takes hold of a card that is still on its way out: it stays under the
+        // finger from where it is, and the lift decides anew.
+        readonly property bool inFlight: up && closing && ready && veil === 1 && !fadeOut.running && !fromEmpty
+        property bool caught: false
+        property int step: 0 // the sideways way out goes to that neighbour
+        function takeHold() {
+            caught = true;
+            uncover.stop(); fadeCards.stop();
+            if (fade < 1) appear.restart();
+            if (step) {
+                // the neighbour is the current card now, where it is on the screen
+                const x = side.value + step * (part + cards.spacing / width) * zoom;
+                cards.currentIndex += step;
+                cards.positionViewAtIndex(cards.currentIndex, ListView.SnapPosition);
+                side.jump(x);
+                step = 0;
+                held = lastOrder;
+            }
+            closing = false;
+            pulling = true;
+            grab(true);
+            GlobalStates.recentsOpen = true;
         }
 
         Connections {
@@ -177,19 +240,20 @@ Variants {
             function onAppActiveChanged() {
                 if (!DrawerPull.appActive || GlobalStates.activeScreen !== panel.modelData) return;
                 if (GlobalStates.recentsOpen) { panel.goHome(); return; }
+                if (panel.inFlight) { panel.takeHold(); return; }
                 // over the drawer or a shade home only closes it
                 if (GlobalStates.anyPanelOpen) { GlobalStates.closeAllPanels(); return; }
                 panel.pulling = true;
                 GlobalStates.recentsOpen = true;
             }
-            function onAppReleased(y, speed) {
+            function onAppReleased(y, speed, across) {
                 if (!panel.pulling) return;
                 const up = DrawerPull.startY - y, dx = DrawerPull.travelX;
-                // go on from where the finger left the card
-                panel.zoom = panel.fromEmpty ? 1 : panel.shownZoom;
-                panel.drop = panel.fromEmpty ? 0 : panel.shownDrop;
-                panel.shove = panel.fromEmpty ? 0 : panel.shownShove;
+                // it goes on from where the finger left the card, as fast
                 panel.pulling = false;
+                foot.release(-speed);
+                size.release(panel.fingerZoom > 1 ? -1.1 * panel.full * speed : 0);
+                side.release(across);
                 const springs = up <= 0.08 || speed < -0.35;
                 const sideways = Math.abs(dx) > 0.15 && Math.abs(dx) * panel.width > up * panel.height;
                 if (panel.fromEmpty) {
@@ -197,7 +261,12 @@ Variants {
                     else { panel.leave(); panel.finish(); } // home already
                 } else if (sideways) panel.goSideways(dx > 0 ? -1 : 1);
                 else if (speed > 0.35) panel.goHome();
-                else if (!springs) panel.whenReady(() => panel.moveTo(1, 260));
+                else if (!springs) {
+                    const k = panel.cardsOf[cards.currentIndex];
+                    panel.frozen = null;
+                    if (panel.caught) cards.currentIndex = panel.cardsOf.indexOf(k);
+                    panel.toCards();
+                }
                 else panel.goBack();
                 // the keyboard belongs to the app that is left
                 if ((sideways || speed > 0.35 || !springs) && OnScreenKeyboard.visible) OnScreenKeyboard.hide();
@@ -212,6 +281,12 @@ Variants {
         property var held: []
         property var lastOrder: []
         property real switchedAt: 0
+        // A card is known by the first of its windows' addresses, not by where they are: it
+        // stays the same card (and picture) when home puts them away.
+        function cardOf(w): string {
+            return tasks.find(t => t.windows.some(o => o.address === w.address))?.key ?? "";
+        }
+        function taskAt(i) { return tasks.find(t => t.key === cardsOf[i])?.windows[0] ?? null; }
         // [{key, windows}], the one used last at the end
         readonly property var tasks: {
             const by = {};
@@ -222,7 +297,7 @@ Variants {
             }
             const age = w => { const i = held.indexOf(w.address); return i < 0 ? 1000 + (w.focusHistoryID < 0 ? 999 : w.focusHistoryID) : -i; };
             return Object.keys(by).map(k => ({
-                key: k,
+                key: by[k].map(w => w.address).sort()[0],
                 windows: by[k].sort((a, b) => a.focusHistoryID - b.focusHistoryID),
                 age: held.length ? age(by[k][0]) : Math.min(...by[k].map(w => w.focusHistoryID < 0 ? 999 : w.focusHistoryID))
             })).sort((a, b) => b.age - a.age);
@@ -238,11 +313,11 @@ Variants {
         // the card of what is on screen
         function current(): string {
             const w = Tasks.here()[0];
-            return w ? Tasks.key(w) : "";
+            return w ? cardOf(w) : "";
         }
         // the card on screen, else the one used last
         function settle() {
-            const i = cardsOf.indexOf(current());
+            const i = parked ? cards.currentIndex : cardsOf.indexOf(current());
             cards.currentIndex = i >= 0 ? i : cardsOf.length - 1;
             cards.positionViewAtIndex(cards.currentIndex, ListView.SnapPosition);
         }
@@ -259,7 +334,7 @@ Variants {
             // solid almost at once: behind a see-through one the real window shows
             // under its own card
             opacity: !panel.ready || (panel.pulling && panel.fromEmpty) ? 0 : panel.veil * Math.min(1,
-                panel.pulling ? (panel.pulled + Math.abs(panel.shownShove)) * 30
+                panel.pulling ? (1 - panel.zoom / panel.full + Math.abs(panel.shove)) * 30
                 : panel.fromEmpty && !panel.closing ? (1 - panel.slide) * 3 : 1)
 
             Rectangle { anchors.fill: parent; color: "#0b0e14" }
@@ -292,10 +367,10 @@ Variants {
         ListView {
             id: cards
             opacity: panel.ready && !(panel.pulling && panel.fromEmpty) ? panel.fade : 0
-            scale: panel.shownZoom
+            scale: panel.zoom
             transform: Translate {
-                x: (panel.shownShove - panel.slide) * panel.width
-                y: panel.shownDrop * panel.height
+                x: (panel.shove - panel.slide) * panel.width
+                y: panel.drop * panel.height
             }
             readonly property real cardWidth: panel.width * panel.part
             anchors.verticalCenter: parent.verticalCenter
@@ -309,8 +384,12 @@ Variants {
             highlightRangeMode: ListView.StrictlyEnforceRange
             preferredHighlightBegin: (width - cardWidth) / 2
             preferredHighlightEnd: preferredHighlightBegin + cardWidth
-            highlightMoveDuration: 200
-            removeDisplaced: Transition { NumberAnimation { property: "x"; duration: 200; easing.type: Easing.OutCubic } }
+            // the finger and the way out place the list themselves
+            highlightMoveDuration: panel.pulling || panel.closing ? 0 : 200
+            // the others close up with a little swing
+            removeDisplaced: Transition {
+                NumberAnimation { property: "x"; duration: 380; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.expressiveDefaultSpatial }
+            }
 
             delegate: Item {
                 id: card
@@ -337,6 +416,8 @@ Variants {
                             id: face
                             width: parent.width
                             height: parent.height
+                            y: touch.held ? grip.y : fly.value
+                            onYChanged: MotionLog.note("throw", y)
                             radius: 14
                             color: Appearance.colors.colLayer1
                             opacity: 1 + Math.min(0, y) / (height * 1.5)
@@ -360,39 +441,46 @@ Variants {
                                 source: Quickshell.iconPath(AppSearch.guessIcon(slot.win?.class ?? ""), true) // "" if none
                                 // part of the card, not of the window on its way in or out
                                 visible: source != ""
-                                opacity: Math.max(0, Math.min(1, (panel.full - panel.shownZoom) * 4))
+                                opacity: Math.max(0, Math.min(1, (panel.full - panel.zoom) * 4))
                             }
-                            Behavior on y { enabled: !touch.drag.active; NumberAnimation { duration: 150 } }
+                            Spring { id: fly; damping: 0.8 }
+                            Speedometer { id: pace }
+                            Item { id: grip }
 
                             MouseArea {
                                 id: touch
                                 anchors.fill: parent
-                                drag.target: face
+                                drag.target: grip
                                 drag.axis: Drag.YAxis
                                 drag.maximumY: 0
-                                property real speed: 0 // up, px per ms
-                                property real lastY: 0
-                                property real lastT: 0
-                                onPressed: { speed = 0; lastY = 0; lastT = Date.now(); }
-                                onPositionChanged: {
-                                    const t = Date.now();
-                                    if (t <= lastT) return;
-                                    speed = 0.5 * speed + 0.5 * (lastY - face.y) / (t - lastT);
-                                    lastY = face.y; lastT = t;
+                                property bool held: false
+                                // out of sight: the window closes and the others close up
+                                property bool thrown: false
+                                readonly property bool gone: thrown && face.y < -face.height
+                                onGoneChanged: if (gone) {
+                                    Hyprland.dispatch(HyprlandCompat.dspClose(`address:${slot.modelData}`));
+                                    back.restart(); // still here: the app refused
                                 }
+                                // also on its way back or out: it stops under the finger
+                                onPressed: { grip.y = Math.min(0, fly.value); fly.jump(grip.y); held = true; thrown = false; pace.reset(grip.y); }
+                                onPositionChanged: pace.add(grip.y)
                                 onReleased: {
-                                    const flick = speed > 0.5 && Date.now() - lastT < 80 && face.y < -20;
-                                    if (flick || face.y < -face.height * 0.25) {
-                                        Hyprland.dispatch(HyprlandCompat.dspClose(`address:${slot.modelData}`));
-                                        face.y = -panel.height;
-                                        back.restart(); // still here: the app refused
-                                    } else face.y = 0;
+                                    const v = pace.speed(), y = grip.y;
+                                    MotionLog.note("release", -v);
+                                    fly.jump(y);
+                                    fly.release(v);
+                                    if (y < -20 && v < -500 || y < -face.height * 0.25 && v < 500) {
+                                        fly.response = 0.6;
+                                        fly.glideTo(-1.2 * face.height);
+                                        thrown = true;
+                                    } else { fly.response = 0.36; fly.glideTo(0); }
+                                    held = false;
                                 }
-                                onCanceled: face.y = 0
+                                onCanceled: { held = false; fly.glideTo(0); }
                                 onClicked: if (slot.win && !panel.closing) panel.go(slot.win, false)
-                                onPressAndHold: if (slot.win && !panel.closing && face.y === 0) panel.go(slot.win, true)
+                                onPressAndHold: if (slot.win && !panel.closing && !drag.active && face.y === 0) panel.go(slot.win, true)
                             }
-                            Timer { id: back; interval: 1500; onTriggered: face.y = 0 }
+                            Timer { id: back; interval: 1500; onTriggered: { touch.thrown = false; fly.response = 0.36; fly.glideTo(0); } }
                         }
                     }
                 }
@@ -401,7 +489,10 @@ Variants {
 
         Rectangle {
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 72 }
-            visible: panel.cardsOf.length > 0 && !panel.pulling && !panel.closing && panel.zoom < 1.05
+            readonly property bool shown: panel.cardsOf.length > 0 && !panel.pulling && !panel.closing && panel.zoom < 1.1
+            visible: opacity > 0
+            opacity: shown ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 150 } }
             width: label.implicitWidth + 40
             height: 44
             radius: 22

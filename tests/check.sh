@@ -130,6 +130,9 @@ echo "ok:   updater, dependency check"
 grep -q 'bottom: edge !== "bottom"' "$REPO/config/shell/panels/Gestures/EdgeStrip.qml"
 echo "ok:   no removed Hyprland options"
 
+find "$REPO/config/shell" -name '*.qml' -print0 | xargs -0 python3 "$REPO/tests/braces.py"
+echo "ok:   qml brackets"
+
 # Syntax-parse QML files whose imports are not needed (qmlformat ignores imports).
 # qmllint exits 255 on unresolved Quickshell imports, so use qmlformat.
 if command -v qmlformat >/dev/null 2>&1; then

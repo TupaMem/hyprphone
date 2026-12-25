@@ -5,8 +5,9 @@
 //!
 //! The swipe up from the bottom edge on an empty desktop is streamed to the shell over
 //! $XDG_RUNTIME_DIR/hyprphone-touch.sock, one line per frame: `pull Y0 Y`, then
-//! `release Y V` or `cancel` (Y0: where the finger came down, Y: where it is, as fractions
-//! of the screen height; V: upward speed in screens per second). On an empty desktop a
+//! `release Y V VX` or `cancel` (Y0: where the finger came down, Y: where it is, as fractions
+//! of the screen height; V: upward speed in screens per second, VX: speed to the right in
+//! widths per second, for the motion to go on at after the lift). On an empty desktop a
 //! pull up from anywhere below the top edge counts too, as in Android's launchers. The
 //! shell's app drawer follows the finger and decides itself whether it opens; with no
 //! shell listening, the swipe from the bottom edge runs TS_DRAWER as before.
@@ -20,7 +21,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::process::Command;
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use evdev::{AbsoluteAxisCode, Device, EventType};
 use touch_shell::actions::{Action, Commands, Mapper, to_lua};
@@ -264,7 +265,7 @@ impl Session {
             }
             Kind::BottomPullEnd => {
                 if matches!(self.pull, Pull::Streamed | Pull::App) {
-                    self.stream.send(&format!("release {:.4} {:.3}", g.dy, g.dx));
+                    self.stream.send(&format!("release {:.4} {:.3} {:.3}", g.dy, g.dx, g.side));
                     eprintln!("touch-shell: released at {:.2} of the height, {:.2} screens/s up", g.dy, g.dx);
                 }
                 return;
@@ -295,7 +296,8 @@ impl Session {
 
 /// `touch-shell --replay FILE`: feed the recognizer from a script instead of the
 /// touchscreen, with everything else as in normal use (Hyprland, the shell's stream).
-/// Lines: `size W H` (first), `down ID X Y`, `move ID X Y`, `up ID`, `sleep MS`, `# ...`.
+/// Lines: `size W H` (first), `down ID X Y`, `move ID X Y`, `up ID`, `sleep MS`, `# ...`,
+/// and `drag ID X Y MS`: from where the finger is to X Y in MS, at 120 events a second.
 fn replay(path: &str, session_for: impl FnOnce(f64, f64) -> Session) -> io::Result<()> {
     let text = std::fs::read_to_string(path)?;
     let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#'));
@@ -308,11 +310,34 @@ fn replay(path: &str, session_for: impl FnOnce(f64, f64) -> Session) -> io::Resu
     let mut rec = Recognizer::new(w, h);
     let mut session = session_for(w, h);
     let start = Instant::now();
+    // the shell looks for the socket once a second; give it time to find this one
+    while !session.stream.listening() && start.elapsed() < Duration::from_millis(2500) {
+        thread::sleep(Duration::from_millis(20));
+    }
+    let mut at = [(0.0, 0.0); SLOTS];
     for line in lines {
         let p: Vec<&str> = line.split_whitespace().collect();
         let num = |i: usize| p.get(i).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
-        let t = start.elapsed().as_secs_f64();
+        let now = || start.elapsed().as_secs_f64();
+        let t = now();
+        let id = (num(1) as usize).min(SLOTS - 1);
+        if matches!(p[0], "down" | "move") {
+            at[id] = (num(2), num(3));
+        }
         let gestures = match p[0] {
+            "drag" => {
+                let (from, to, ms) = (at[id], (num(2), num(3)), num(4));
+                let n = (ms / 1000.0 * 120.0).ceil().max(1.0);
+                for i in 1..=n as u32 {
+                    let f = f64::from(i) / n;
+                    let left = t + ms / 1000.0 * f - now();
+                    thread::sleep(Duration::from_secs_f64(left.max(0.0)));
+                    let g = rec.motion(id, from.0 + (to.0 - from.0) * f, from.1 + (to.1 - from.1) * f, now());
+                    session.react(g);
+                }
+                at[id] = to;
+                Vec::new()
+            }
             "down" => {
                 note_keyboard_touch(num(3) / h);
                 rec.down(num(1) as usize, num(2), num(3), t)
@@ -320,7 +345,7 @@ fn replay(path: &str, session_for: impl FnOnce(f64, f64) -> Session) -> io::Resu
             "move" => rec.motion(num(1) as usize, num(2), num(3), t),
             "up" => rec.up(num(1) as usize, t),
             "sleep" => {
-                thread::sleep(std::time::Duration::from_millis(num(1) as u64));
+                thread::sleep(Duration::from_millis(num(1) as u64));
                 Vec::new()
             }
             other => return Err(io::Error::other(format!("replay: unknown line `{other}`"))),

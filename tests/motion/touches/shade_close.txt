@@ -1,0 +1,11 @@
+# The open notifications (nearly empty) pushed up by their handle.
+#: desktop 3
+#: ipc notifications open
+#: mouse
+size 1440 3168
+sleep 100
+down 0 720 950
+drag 0 720 800 50
+drag 0 720 500 90
+up 0
+sleep 700

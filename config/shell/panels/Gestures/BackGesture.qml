@@ -20,10 +20,20 @@ PanelWindow {
     readonly property real travel: Math.max(0, DrawerPull.travelX) * width
     readonly property real threshold: 48 * Appearance.effectiveScale
     readonly property bool armed: travel > threshold
-    property bool leaving: false
+    // how far the arrow is out, 1 at the threshold: it follows the finger that far and then
+    // only gives way a little
+    readonly property real reach: {
+        const t = travel / threshold;
+        return t <= 1 ? t : 1 + 0.4 * (1 - 1 / (1 + 0.6 * (t - 1)));
+    }
+    onReachChanged: if (pulling) out.hold(reach)
+    onPullingChanged: if (pulling) out.grab(reach, false)
+    onArmedChanged: pop.glideTo(armed && pulling ? 1 : 0)
+    Spring { id: out; response: 0.26; rest: 0.005; give: 0.1 }
+    Spring { id: pop; response: 0.22; damping: 0.5; rest: 0.01 }
 
     screen: Quickshell.screens[0]
-    visible: pulling || leaving
+    visible: pulling || out.running
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     anchors { top: true; bottom: true; left: true; right: true }
@@ -43,25 +53,26 @@ PanelWindow {
 
     Connections {
         target: DrawerPull
-        function onBackReleased(travel) {
-            root.leaving = true;
-            gone.restart();
+        function onBackReleased(travel, across) {
+            out.release(root.reach < 1 ? across * root.width / root.threshold : 0);
+            out.glideTo(0);
+            pop.glideTo(0);
             if (travel * root.width > root.threshold) root.back();
         }
     }
-    Timer { id: gone; interval: 160; onTriggered: root.leaving = false }
 
     Rectangle {
         readonly property bool onRight: DrawerPull.side > 0.5
-        property real out: root.pulling ? Math.min(1, root.travel / root.threshold) : 0
+        readonly property real shown: Math.max(0, out.value) * (width + 12)
+        onShownChanged: MotionLog.note("arrow", shown)
         width: 44 * Appearance.effectiveScale
         height: width
         radius: width / 2
-        x: onRight ? root.width - out * (width + 12) : out * (width + 12) - width
+        x: onRight ? root.width - shown : shown - width
+        scale: 1 + 0.14 * pop.value
         y: Math.max(0, Math.min(root.height - height, DrawerPull.fingerY * root.height - height / 2))
         color: root.armed ? Appearance.colors.colPrimary : Appearance.colors.colLayer1
         Behavior on color { ColorAnimation { duration: 100 } }
-        Behavior on out { enabled: !root.pulling; NumberAnimation { duration: 150 } }
         MaterialSymbol {
             anchors.centerIn: parent
             text: parent.onRight ? "chevron_right" : "chevron_left"
