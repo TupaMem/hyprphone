@@ -161,12 +161,14 @@ Variants {
         property bool bare: false
         readonly property bool live: plugin && fromApp && !handed
             && (mode === "drag" || mode === "open" || mode === "leave" && !homing && lift.to === 0)
+        // over the desktop behind the cards; on a live window Hyprland draws it (hpnav)
+        readonly property real shade: 0.45 * Math.max(0, Math.min(1, root.shownLift)) * root.presence
         property string sent: ""
         function drive(): void {
             const card = cards.itemAt(root.liveSlot);
             if (!card) return;
             const at = `hl.plugin.hpnav.set("${card.windows.map(w => w.address).join(" ")}", ${card.factor.toFixed(4)}, `
-                + `${card.x.toFixed(1)}, ${(root.areaTop + card.y).toFixed(1)}, ${root.areaTop})`;
+                + `${card.x.toFixed(1)}, ${(root.areaTop + card.y).toFixed(1)}, ${root.areaTop}, ${root.shade.toFixed(3)})`;
             if (at === root.sent) return;
             root.sent = at;
             // hl.dispatch takes a function, not what our call returns
@@ -176,7 +178,10 @@ Variants {
             if (live) {
                 handBack.stop();
                 root.sent = "";
-            } else handBack.restart();
+            } else {
+                handBack.restart();
+                if (root.bare) Hyprland.dispatch("function() hl.plugin.hpnav.undim() end");
+            }
         }
         Timer {
             id: handBack
@@ -471,7 +476,7 @@ Variants {
                 Rectangle {
                     anchors.fill: parent
                     color: "black"
-                    opacity: 0.45 * Math.min(1, root.shownLift) * root.presence
+                    opacity: root.shade
                 }
             }
 
