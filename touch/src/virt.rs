@@ -92,6 +92,10 @@ impl Virtual {
         }
         let mut single = false;
         for (axis, info) in real.get_absinfo()? {
+            // libinput refuses a whole device over one empty axis (ABS_PRESSURE on the OnePlus 13)
+            if info.minimum() == info.maximum() {
+                continue;
+            }
             single |= axis == Abs::ABS_X;
             b = b.with_absolute_axis(&UinputAbsSetup::new(axis, info))?;
         }
