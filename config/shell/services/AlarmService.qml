@@ -25,7 +25,8 @@ import "../core"
  * Storage: {"version": 2, "alarms": [...]}. A bare array is the legacy v1
  * format with Sun-based days; it is migrated (shifted) on load.
  *
- * Note: accurate only while the system is awake (no wake-from-suspend yet).
+ * In a suspend the timers here stand still: Wakeups has the phone woken at wakeAt and
+ * calls check().
  */
 Singleton {
     id: root
@@ -63,6 +64,16 @@ Singleton {
         : root.defaultRingtoneCommand
 
     property var _pendingAlarm: null
+
+    // the next ring, ms since the epoch
+    property double _snoozeTarget: Infinity
+    readonly property double wakeAt: Math.min(root._scheduledTarget !== null ? root._scheduledTarget.getTime() : Infinity, root._snoozeTarget)
+
+    // Look at the clock again; the timers may be late after a suspend.
+    function check() {
+        if (root.snoozed) root._checkSnooze();
+        root._fire();
+    }
 
     // ── CRUD ──
     function save() {
@@ -164,6 +175,7 @@ Singleton {
     }
 
     function ring(alarm) {
+        root._snoozeTarget = Infinity;
         // Game Mode owns the screen: no panel, no sound — leave a fully
         // click-through notice instead. The fire handler has already marked
         // the occurrence fired (one-shot stays disabled), so nothing re-rings.
@@ -178,6 +190,7 @@ Singleton {
         ringProc.command = root.ringtoneCommand;
         ringProc.running = true;
         autoStopTimer.restart();
+        Wakeups.lightScreen();
     }
 
     // Game Mode activated mid-ring: close the panel, kill the sound, downgrade
@@ -195,6 +208,7 @@ Singleton {
     function stop() {
         ringProc.running = false;
         snoozeTimer.stop();
+        root._snoozeTarget = Infinity;
         autoStopTimer.stop();
         root._pendingAlarm = null;
         root.alarmState = "";
@@ -208,6 +222,7 @@ Singleton {
         ringProc.running = false;
         autoStopTimer.stop();
         root.alarmState = "snoozed";
+        root._snoozeTarget = until.getTime();
         snoozeTimer.interval = mins * 60000;
         snoozeTimer.restart();
         SnackbarService.show(
@@ -222,42 +237,55 @@ Singleton {
         interval: 60000
         repeat: false
         running: false
-        onTriggered: {
-            // Ring the scheduled target regardless of lateness (suspend-safe),
-            // guarded by lastFiredKey against double-firing
-            if (root._scheduledTarget !== null && !root.ringing) {
-                const target = root._scheduledTarget;
-                // Qt timers can fire tens of ms early (coalescing/drift) —
-                // never ring before the target instant; re-arm instead
-                const remaining = target.getTime() - Date.now();
-                if (remaining > 0) {
-                    fireTimer.interval = Math.max(remaining, 50);
-                    fireTimer.restart();
-                    return;
-                }
-                const timeStr = Qt.formatTime(target, "HH:mm");
-                const key = Qt.formatDate(target, "yyyy-MM-dd") + " " + timeStr;
+        onTriggered: root._fire()
+    }
 
-                for (let i = 0; i < root.alarms.length; i++) {
-                    const a = root.alarms[i];
-                    if (!a.enabled || a.time !== timeStr) continue;
-                    if (a.days && a.days.length > 0 && !a.days.includes((target.getDay() + 6) % 7)) continue;
-                    if (a.lastFiredKey === key) continue;
-
-                    const isOneShot = !a.days || a.days.length === 0;
-                    updateAlarm(a.id, { lastFiredKey: key, enabled: isOneShot ? false : a.enabled });
-                    
-                    // Skip ringing if missed during a long suspend
-                    const maxLateness = root.maxRingMinutes * 60000;
-                    const lateness = Date.now() - target.getTime();
-
-                    if (lateness <= maxLateness) {
-                        root.ring(a);
-                    }
-                    break;
-                }
+    function _fire() {
+        // Ring the scheduled target regardless of lateness (suspend-safe),
+        // guarded by lastFiredKey against double-firing
+        if (root._scheduledTarget !== null && !root.ringing) {
+            const target = root._scheduledTarget;
+            // Qt timers can fire tens of ms early (coalescing/drift) —
+            // never ring before the target instant; re-arm instead
+            const remaining = target.getTime() - Date.now();
+            if (remaining > 0) {
+                fireTimer.interval = Math.max(remaining, 50);
+                fireTimer.restart();
+                return;
             }
-            root._scheduleNext();
+            const timeStr = Qt.formatTime(target, "HH:mm");
+            const key = Qt.formatDate(target, "yyyy-MM-dd") + " " + timeStr;
+
+            for (let i = 0; i < root.alarms.length; i++) {
+                const a = root.alarms[i];
+                if (!a.enabled || a.time !== timeStr) continue;
+                if (a.days && a.days.length > 0 && !a.days.includes((target.getDay() + 6) % 7)) continue;
+                if (a.lastFiredKey === key) continue;
+
+                const isOneShot = !a.days || a.days.length === 0;
+                updateAlarm(a.id, { lastFiredKey: key, enabled: isOneShot ? false : a.enabled });
+
+                // Skip ringing if missed during a long suspend
+                const maxLateness = root.maxRingMinutes * 60000;
+                const lateness = Date.now() - target.getTime();
+
+                if (lateness <= maxLateness) {
+                    root.ring(a);
+                }
+                break;
+            }
+        }
+        root._scheduleNext();
+    }
+
+    function _checkSnooze() {
+        const remaining = root._snoozeTarget - Date.now();
+        if (remaining <= 0) {
+            snoozeTimer.stop();
+            root.ring(root._pendingAlarm);
+        } else if (isFinite(remaining)) {
+            snoozeTimer.interval = Math.max(remaining, 50);
+            snoozeTimer.restart();
         }
     }
 
@@ -265,7 +293,7 @@ Singleton {
         id: snoozeTimer
         interval: root.defaultSnoozeMinutes * 60000
         repeat: false
-        onTriggered: root.ring(root._pendingAlarm)
+        onTriggered: root._checkSnooze()
     }
 
     Timer {

@@ -48,6 +48,7 @@ ShellRoot {
     readonly property var _caffeine: Caffeine
     readonly property var _versionService: VersionService
     readonly property var _backNavigation: BackNavigation
+    readonly property var _wakeups: Wakeups
 
     Component.onCompleted: {
         MaterialThemeLoader.reapplyTheme()

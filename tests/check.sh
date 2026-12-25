@@ -108,6 +108,9 @@ grep -q '"й ц у к е н г ш щ з х"' "$REPO/config/squeekboard/keyboards
 grep -q 'keyboard .. " start"' "$REPO/config/hypr/nandoroid/nandoroid.lua"
 grep -q 'enable-wayland-ime' "$REPO/install.sh"
 grep -q 'IME_RETRY' "$REPO/touch/src/bin/hyprphone_kbd.rs"
+# nothing else would load it, and alarms would not wake the phone
+grep -q 'singleton Wakeups' "$REPO/config/shell/services/qmldir"
+grep -q '_wakeups: Wakeups' "$REPO/config/shell/shell.qml"
 grep -q 'singleton DrawerPull' "$REPO/config/shell/services/qmldir"
 grep -q 'DrawerPull.active' "$REPO/config/shell/panels/Launcher/Launcher.qml"
 # the shell retries while touch-shell is not there yet (it starts after the shell at login)
@@ -189,7 +192,7 @@ if command -v qmlformat >/dev/null 2>&1; then
     done
     # qmlformat chokes on pragma Singleton/ComponentBehavior; strip pragmas to parse.
     TMPQ="$(mktemp --suffix=.qml)"
-    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml services/DrawerPull.qml services/PhoneControls.qml services/QuickToggles.qml services/AutoRotate.qml services/Screenshot.qml core/Appearance.qml services/TouchStream.qml services/NavGesture.qml services/BackNavigation.qml; do
+    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml services/DrawerPull.qml services/Wakeups.qml services/AlarmService.qml services/TimerService.qml services/ReminderService.qml services/PhoneControls.qml services/QuickToggles.qml services/AutoRotate.qml services/Screenshot.qml core/Appearance.qml services/TouchStream.qml services/NavGesture.qml services/BackNavigation.qml; do
         grep -v '^pragma ' "$REPO/config/shell/$f" > "$TMPQ"
         qmlformat "$TMPQ" >/dev/null
     done

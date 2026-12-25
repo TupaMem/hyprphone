@@ -26,6 +26,12 @@ Singleton {
     property var reminders: []
     readonly property string storagePath: Directories.remindersPath
 
+    // the next one to come, ms since the epoch (Wakeups)
+    readonly property double wakeAt: root.reminders.reduce((at, r) => {
+        const t = r.fired ? NaN : new Date(r.date + "T" + r.time).getTime();
+        return t > Date.now() && t < at ? t : at;
+    }, Infinity)
+
     function save() {
         reminderFile.setText(JSON.stringify(root.reminders, null, 2))
     }

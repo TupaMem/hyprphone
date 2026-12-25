@@ -34,6 +34,8 @@ Singleton {
 
 
     property double targetTimestamp: 0
+    // when it rings, ms since the epoch (Wakeups)
+    readonly property double wakeAt: active && !overflowing ? targetTimestamp : Infinity
     property double remainingMs: setSeconds * 1000
 
     readonly property real progress: (setSeconds > 0 && !overflowing) ? Math.min(1.0, Math.max(0.0, Math.ceil(remainingMs / 1000) / setSeconds)) : 0
@@ -118,6 +120,7 @@ Singleton {
                 root.overflowing = true;
                 alarmProcess.command = root.ringtoneCommand;
                 alarmProcess.running = true;
+                Wakeups.lightScreen();
             }
         }
     }
