@@ -35,7 +35,7 @@ Item {
             id: view
             anchors.fill: parent
             property bool again: false
-            captureSource: root.wanted && !again ? root.toplevel : null
+            captureSource: root.wanted && !again && !Tasks.closing.includes(root.windowData?.address) ? root.toplevel : null
             live: root.live
         }
 

@@ -104,4 +104,27 @@ Singleton {
             if (task) root.show(task.key, HyprlandData.activeWorkspace?.id ?? 1, null);
         }
     }
+
+    // Windows asked to close. No picture of them may be asked for from here on: Hyprland
+    // drops a capture of a window that is gone without saying so, and the shell's next word
+    // about it is a protocol error that ends the shell. So first stop, then close.
+    property var closing: []
+    function close(addresses: var): void {
+        root.closing = root.closing.concat(addresses);
+        closeNow.restart();
+    }
+    Timer {
+        id: closeNow
+        interval: 80
+        onTriggered: {
+            for (const a of root.closing) Hyprland.dispatch(HyprlandCompat.dspClose(`address:${a}`));
+            keep.restart();
+        }
+    }
+    // an app that asks before it closes is pictured again
+    Timer {
+        id: keep
+        interval: 1500
+        onTriggered: root.closing = []
+    }
 }

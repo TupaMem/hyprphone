@@ -436,7 +436,7 @@ Variants {
         }
         function close(card: var): void {
             card.closing = true;
-            for (const w of card.windows) Hyprland.dispatch(HyprlandCompat.dspClose(`address:${w.address}`));
+            Tasks.close(card.windows.map(w => w.address));
         }
         onKeysChanged: {
             if (root.mode !== "open") return;
