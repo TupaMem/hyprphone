@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import "../../core"
@@ -123,7 +124,7 @@ Variants {
         onPicturesReadyChanged: root.show(false)
         Timer { id: patience; interval: 150; onTriggered: root.show(true) }
         function show(force: bool): void {
-            if (root.shown || root.mode === "idle" || !(force || root.picturesReady)) return;
+            if (root.shown || root.mode === "idle" || !(force || root.picturesReady || root.plugin && root.fromApp)) return;
             root.shown = true;
             if (root.entering) slideAnim.restart();
             else catchUpAnim.restart();
@@ -140,6 +141,55 @@ Variants {
             root.slide = fromHome ? 1 : 0;
             catchUpAnim.stop();
             root.catchUp = 1;
+        }
+
+        // ── The live window ──
+        // With plugin/hpnav.cpp loaded, a swipe from an app moves the app's own window:
+        // Hyprland draws it where the card is, and only the neighbours are pictures. The
+        // picture takes its place when the cards come to rest, or the app goes elsewhere.
+        property bool plugin: false
+        Process {
+            id: findPlugin
+            running: true
+            command: ["hyprctl", "plugin", "list"]
+            stdout: StdioCollector { onStreamFinished: root.plugin = text.includes("hpnav") }
+        }
+        property bool fromApp: false
+        property bool handed: false
+        property int liveSlot: -1
+        // on the way home: the desktop is already bare behind the flying picture
+        property bool bare: false
+        readonly property bool live: plugin && fromApp && !handed
+            && (mode === "drag" || mode === "open" || mode === "leave" && !homing && lift.to === 0)
+        property string sent: ""
+        function drive(): void {
+            const card = cards.itemAt(root.liveSlot);
+            if (!card) return;
+            const at = `hl.plugin.hpnav.set("${card.windows.map(w => w.address).join(" ")}", ${card.factor.toFixed(4)}, `
+                + `${card.x.toFixed(1)}, ${(root.areaTop + card.y).toFixed(1)}, ${root.areaTop})`;
+            if (at === root.sent) return;
+            root.sent = at;
+            // hl.dispatch takes a function, not what our call returns
+            Hyprland.dispatch(`function() ${at} end`);
+        }
+        onLiveChanged: {
+            if (live) {
+                handBack.stop();
+                root.sent = "";
+            } else handBack.restart();
+        }
+        Timer {
+            id: handBack
+            // long enough for the picture to lie over the window, or for the window to leave
+            interval: root.mode === "idle" ? 1 : 180
+            onTriggered: Hyprland.dispatch("function() hl.plugin.hpnav.clear() end")
+        }
+        FrameAnimation {
+            running: root.live && root.shown
+            onTriggered: {
+                root.drive();
+                if (root.mode === "open" && !root.moving) root.handed = true;
+            }
         }
 
         // ── Following the finger ──
@@ -161,7 +211,16 @@ Variants {
             presenceAnim.stop();
             if (open && root.presence < 1) root.present(root.presence, 1);
             else root.presence = 1;
-            if (!open) {
+            // over Recents or a card on its way, the pictures go on
+            if (open) root.handed = true;
+            else {
+                // it can be unloaded (a Hyprland update): ask again for the next swipe
+                findPlugin.running = false;
+                findPlugin.running = true;
+                root.fromApp = !NavGesture.fromHome && !NavGesture.sideways && root.activeKey !== "";
+                root.handed = false;
+                root.bare = false;
+                root.liveSlot = root.slotOf(root.activeKey);
                 // along the edge the order stands, so the next swipe goes further back
                 if (!NavGesture.sideways) Tasks.use(root.activeDesktop);
                 const slot = root.slotOf(root.activeKey);
@@ -210,6 +269,8 @@ Variants {
             root.mode = "idle";
             root.shown = false;
             root.homing = false;
+            root.fromApp = false;
+            root.bare = false;
             patience.stop();
             lift.jump(0);
             root.presence = 1;
@@ -241,6 +302,7 @@ Variants {
                 if (root.mode !== "drag") return;
                 const here = root.slotOf(root.activeKey);
                 let to = kind === "next" ? here + 1 : kind === "prev" ? here - 1 : here;
+                if (to !== here) root.handed = true;
                 if (to >= 0 && to < root.keys.length && to !== here)
                     Tasks.show(root.keys[to], root.activeDesktop, null);
                 else to = here;
@@ -272,6 +334,7 @@ Variants {
                     Tasks.use(root.activeDesktop);
                     const slot = root.slotOf(root.activeKey);
                     const fromHome = slot >= root.keys.length;
+                    root.fromApp = false;
                     root.mode = "open";
                     if (!root.shown) {
                         lift.jump(fromHome ? 1 : 0);
@@ -289,6 +352,7 @@ Variants {
         }
 
         function closeTo(key: string): void {
+            root.handed = true;
             const slot = root.slotOf(key);
             if (slot >= root.keys.length) {
                 root.leave(2.2, position.value, 0, 0);
@@ -320,6 +384,7 @@ Variants {
             root.homeSlot = Math.round(position.value);
             root.leftFrom = root.keys[root.homeSlot];
             root.homeFrom = card.width / root.screenW;
+            root.bare = root.live;
             homeX.jump(card.x + card.width / 2);
             homeY.jump(card.y + card.height / 2);
             homeSize.jump(0);
@@ -338,6 +403,7 @@ Variants {
 
         // ── In Recents ──
         function open(card: var, window: var): void {
+            root.handed = true;
             if (!card || !window) return;
             Tasks.show(card.task, root.activeDesktop, window);
             root.leave(0, root.slotOf(card.task), 0, 0);
@@ -345,6 +411,7 @@ Variants {
         }
         // next to the windows of the desktop Recents was opened over
         function openBeside(card: var, window: var): void {
+            root.handed = true;
             if (!card || !window) return;
             const here = root.activeKey;
             if (card.task === here || !here) { root.open(card, window); return; }
@@ -354,6 +421,7 @@ Variants {
             NavGesture.recentsOpen = false;
         }
         function goHome(): void {
+            root.handed = true;
             const card = cards.itemAt(Math.round(position.value));
             // the app in front flies to the dock; from the empty desktop the cards just go
             if (card && card.task === root.activeKey) root.flyHome(0);
@@ -382,7 +450,12 @@ Variants {
             // on the way home the desktop itself comes up behind the flying card
             Item {
                 anchors.fill: parent
-                opacity: root.homing ? 1 - Math.min(1, root.homeProgress * 2) : 1
+                opacity: root.live || root.bare ? 0 : root.homing ? 1 - Math.min(1, root.homeProgress * 2) : 1
+                // the shade comes over the desktop as the picture takes over
+                Behavior on opacity {
+                    enabled: !root.live && !root.homing && root.mode === "open"
+                    NumberAnimation { duration: 150 }
+                }
                 // The wallpaper as the desktop shows it (panels/Background), and a shade over it.
                 // Never see-through: the app itself would show behind its own shrunk card.
                 Rectangle {
@@ -437,9 +510,10 @@ Variants {
                         visible: distance < 2 && !!modelData
                         // pictures of the cards in sight and of the next one, moving only in sight
                         wanted: root.visible && distance < 2.5
-                        live: root.visible && distance < 1.5
+                        readonly property bool isLive: root.live && index === root.liveSlot
+                        live: root.visible && distance < 1.5 && !isLive
                         titleOpacity: root.homing ? 0 : Math.max(0, Math.min(1, (root.shownLift - 0.6) / 0.4)) * (1 - Math.min(1, Math.max(0, root.shownLift - 1.2) * 3))
-                        opacity: flying ? root.homeAlpha
+                        opacity: isLive ? 0 : flying ? root.homeAlpha
                             : root.presence * (1 - Math.min(1, -lift / (height * 0.9))) * (root.homing ? 1 - root.homeProgress : 1)
 
                         onLiftChanged: if (closing && !sent && lift < -height) { sent = true; root.close(card); }
@@ -484,6 +558,7 @@ Variants {
                     onPressed: mouse => {
                         startX = mouse.x;
                         startY = mouse.y;
+                        root.handed = true;
                         across.reset(mouse.x);
                         along.reset(mouse.y);
                         axis = "";
