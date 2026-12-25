@@ -150,6 +150,7 @@ Variants {
             property int startX: 0
             property int startY: 0
             property bool isDragging: false
+            Speedometer { id: downSpeed }
             
             onPressed: (mouse) => {
                 if (mouse.button === Qt.RightButton && widgetRoot.shouldInteract && !widgetRoot.isWorkspaceChanging) {
@@ -160,20 +161,22 @@ Variants {
                 if (mouse.button === Qt.LeftButton) desktopContextMenu.close();
                 startX = mouse.x;
                 startY = mouse.y;
+                downSpeed.reset(mouse.y);
                 isDragging = true;
             }
             
             onPositionChanged: (mouse) => {
                 if (isDragging) {
                     let deltaY = startY - mouse.y;
+                    downSpeed.add(mouse.y);
                     // Swipe Up -> App Launcher
                     if (deltaY > 100) {
                         isDragging = false;
                         GlobalStates.launcherOpen = true;
                     }
                     // Swipe Down -> Regional Panels
-                    // a phone: a short quick flick is enough, as on Android
-                    else if (deltaY < (PhoneConfig.enabled ? -40 : -100)) {
+                    // a phone: by speed (as the sheets' own flick), past 20 px so a tap's jitter is not one
+                    else if (PhoneConfig.enabled ? deltaY < -20 && downSpeed.speed() > 0.35 * parent.height : deltaY < -100) {
                         isDragging = false;
                         let relativeX = startX / parent.width;
                         if (relativeX < 0.33) {
