@@ -29,6 +29,8 @@ Singleton {
     property bool recentsOpen: false
     // panels/Recents covers the desktop: the status bar goes above it, the dock away
     property bool onScreen: false
+    // the card is flying home: the dock is already there, waiting for it
+    property bool goingHome: false
     // A card is still on its way home. A swipe from the bottom edge takes hold of it, though
     // Hyprland is already on the empty desktop, where such a swipe would pull the drawer.
     property bool inFlight: false

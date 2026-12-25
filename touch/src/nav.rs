@@ -5,15 +5,24 @@
 //! any digitizer works. On the OnePlus 13 one side is 480 logical px.
 use std::collections::VecDeque;
 
-/// The finger has to rise this far before a rest counts as "show Recents" (58 px).
-const PAUSE_UP: f64 = 0.12;
-/// ... moving slower than this (120 px/s) for PAUSE_TIME seconds.
-const PAUSE_SPEED: f64 = 0.25;
-const PAUSE_TIME: f64 = 0.06;
+// The pause detector and the choice of where the home swipe leads are ported from AOSP
+// Launcher3 (MotionPauseDetector, AbsSwipeUpHandler), Copyright (C) The Android Open
+// Source Project, Apache License 2.0. Its dp are our sides times 480.
+/// No pause, and no home, below this height (36dp).
+const PAUSE_UP: f64 = 36.0 / 480.0;
+/// Two speeds in a row below this are a pause (28.5dp/s).
+const PAUSE_VERY_SLOW: f64 = 28.5 / 480.0;
+/// The first pause: also a sharp slowing (to this part of the speed before) under 285dp/s.
+const RAPID_DECELERATION: f64 = 0.6;
+const PAUSE_SOMEWHAT_FAST: f64 = 285.0 / 480.0;
+/// Paused until two speeds in a row above this (1400dp/s).
+const PAUSE_FAST: f64 = 1400.0 / 480.0;
+/// A finger that sends nothing for this long is at rest, seconds.
+const PAUSE_TIMEOUT: f64 = 0.3;
+/// The home swipe is a fling above this speed (500dp/s).
+const FLING: f64 = 500.0 / 480.0;
 /// Faster than this at the lift is a flick (430 px/s).
 const FLICK: f64 = 0.9;
-/// Lifted without a flick or a rest: below this height the app stays, above it is home (86 px).
-const HOME_UP: f64 = 0.18;
 /// ... and this far sideways, along the edge, is the neighbouring desktop (170 px).
 const SIDE_DX: f64 = 0.35;
 /// Back fires past this distance (56 px) and is called off again below the second (45 px).
@@ -74,7 +83,10 @@ pub struct Home {
     x: f64,
     y: f64,
     speed: Speed,
-    slow_since: Option<f64>,
+    /// Upward speed and time of the last motion.
+    last: Option<(f64, f64)>,
+    last_t: f64,
+    paused_before: bool,
     pub paused: bool,
 }
 
@@ -82,7 +94,7 @@ impl Home {
     pub fn new(x0: f64, y0: f64, t0: f64) -> Self {
         let mut speed = Speed::default();
         speed.add(t0, x0, y0);
-        Home { x0, y0, x: x0, y: y0, speed, slow_since: None, paused: false }
+        Home { x0, y0, x: x0, y: y0, speed, last: None, last_t: t0, paused_before: false, paused: false }
     }
 
     /// How far the finger is from its start: right, up.
@@ -97,32 +109,35 @@ impl Home {
     pub fn motion(&mut self, x: f64, y: f64, t: f64) -> Option<HomeEvent> {
         self.x = x;
         self.y = y;
+        self.last_t = t;
         self.speed.add(t, x, y);
-        self.tick(t)
+        let v = self.speed.at(t).1;
+        let prev = self.last.replace((v, t)).map(|p| p.0);
+        let Some(prev) = prev else { return self.tick(t) };
+        let paused = if self.paused {
+            v.abs() < PAUSE_FAST || prev.abs() < PAUSE_FAST
+        } else if (v < 0.0) != (prev < 0.0) {
+            false // changing direction, not stopping
+        } else {
+            v.abs() < PAUSE_VERY_SLOW && prev.abs() < PAUSE_VERY_SLOW
+                || !self.paused_before && v.abs() < prev.abs() * RAPID_DECELERATION && v.abs() < PAUSE_SOMEWHAT_FAST
+        };
+        self.set_paused(paused)
     }
 
     /// A finger at rest sends no motion, so the owner calls this in between (see `deadline`).
     pub fn tick(&mut self, t: f64) -> Option<HomeEvent> {
-        let (_, up) = self.travel();
-        if self.paused {
-            if up < PAUSE_UP / 2.0 {
-                self.paused = false;
-                self.slow_since = None;
-                return Some(HomeEvent::Pause(false));
-            }
+        self.set_paused(self.paused || t - self.last_t >= PAUSE_TIMEOUT)
+    }
+
+    fn set_paused(&mut self, paused: bool) -> Option<HomeEvent> {
+        let paused = paused && self.travel().1 >= PAUSE_UP;
+        if paused == self.paused {
             return None;
         }
-        let (vx, vy) = self.speed.at(t);
-        if up < PAUSE_UP || vx.hypot(vy) >= PAUSE_SPEED {
-            self.slow_since = None;
-            return None;
-        }
-        let since = *self.slow_since.get_or_insert(t);
-        if t - since < PAUSE_TIME {
-            return None;
-        }
-        self.paused = true;
-        Some(HomeEvent::Pause(true))
+        self.paused = paused;
+        self.paused_before |= paused;
+        Some(HomeEvent::Pause(paused))
     }
 
     /// Whether `tick` can still change anything without a motion.
@@ -135,20 +150,18 @@ impl Home {
         let (vx, vy) = self.speed.at(t);
         let (dx, up) = self.travel();
         let side = |d: f64| if d > 0.0 { End::Prev } else { End::Next };
-        let end = if !self.paused && vx.abs() > FLICK && vx.abs() > 1.2 * vy.abs() {
-            side(vx)
-        } else if !self.paused && dx.abs() > SIDE_DX && dx.abs() > up {
-            side(dx)
-        } else if vy < -FLICK {
-            End::Cancel
-        } else if vy > FLICK {
-            End::Home
+        // to the neighbour: flung sideways, or dragged far along the edge
+        let aside = vx.abs() > FLING && vx.abs() > vy.abs() || dx.abs() > SIDE_DX && dx.abs() > up;
+        let end = if vy.abs() > FLING && vy.abs() >= vx.abs() {
+            if vy > 0.0 { End::Home } else { End::Cancel }
+        } else if aside {
+            side(if vx.abs() > FLING { vx } else { dx })
         } else if self.paused {
             End::Recents
-        } else if up < HOME_UP {
-            End::Cancel
+        } else if vy > 0.0 && up >= PAUSE_UP {
+            End::Home // still on the way up, however slowly
         } else {
-            End::Home
+            End::Cancel
         };
         (end, vx, vy)
     }
@@ -237,18 +250,24 @@ mod tests {
 
     #[test]
     fn a_rest_on_the_way_is_recents_without_lifting() {
-        let (h, t, ev) = stroke(&[(0.0, 0.6, 0.2), (0.0, 0.0, 0.25)]);
+        let (h, t, ev) = stroke(&[(0.0, 0.6, 0.2), (0.0, 0.0, 0.35)]);
         assert_eq!(ev, [HomeEvent::Pause(true)]);
         assert_eq!(h.end(t).0, End::Recents);
     }
 
     #[test]
     fn recents_can_still_be_flicked_home_or_pulled_back_down() {
-        let (h, t, _) = stroke(&[(0.0, 0.6, 0.2), (0.0, 0.0, 0.25), (0.0, 0.5, 0.12)]);
+        let (h, t, _) = stroke(&[(0.0, 0.6, 0.2), (0.0, 0.0, 0.35), (0.0, 0.5, 0.12)]);
         assert_eq!(h.end(t).0, End::Home);
-        let (h, t, ev) = stroke(&[(0.0, 0.6, 0.2), (0.0, 0.0, 0.25), (0.0, -0.58, 0.8)]);
+        let (h, t, ev) = stroke(&[(0.0, 0.6, 0.2), (0.0, 0.0, 0.35), (0.0, -0.58, 0.8)]);
         assert_eq!(ev, [HomeEvent::Pause(true), HomeEvent::Pause(false)]);
         assert_eq!(h.end(t).0, End::Cancel);
+    }
+
+    #[test]
+    fn slowing_sharply_pauses_without_waiting() {
+        let (_, _, ev) = stroke(&[(0.0, 0.6, 0.3), (0.0, 0.03, 0.15)]);
+        assert_eq!(ev, [HomeEvent::Pause(true)]);
     }
 
     #[test]
@@ -259,7 +278,7 @@ mod tests {
 
     #[test]
     fn a_short_nudge_cancels_and_a_rest_near_the_edge_is_no_pause() {
-        let (h, t, ev) = stroke(&[(0.0, 0.08, 0.2), (0.0, 0.0, 0.5)]);
+        let (h, t, ev) = stroke(&[(0.0, 0.06, 0.2), (0.0, 0.0, 0.5)]);
         assert!(ev.is_empty());
         assert_eq!(h.end(t).0, End::Cancel);
     }

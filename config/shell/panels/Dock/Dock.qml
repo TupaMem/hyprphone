@@ -58,7 +58,7 @@ Scope {
                 visible: {
                     if (!Config.ready || GlobalStates.screenLocked || !Config.options.dock.enable) return false;
                     // Hyprphone: not over the cards of a swipe
-                    if (NavGesture.onScreen) return false;
+                    if (NavGesture.onScreen && !NavGesture.goingHome) return false;
                     
                     // If 'Show Only In Desktop' is ON, only show if no active windows on this monitor
                     if (Config.options.dock.showOnlyInDesktop) {

@@ -150,7 +150,12 @@ Variants {
         function take(): void {
             // over Recents, or a card still on its way somewhere: it goes on from there
             const open = root.mode === "open" || root.mode === "leave" && root.shown;
-            root.caught = root.mode === "leave" && lift.to > 1 ? root.leftFrom : "";
+            if (root.homing) {
+                // caught on its way home: it is a card again
+                root.homing = false;
+                lift.jump(1);
+            }
+            root.caught = root.mode === "leave" && (root.homing || lift.to > 1) ? root.leftFrom : "";
             root.liftBase = open ? lift.value : 0;
             root.mode = "drag";
             presenceAnim.stop();
@@ -204,6 +209,7 @@ Variants {
         function done(): void {
             root.mode = "idle";
             root.shown = false;
+            root.homing = false;
             patience.stop();
             lift.jump(0);
             root.presence = 1;
@@ -212,6 +218,11 @@ Variants {
         FrameAnimation {
             running: root.mode === "leave"
             onTriggered: {
+                if (root.homing) {
+                    const t = Date.now() - root.leftAt;
+                    if (t >= root.switchTime && (root.homeAlpha <= 0.01 || !homeSize.running) || t > 800) root.done();
+                    return;
+                }
                 // on the way home the card dissolves as it shrinks
                 if (lift.to > 1) root.presence = Math.min(root.presence, 1 - Math.max(0, Math.min(1, lift.value - 1)));
                 if (Date.now() - root.leftAt >= root.switchTime && (!root.moving || root.presence === 0)) root.done();
@@ -243,7 +254,8 @@ Variants {
                     root.mode = "open";
                     root.settle(1, Math.round(position.value - vx * 0.15), vx, vy);
                 } else if (kind === "home") {
-                    root.leave(2.2, position.value, 0, Math.max(vy, 1));
+                    if (NavGesture.fromHome) root.leave(2.2, position.value, 0, Math.max(vy, 1));
+                    else root.flyHome(vy);
                 } else {
                     if (kind === "cancel" && root.caught) {
                         // home was called off after all
@@ -285,6 +297,45 @@ Variants {
             }
         }
 
+        // ── Home ──
+        // Ported from AOSP Launcher3 (RectFSpringAnim, SwipeUpAnimationLogic), Copyright
+        // (C) The Android Open Source Project, Apache License 2.0: the window flies to its
+        // icon on three springs of its own (x, y, size; response = 2π/√stiffness), going
+        // on at the finger's speed, and fades out as it gets there.
+        property bool homing: false
+        property int homeSlot: -1
+        property real homeFrom: 1
+        readonly property real iconSize: 56 * Appearance.effectiveScale
+        Spring { id: homeX; rest: 0.5; response: 0.296; damping: 0.965 }
+        Spring { id: homeY; rest: 0.5; response: 0.314; damping: 0.95 }
+        Spring { id: homeSize; rest: 0.002; give: 0.03; response: 0.281; damping: 0.99 }
+        readonly property real homeProgress: Math.max(0, Math.min(1, homeSize.value))
+        readonly property real homeFactor: homeFrom + (iconSize / screenW - homeFrom) * homeProgress
+        // ACCELERATE_1_5 over progress 0..0.85
+        readonly property real homeAlpha: 1 - Math.pow(Math.min(1, homeProgress / 0.85), 3)
+        onHomingChanged: NavGesture.goingHome = homing
+        function flyHome(vy: real): void {
+            const card = cards.itemAt(Math.round(position.value));
+            if (!card) { root.leave(2.2, position.value, 0, vy); return; }
+            root.homeSlot = Math.round(position.value);
+            root.leftFrom = root.keys[root.homeSlot];
+            root.homeFrom = card.width / root.screenW;
+            homeX.jump(card.x + card.width / 2);
+            homeY.jump(card.y + card.height / 2);
+            homeSize.jump(0);
+            // the finger's speed, never slower than a throw, soft above the cap (px/s)
+            let speed = Math.max(650, vy * root.screenW);
+            if (speed > 1650) speed = 1650 + Math.pow(speed - 1650, 1 / 1.4);
+            root.homing = true;
+            root.mode = "leave";
+            root.leftAt = Date.now();
+            presenceAnim.stop();
+            homeY.release(-speed);
+            homeX.glideTo(root.screenW / 2);
+            homeY.glideTo(root.areaH - 48 * Appearance.effectiveScale);
+            homeSize.glideTo(1);
+        }
+
         // ── In Recents ──
         function open(card: var, window: var): void {
             if (!card || !window) return;
@@ -303,8 +354,11 @@ Variants {
             NavGesture.recentsOpen = false;
         }
         function goHome(): void {
+            const card = cards.itemAt(Math.round(position.value));
+            // the app in front flies to the dock; from the empty desktop the cards just go
+            if (card && card.task === root.activeKey) root.flyHome(0);
+            else root.leave(2.2, position.value, 0, 0);
             Tasks.park(root.activeDesktop);
-            root.leave(2.2, position.value, 0, 0);
             NavGesture.recentsOpen = false;
         }
         function close(card: var): void {
@@ -325,22 +379,27 @@ Variants {
             focus: root.mode === "open"
             Keys.onEscapePressed: NavGesture.recentsOpen = false
 
-            // The wallpaper as the desktop shows it (panels/Background), and a shade over it.
-            // Never see-through: the app itself would show behind its own shrunk card.
-            Rectangle {
+            // on the way home the desktop itself comes up behind the flying card
+            Item {
                 anchors.fill: parent
-                color: "#0b0e14"
-            }
-            Image {
-                anchors.fill: parent
-                fillMode: Image.PreserveAspectCrop
-                sourceSize: Qt.size(root.screenW, root.screenH)
-                source: Config.ready ? Config.options.appearance.background.wallpaperPath : ""
-            }
-            Rectangle {
-                anchors.fill: parent
-                color: "black"
-                opacity: 0.45 * Math.min(1, root.shownLift) * root.presence
+                opacity: root.homing ? 1 - Math.min(1, root.homeProgress * 2) : 1
+                // The wallpaper as the desktop shows it (panels/Background), and a shade over it.
+                // Never see-through: the app itself would show behind its own shrunk card.
+                Rectangle {
+                    anchors.fill: parent
+                    color: "#0b0e14"
+                }
+                Image {
+                    anchors.fill: parent
+                    fillMode: Image.PreserveAspectCrop
+                    sourceSize: Qt.size(root.screenW, root.screenH)
+                    source: Config.ready ? Config.options.appearance.background.wallpaperPath : ""
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    color: "black"
+                    opacity: 0.45 * Math.min(1, root.shownLift) * root.presence
+                }
             }
 
             Item {
@@ -368,17 +427,20 @@ Variants {
                         task: modelData
                         windows: Tasks.windowsOf(modelData)
                         areaTop: root.areaTop
-                        factor: root.factor
+                        readonly property bool flying: root.homing && index === root.homeSlot
+                        factor: flying ? root.homeFactor : root.factor
                         width: root.screenW * factor
                         height: root.areaH * factor
-                        x: root.screenW / 2 + (slot - position.value) * root.spacing - width / 2 - root.slide * root.screenW
-                        y: root.centerY - height / 2
+                        x: flying ? homeX.value - width / 2
+                            : root.screenW / 2 + (slot - position.value) * root.spacing - width / 2 - root.slide * root.screenW
+                        y: flying ? homeY.value - height / 2 : root.centerY - height / 2
                         visible: distance < 2 && !!modelData
                         // pictures of the cards in sight and of the next one, moving only in sight
                         wanted: root.visible && distance < 2.5
                         live: root.visible && distance < 1.5
-                        titleOpacity: Math.max(0, Math.min(1, (root.shownLift - 0.6) / 0.4)) * (1 - Math.min(1, Math.max(0, root.shownLift - 1.2) * 3))
-                        opacity: root.presence * (1 - Math.min(1, -lift / (height * 0.9)))
+                        titleOpacity: root.homing ? 0 : Math.max(0, Math.min(1, (root.shownLift - 0.6) / 0.4)) * (1 - Math.min(1, Math.max(0, root.shownLift - 1.2) * 3))
+                        opacity: flying ? root.homeAlpha
+                            : root.presence * (1 - Math.min(1, -lift / (height * 0.9))) * (root.homing ? 1 - root.homeProgress : 1)
 
                         onLiftChanged: if (closing && !sent && lift < -height) { sent = true; root.close(card); }
                         property bool sent: false
