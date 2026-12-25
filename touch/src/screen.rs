@@ -9,6 +9,13 @@ use std::time::{Duration, Instant};
 /// A press released within this time is a short press.
 const SHORT: Duration = Duration::from_millis(1000);
 
+/// Backlight names and their levels.
+pub type Levels = Vec<(String, u32)>;
+
+const DIM_TIME: Duration = Duration::from_millis(500);
+const UNDIM_TIME: Duration = Duration::from_millis(150);
+const OFF_TIME: Duration = Duration::from_millis(350);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Act {
     Off,
@@ -109,26 +116,60 @@ impl Backlight {
         !names.is_empty() && names.iter().all(|n| self.level(n) == 0)
     }
 
-    /// Saves the levels and goes dark. An error means the screen is still lit.
-    pub fn off(&self) -> io::Result<()> {
+    fn lit(&self) -> Levels {
+        self.names().into_iter().map(|n| (n.clone(), self.level(&n))).filter(|(_, v)| *v > 0).collect()
+    }
+
+    /// From the present levels to `to`, eased out over `time`.
+    fn fade(&self, to: &[(String, u32)], time: Duration) -> io::Result<()> {
+        const STEPS: u32 = 20;
+        let from: Vec<i64> = to.iter().map(|(n, _)| i64::from(self.level(n))).collect();
+        for step in 1..=STEPS {
+            let left = (1.0 - f64::from(step) / f64::from(STEPS)).powi(2);
+            for ((name, level), from) in to.iter().zip(&from) {
+                let level = f64::from(*level) + (*from as f64 - f64::from(*level)) * left;
+                self.set(name, level.round() as u32)?;
+            }
+            if step < STEPS {
+                std::thread::sleep(time / STEPS);
+            }
+        }
+        Ok(())
+    }
+
+    /// The warning before the screen goes off: down to a quarter. Returns the levels to
+    /// give to `restore` or `off`.
+    pub fn dim(&self) -> Levels {
+        let was = self.lit();
+        let low: Levels = was.iter().map(|(n, v)| (n.clone(), (v / 4).max(1))).collect();
+        if let Err(e) = self.fade(&low, DIM_TIME) {
+            eprintln!("hyprphone-screen: dim: {e}");
+        }
+        was
+    }
+
+    pub fn restore(&self, was: &[(String, u32)]) -> io::Result<()> {
+        self.fade(was, UNDIM_TIME)
+    }
+
+    /// Saves the levels (`dimmed`: those from before the dimming) and fades to dark. An
+    /// error means the screen is still lit.
+    pub fn off(&self, dimmed: Option<Levels>) -> io::Result<()> {
         let names = self.names();
         if names.is_empty() {
             return Err(io::Error::other(format!("no backlight in {}", self.dir.display())));
         }
-        let levels: Vec<(String, u32)> = names.into_iter().map(|n| (n.clone(), self.level(&n))).filter(|(_, v)| *v > 0).collect();
+        let levels = dimmed.unwrap_or_else(|| self.lit());
         if !levels.is_empty() {
             let text: String = levels.iter().map(|(n, v)| format!("{n} {v}\n")).collect();
             if let Err(e) = fs::write(&self.saved, text) {
                 eprintln!("hyprphone-screen: {}: {e}", self.saved.display());
             }
         }
-        for (name, _) in &levels {
-            if let Err(e) = self.set(name, 0) {
-                let _ = self.on();
-                return Err(e);
-            }
-        }
-        Ok(())
+        let dark: Levels = names.into_iter().map(|n| (n, 0)).collect();
+        self.fade(&dark, OFF_TIME).inspect_err(|_| {
+            let _ = self.restore(&levels);
+        })
     }
 
     /// Back to the saved level, or half when there is none. A backlight that something else
@@ -215,24 +256,39 @@ mod tests {
     #[test]
     fn brightness_comes_back_as_it_was() {
         let (root, bl) = panel("same", 733);
-        bl.off().unwrap();
+        bl.off(None).unwrap();
         assert!(bl.is_dark());
-        bl.off().unwrap(); // a second off must not save the 0
+        bl.off(None).unwrap(); // a second off must not save the 0
         bl.on().unwrap();
         assert_eq!(bl.level("panel0"), 733);
         fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
+    fn dimmed_then_off_still_comes_back_as_it_was() {
+        let (root, bl) = panel("dim", 800);
+        let was = bl.dim();
+        assert_eq!(bl.level("panel0"), 200);
+        bl.restore(&was).unwrap();
+        assert_eq!(bl.level("panel0"), 800);
+        let was = bl.dim();
+        bl.off(Some(was)).unwrap();
+        assert!(bl.is_dark());
+        bl.on().unwrap();
+        assert_eq!(bl.level("panel0"), 800);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn a_new_run_lights_a_dark_screen() {
         let (root, bl) = panel("restart", 900);
-        bl.off().unwrap();
+        bl.off(None).unwrap();
         let again = Backlight::new(root.join("bl"), root.join("saved"));
         assert!(again.is_dark());
         again.on().unwrap();
         assert_eq!(again.level("panel0"), 900);
         // and with no saved level: half
-        again.off().unwrap();
+        again.off(None).unwrap();
         fs::remove_file(root.join("saved")).unwrap();
         again.on().unwrap();
         assert_eq!(again.level("panel0"), 2047);
@@ -242,7 +298,7 @@ mod tests {
     #[test]
     fn a_level_set_while_dark_stays() {
         let (root, bl) = panel("other", 500);
-        bl.off().unwrap();
+        bl.off(None).unwrap();
         fs::write(root.join("bl/panel0/brightness"), "1200").unwrap();
         bl.on().unwrap();
         assert_eq!(bl.level("panel0"), 1200);
@@ -266,7 +322,7 @@ mod tests {
     #[test]
     fn no_backlight_is_an_error() {
         let bl = Backlight::new("/nonexistent".into(), "/nonexistent-saved".into());
-        assert!(bl.off().is_err());
+        assert!(bl.off(None).is_err());
         assert!(!bl.is_dark());
     }
 }

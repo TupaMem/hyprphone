@@ -173,6 +173,8 @@ working when the Quickshell shell crashes or hangs.
 - **Dependency Check** (Settings > About) lists every package the installer puts in, with a Phone
   section for the keyboard, gestures, rescue picker and what builds them. Install opens a terminal
   with paru, yay or pacman; the hyprphone parts are rebuilt with `hyprphone-update`.
+- **Screen timeout**: after `screen.offAfter` seconds without a touch (`~/.config/nandoroid/config.json`,
+  default 60, 0 = never) the screen fades off; for the last 3 seconds it is dimmed as a warning.
 - **Power button** (`hyprphone-screen`, a user service that does not need Quickshell): a short press
   turns the screen off, the next press turns it on with the same brightness; plugging in a cable lights a dark screen for 10 seconds (a touch keeps it on); holding it for 2.5
   seconds (`HYPRPHONE_POWER_HOLD`) opens the power menu, from a dark screen too. While the screen is

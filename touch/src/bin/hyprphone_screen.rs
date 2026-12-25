@@ -28,7 +28,7 @@ use std::time::{Duration, Instant};
 use evdev::{Device, EventType, KeyCode};
 use touch_shell::hypr;
 use touch_shell::input::{open_power_keys, open_touchscreen};
-use touch_shell::screen::{Act, Backlight, PowerKey, powered};
+use touch_shell::screen::{Act, Backlight, Levels, PowerKey, powered};
 
 /// How often to look again: for a power key that is not there (yet), and for the last finger
 /// to leave a screen that has just gone dark.
@@ -139,6 +139,8 @@ fn finger_down(dev: &Device) -> bool {
 struct Screen {
     on: bool,
     backlight: Backlight,
+    /// The levels from before `dim`, while dimmed.
+    dimmed: Option<Levels>,
     touch: Touch,
     key: PowerKey,
     keys: Vec<Device>,
@@ -153,7 +155,7 @@ impl Screen {
         // whoever asks for something now has the screen
         self.glance = None;
         match act {
-            Act::Off if self.on => match self.backlight.off() {
+            Act::Off if self.on => match self.backlight.off(self.dimmed.take()) {
                 Ok(()) => {
                     self.on = false;
                     self.block_touch();
@@ -173,6 +175,14 @@ impl Screen {
             }
             Act::Menu => spawn_menu(),
             Act::Off | Act::On => {}
+        }
+    }
+
+    fn undim(&mut self) {
+        if let Some(was) = self.dimmed.take()
+            && let Err(e) = self.backlight.restore(&was)
+        {
+            eprintln!("hyprphone-screen: backlight: {e}");
         }
     }
 
@@ -227,6 +237,12 @@ impl Screen {
         match cmd.trim() {
             "on" => self.act(Act::On),
             "off" => self.act(Act::Off),
+            "dim" => {
+                if self.on && self.dimmed.is_none() {
+                    self.dimmed = Some(self.backlight.dim());
+                }
+            }
+            "undim" => self.undim(),
             "toggle" => self.act(if self.on { Act::Off } else { Act::On }),
             "status" => {}
             other => return format!("unknown command: {other}\n"),
@@ -364,9 +380,9 @@ fn main() -> io::Result<()> {
         None => {}
         // for the service's ExecStopPost: whatever happened, do not leave the screen dark
         Some("light") => return if backlight.is_dark() { backlight.on() } else { Ok(()) },
-        Some(cmd @ ("on" | "off" | "toggle" | "status")) => std::process::exit(ctl(cmd)),
+        Some(cmd @ ("on" | "off" | "toggle" | "status" | "dim" | "undim")) => std::process::exit(ctl(cmd)),
         Some(_) => {
-            println!("usage: hyprphone-screen                           run (power key)\n       hyprphone-screen on|off|toggle|status      tell the running one\n       hyprphone-screen light                     light a dark screen without it");
+            println!("usage: hyprphone-screen                           run (power key)\n       hyprphone-screen on|off|toggle|status|dim|undim   tell the running one\n       hyprphone-screen light                     light a dark screen without it");
             return Ok(());
         }
     }
@@ -396,6 +412,7 @@ fn main() -> io::Result<()> {
     let mut screen = Screen {
         on: true,
         backlight,
+        dimmed: None,
         touch: Touch::Free,
         key: PowerKey::new(Duration::from_secs_f64(hold)),
         keys: Vec::new(),
@@ -452,6 +469,7 @@ fn main() -> io::Result<()> {
             screen.find_keys();
         }
     }
+    screen.undim();
     screen.act(Act::On);
     let _ = fs::remove_file(&path);
     Ok(())

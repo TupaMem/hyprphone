@@ -17,16 +17,38 @@ Singleton {
 
     readonly property int seconds: Config.ready ? Config.options.screen.offAfter : 0
 
+    // the screen dims this long before it goes off
+    readonly property int warning: Math.min(3, Math.floor(seconds / 2))
+    // Gestures at the edges stay with touch-shell, so the compositor sees no input: each
+    // one starts the count again, with new monitors.
+    property int gestures: 0
+    readonly property string screen: `${Quickshell.env("HOME")}/.local/bin/hyprphone-screen`
+    Connections {
+        target: TouchStream
+        function onHeard(word, args) {
+            if (word !== "release" && !((word === "nav" || word === "back") && (args[0] === "start" || args[0] === "end"))) return;
+            root.gestures++;
+            Quickshell.execDetached([root.screen, "undim"]);
+        }
+    }
+
     // One monitor for each time, never a changed one: after a change of its timeout
     // Quickshell's IdleMonitor can go on listening to the notification it has deleted.
     Variants {
-        model: root.seconds > 0 ? [root.seconds] : []
-        IdleMonitor {
-            required property int modelData
-            timeout: modelData
-            // "Keep awake" and a playing video hold it
-            respectInhibitors: true
-            onIsIdleChanged: if (isIdle) Quickshell.execDetached(["sh", PhoneControls.script, "sleep", "on"])
+        model: root.seconds > 0 ? [`${root.seconds} ${root.gestures}`] : []
+        Scope {
+            required property string modelData
+            IdleMonitor {
+                timeout: root.seconds - root.warning
+                // "Keep awake" and a playing video hold it
+                respectInhibitors: true
+                onIsIdleChanged: Quickshell.execDetached([root.screen, isIdle ? "dim" : "undim"])
+            }
+            IdleMonitor {
+                timeout: root.seconds
+                respectInhibitors: true
+                onIsIdleChanged: if (isIdle) Quickshell.execDetached(["sh", PhoneControls.script, "sleep", "on"])
+            }
         }
     }
 
