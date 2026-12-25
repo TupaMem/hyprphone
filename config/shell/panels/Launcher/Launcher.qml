@@ -133,7 +133,11 @@ PanelWindow {
     // Close on click outside (on the window background)
     MouseArea {
         anchors.fill: parent
-        onClicked: GlobalStates.launcherOpen = false
+        // a swipe up that lands while the drawer is still going down must not count as a tap
+        // outside it: its lift would close what it has just opened
+        property bool wasOpen: false
+        onPressed: wasOpen = GlobalStates.launcherOpen
+        onClicked: if (wasOpen) GlobalStates.launcherOpen = false
     }
     
     readonly property var screen: Quickshell.screens[0]
