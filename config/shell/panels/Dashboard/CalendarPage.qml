@@ -4,7 +4,7 @@ import "../../core"
 import "../../services"
 
 /**
- * The month above, the chosen day below: a tap on a day shows its hours, the arrows of the
+ * The chosen day above, the month below, by the thumb: a tap on a day shows its hours, the arrows of the
  * day move the mark in the month. While an event is written it has the whole page.
  */
 ColumnLayout {
@@ -29,6 +29,11 @@ ColumnLayout {
         }
     }
 
+    DashSchedule {
+        id: schedule
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+    }
     Rectangle {
         Layout.fillWidth: true
         visible: !root.editing
@@ -54,10 +59,5 @@ ColumnLayout {
                 schedule.dayOffset = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
             }
         }
-    }
-    DashSchedule {
-        id: schedule
-        Layout.fillWidth: true
-        Layout.fillHeight: true
     }
 }
