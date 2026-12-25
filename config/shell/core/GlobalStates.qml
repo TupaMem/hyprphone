@@ -82,6 +82,7 @@ Singleton {
         bluetoothDetailsTarget = null;
     }
     property bool overviewOpen: false
+    property bool screenshotGalleryOpen: false
     property bool datePickerOpen: false
     property string datePickerCurrentDate: ""
     property var datePickerOnSelected: null
@@ -300,7 +301,7 @@ Singleton {
 
     // what closeAllPanels closes
     readonly property bool anyPanelOpen: notificationCenterOpen || quickSettingsOpen || launcherOpen || dashboardOpen
-        || sessionOpen || overviewOpen || mediaNotchOpen
+        || sessionOpen || overviewOpen || mediaNotchOpen || screenshotGalleryOpen
         || trayOverflowOpen || accentPickerOpen || wallpaperSelectorOpen
 
     function closeAllPanels() {
@@ -310,6 +311,7 @@ Singleton {
         dashboardOpen = false
         sessionOpen = false
         overviewOpen = false
+        screenshotGalleryOpen = false
         mediaNotchOpen = false
         trayOverflowOpen = false
         accentPickerOpen = false

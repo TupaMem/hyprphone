@@ -23,6 +23,7 @@ import "panels/SystemMonitor"
 import "panels/Polkit"
 import "panels/Dialog"
 import "panels/RegionSelector"
+import "panels/Screenshots"
 import "panels/ScreenCorners"
 import "panels/Overview"
 import "panels/Recents"
@@ -242,6 +243,13 @@ ShellRoot {
     }
 
     IpcHandler {
+        target: "screenshots"
+        function open() { GlobalStates.screenshotGalleryOpen = true }
+        function close() { GlobalStates.screenshotGalleryOpen = false }
+        function toggle() { GlobalStates.screenshotGalleryOpen = !GlobalStates.screenshotGalleryOpen }
+    }
+
+    IpcHandler {
         target: "overview"
         function open() { GlobalStates.overviewOpen = true }
         function close() { GlobalStates.overviewOpen = false }
@@ -273,6 +281,7 @@ ShellRoot {
     // ── Phase 14: Region Selector ──
     RegionSelector { id: regionSelector }
     RecordingMarker {}
+    ScreenshotGallery {}
 
     GlobalShortcut {
         name: "regionScreenshot"

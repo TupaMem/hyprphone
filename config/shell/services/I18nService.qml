@@ -31,7 +31,9 @@ Singleton {
         if (configLang !== "auto")
             return configLang;
 
-        return Qt.locale().name;
+        // a bare "C" locale (LANG unset) has no translation file: use the English source
+        const name = Qt.locale().name;
+        return name === "C" ? "en_US" : name;
     }
 
     TranslationScanner {

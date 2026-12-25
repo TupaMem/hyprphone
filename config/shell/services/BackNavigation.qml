@@ -36,6 +36,7 @@ Singleton {
         { name: "notifications", open: GlobalStates.notificationCenterOpen, close: () => GlobalStates.notificationCenterOpen = false },
         { name: "dashboard", open: GlobalStates.dashboardOpen, close: () => GlobalStates.dashboardOpen = false },
         { name: "launcher", open: GlobalStates.launcherOpen, close: () => GlobalStates.launcherOpen = false },
+        { name: "screenshots", open: GlobalStates.screenshotGalleryOpen, close: () => GlobalStates.screenshotGalleryOpen = false },
         { name: "overview", open: GlobalStates.overviewOpen, close: () => GlobalStates.overviewOpen = false },
         { name: "recents", open: NavGesture.recentsOpen, close: () => NavGesture.recentsOpen = false },
         { name: "wallpaper", open: GlobalStates.wallpaperSelectorOpen, close: () => GlobalStates.wallpaperSelectorOpen = false }

@@ -469,6 +469,7 @@ property JsonObject background: JsonObject {
                 property real scale: 1.0
                 property bool showLauncher: true
                 property bool showOverview: true
+                property bool showScreenshots: true
                 property int previewThreshold: 3
             }
 

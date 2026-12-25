@@ -319,6 +319,30 @@ Scope {
                                         }
 
                                         DockButton {
+                                            id: screenshotsButton
+                                            readonly property bool useIconShape: Config.ready && Config.options.dock.monochromeIcons && (Config.options.search?.iconShape ?? "Circle") !== "None"
+                                            visible: Config.ready && (Config.options.dock.showScreenshots ?? true)
+                                            pointingHandCursor: true
+                                            onClicked: GlobalStates.screenshotGalleryOpen = !GlobalStates.screenshotGalleryOpen
+                                            toggled: GlobalStates.screenshotGalleryOpen
+                                            dockTopInset: 6 * Appearance.effectiveScale; dockBottomInset: 6 * Appearance.effectiveScale
+                                            colBackgroundToggled: "transparent"
+                                            colBackgroundToggledHover: "transparent"
+                                            background: Item {
+                                                anchors.fill: parent
+                                                Rectangle { anchors.fill: parent; radius: Appearance.rounding.button; color: screenshotsButton.baseColor; visible: !(Config.ready && Config.options.dock.monochromeIcons) }
+                                                MaterialShape { anchors.fill: parent; anchors.margins: 4 * Appearance.effectiveScale; visible: screenshotsButton.useIconShape; shapeString: Config.ready && Config.options.search ? Config.options.search.iconShape : "Circle"; color: screenshotsButton.down ? Appearance.colors.colPrimary : Appearance.colors.colPrimaryContainer }
+                                            }
+                                            contentItem: Item {
+                                                anchors.fill: parent
+                                                scale: screenshotsButton.down ? 0.92 : (screenshotsButton.hovered ? 1.05 : 1.0)
+                                                Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                                                MaterialSymbol { id: screenshotsIcon; anchors.centerIn: parent; text: "photo_library"; iconSize: (screenshotsButton.useIconShape ? 22 : 26) * Appearance.effectiveScale; color: screenshotsButton.toggled ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0; visible: !(Config.ready && Config.options.dock.monochromeIcons) }
+                                                ColorOverlay { anchors.fill: screenshotsIcon; source: screenshotsIcon; color: Appearance.colors.colOnPrimaryContainer; visible: Config.ready && Config.options.dock.monochromeIcons }
+                                            }
+                                        }
+
+                                        DockButton {
                                             id: launcherButton
                                             readonly property bool useIconShape: Config.ready && Config.options.dock.monochromeIcons && (Config.options.search?.iconShape ?? "Circle") !== "None"
                                             visible: Config.ready && (Config.options.dock.showLauncher ?? true)
