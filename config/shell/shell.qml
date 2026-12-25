@@ -223,7 +223,6 @@ ShellRoot {
         function toggle() { GlobalStates.quickSettingsOpen = !GlobalStates.quickSettingsOpen }
     }
 
-    IpcHandler {
     Recents {}
     BackGesture {}
 
