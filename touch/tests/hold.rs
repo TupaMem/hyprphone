@@ -111,10 +111,8 @@ fn the_socket() {
     w.write_all(b"locked 0\npanel 0\nback 0\n").unwrap();
     e.serve();
     swipe_up(&mut e, 6.0);
-    assert_eq!((line(&mut r), line(&mut r)), ("nav ready 1".into(), "pull 1.0000 0.9684".into()));
-    while !last.starts_with("release") {
-        last = line(&mut r);
-    }
+    // on the empty desktop the bottom edge moves nothing of the shell's
+    assert_eq!(line(&mut r), "nav ready 1");
 
     // a pull from the status bar: a shade follows it, and its lift says how fast
     e.down(0, 1300.0, 40.0, 7.0);

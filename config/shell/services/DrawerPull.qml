@@ -7,7 +7,8 @@ import "."
 
 // hyprphone: a finger that something of the shell follows, streamed by touch-shell
 // (TouchStream). One pull at a time:
-//   pull  up on an empty desktop: the app drawer (Launcher.qml)
+//   pull  up on an empty desktop, above the bottom edge: the app drawer (Launcher.qml);
+//         the desktop itself says so (deskUp)
 //   top   down from the status bar: the shades (widgets/phone/TopSheet.qml)
 // What follows it decides on release by the finger's speed and position, as in Android.
 Singleton {
@@ -32,6 +33,11 @@ Singleton {
         root.startY = startY;
         root.fingerY = y;
         root.kind = "top";
+    }
+    function deskUp(startY: real, y: real): void {
+        root.startY = startY;
+        root.fingerY = y;
+        root.kind = "pull";
     }
     // speed in screens per second, up is positive, as touch-shell says it
     function deskRelease(speed: real): void { root.end(root.fingerY, speed); }

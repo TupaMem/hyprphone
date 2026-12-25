@@ -152,10 +152,12 @@ Variants {
             property bool isDragging: false
             Speedometer { id: downSpeed }
             property bool pulling: false
+            property bool rising: false
             function letGo(): void {
                 isDragging = false;
-                if (!pulling) return;
+                if (!pulling && !rising) return;
                 pulling = false;
+                rising = false;
                 DrawerPull.deskRelease(-downSpeed.speed() / PhoneConfig.screenHeight);
             }
             
@@ -176,8 +178,12 @@ Variants {
                 if (isDragging) {
                     let deltaY = startY - mouse.y;
                     downSpeed.add(mouse.y);
-                    // Swipe Up -> App Launcher
-                    if (deltaY > 100) {
+                    // Swipe Up -> App Launcher, on a phone with the finger
+                    if (PhoneConfig.enabled && !pulling && (rising || deltaY > 10 && deltaY > Math.abs(mouse.x - startX))) {
+                        rising = true;
+                        DrawerPull.deskUp(startY / PhoneConfig.screenHeight, mouse.y / PhoneConfig.screenHeight);
+                    }
+                    else if (!PhoneConfig.enabled && deltaY > 100) {
                         isDragging = false;
                         GlobalStates.launcherOpen = true;
                     }

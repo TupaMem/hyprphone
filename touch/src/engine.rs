@@ -26,7 +26,7 @@
 //!   panel     a panel is open over the desktop: a swipe up closes it instead of going home
 //!   locked    the lock screen: no gestures at all
 //!   flight    a card is on its way home: a swipe from the bottom edge catches it, where on
-//!             an empty desktop it would pull the drawer
+//!             an empty desktop it would otherwise wait for a rest
 //! From hyprphone-screen: `hold`, no touches until it hangs up; `touches`, it hears
 //! `touched` when a finger lands.
 use std::collections::BTreeSet;
@@ -93,8 +93,8 @@ enum Swipe {
     None,
     /// Home, Recents, neighbours.
     Nav { from_home: bool },
-    /// The shell's app drawer follows the finger; `y0`: where it landed, of the height.
-    Drawer { y0: f64 },
+    /// On an empty desktop: nothing moves until a rest asks for Recents.
+    Waiting,
     /// Over an open panel of the shell: up closes it.
     Panel,
     /// On an empty desktop with no shell: TS_DRAWER at the lift.
@@ -258,10 +258,11 @@ impl Engine {
             Event::HomeReady(on) => self.stream.send(&format!("nav ready {}", u8::from(on))),
             Event::HomeStart { side } => {
                 let from_home = self.watch.now().is_none_or(|d| d.is_home());
+                // a card on its way home is caught at once, though the desktop is empty already
                 self.swipe = match (from_home && !side && !self.stream.shell_says("flight"), self.stream.listening()) {
                     _ if self.stream.shell_says("panel") => Swipe::Panel,
                     (false, _) => Swipe::Nav { from_home },
-                    (true, true) => Swipe::Drawer { y0: 1.0 },
+                    (true, true) => Swipe::Waiting,
                     (true, false) => Swipe::Unheard,
                 };
                 if let Swipe::Nav { .. } = self.swipe {
@@ -271,10 +272,8 @@ impl Engine {
             }
             Event::HomeMove { dx, up } => {
                 self.last = (dx, up);
-                match self.swipe {
-                    Swipe::Nav { .. } => self.stream.send(&format!("nav move {dx:.4} {up:.4}")),
-                    Swipe::Drawer { y0 } => self.stream.send(&format!("pull {y0:.4} {:.4}", y0 - up * self.s_h)),
-                    _ => {}
+                if let Swipe::Nav { .. } = self.swipe {
+                    self.stream.send(&format!("nav move {dx:.4} {up:.4}"));
                 }
             }
             Event::HomePause(on) => self.pause(on),
@@ -304,15 +303,14 @@ impl Engine {
         }
     }
 
-    /// A rest during the swipe. From an empty desktop too: there the drawer has been
-    /// following, and Recents takes over, as in Android's launchers.
+    /// A rest during the swipe. From an empty desktop only this brings Recents in; the app
+    /// drawer is pulled from above the bottom edge (the shell's desktop).
     fn pause(&mut self, on: bool) {
-        if let Swipe::Drawer { .. } = self.swipe {
+        if let Swipe::Waiting = self.swipe {
             let apps = self.watch.now().is_some_and(|d| d.parked || !d.occupied.is_empty());
             if !on || !apps {
                 return;
             }
-            self.stream.send("cancel");
             self.stream.send("nav start 1 0");
             self.stream.send(&format!("nav move {:.4} {:.4}", self.last.0, self.last.1));
             self.swipe = Swipe::Nav { from_home: true };
@@ -335,9 +333,6 @@ impl Engine {
                 }
                 self.stream.send(&format!("nav end {word} {} {vx:.3} {vy:.3}", desktop.unwrap_or(desk.active)));
                 eprintln!("touch-shell: bottom swipe ended: {word}");
-            }
-            Swipe::Drawer { y0 } => {
-                self.stream.send(&format!("release {:.4} {:.3}", y0 - self.last.1 * self.s_h, vy * self.s_h));
             }
             Swipe::Panel if matches!(end, End::Home | End::Recents) => self.stream.send("panels close"),
             Swipe::Unheard if matches!(end, End::Home | End::Recents) => {
