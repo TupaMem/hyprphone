@@ -8,6 +8,7 @@ ChoiceRow {
     title: I18nService.tr("Turn the screen off after")
     note: PhoneControls.reason("sleep")
     choices: [
+        { value: 15, text: I18nService.tr("%1 s").arg(15) },
         { value: 30, text: I18nService.tr("%1 s").arg(30) },
         { value: 60, text: I18nService.tr("%1 min").arg(1) },
         { value: 120, text: I18nService.tr("%1 min").arg(2) },
