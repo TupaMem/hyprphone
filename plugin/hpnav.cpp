@@ -40,8 +40,9 @@ static void onStage(Event::SRenderStageEvent e) {
     if (addresses.empty() || !e.context || !e.monitor || (e.stage != RENDER_PRE_WINDOW && e.stage != RENDER_POST_WINDOW))
         return;
     auto& ctx = e.context->get();
-    // the cards' own pictures of the windows stay whole
-    if (ctx.m_renderingCapture || ctx.m_renderingSnapshot)
+    // Only the screen is moved: the cards' own pictures of the windows stay whole (a window's
+    // capture is told only by its mode, m_renderingCapture is for workspaces).
+    if (ctx.m_mode != Render::RENDER_MODE_NORMAL || ctx.m_renderingCapture || ctx.m_renderingSnapshot)
         return;
     const auto window = ctx.m_data.currentWindow.lock();
     if (!window || addresses.find(std::format("0x{:x} ", reinterpret_cast<uintptr_t>(window.get()))) == std::string::npos)
