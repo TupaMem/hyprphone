@@ -13,6 +13,7 @@
 //! TS_DRAWER, TS_RESCUE, TS_QUICK_SETTINGS (shell commands), TS_SCALE (window pixels per raw
 //! touch unit, default 1), TS_WATCH=1 (never take the touchscreen).
 //! `touch-shell --replay FILE` plays recorded touches instead of the touchscreen.
+use std::os::unix::net::UnixDatagram;
 use std::env;
 use std::io;
 use std::os::fd::{AsRawFd, RawFd};
@@ -58,6 +59,8 @@ struct Screen {
     slots: Vec<Slot>,
     cur: usize,
     keys: Vec<InputEvent>,
+    touching: bool,
+    hint: UnixDatagram,
 }
 
 impl Screen {
@@ -72,7 +75,9 @@ impl Screen {
                 .ok()
         };
         let slots = vec![Slot::default(); SLOTS];
-        Ok(Screen { dev, copy, grabbed: false, next_try: Instant::now() + GRAB_RETRY, slots, cur: 0, keys: Vec::new() })
+        let hint = UnixDatagram::unbound()?;
+        hint.set_nonblocking(true)?;
+        Ok(Screen { dev, copy, grabbed: false, next_try: Instant::now() + GRAB_RETRY, slots, cur: 0, keys: Vec::new(), touching: false, hint })
     }
 
     /// Size of one absolute axis in raw device units (all of the engine works in these).
@@ -158,6 +163,17 @@ impl Screen {
                 }
                 _ => {}
             }
+        }
+    }
+
+    /// Tells eidolon-boost, which cannot read a grabbed touchscreen, to hold the GPU clock:
+    /// while a finger is down and a second more. Without that service nothing happens.
+    fn boost(&mut self) {
+        let down = self.slots.iter().any(|s| s.down);
+        if down != self.touching {
+            self.touching = down;
+            let ms: &[u8] = if down { b"30000" } else { b"1000" };
+            let _ = self.hint.send_to(ms, "/run/eidolon-boost.sock");
         }
     }
 
@@ -291,6 +307,7 @@ fn main() -> io::Result<()> {
         engine.serve();
         screen.read(&mut engine, now())?;
         engine.tick(now());
+        screen.boost();
         screen.pass_on(&mut engine);
         screen.try_grab();
         engine.stream.set_owner(screen.grabbed);
