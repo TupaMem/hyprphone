@@ -18,6 +18,14 @@ PanelWindow {
     property string name
     // a swipe up anywhere on the sheet puts it away, not only on its handle
     property bool swipeAnywhere: false
+    // ... except where it starts on something that scrolls: the swipe is that list's
+    property bool onList: false
+    function scrolls(item: Item, at: point): bool {
+        const p = item.mapFromItem(null, at.x, at.y);
+        if (!item.visible || item.clip && !item.contains(p)) return false;
+        if (item.contentY !== undefined && item.contentHeight > item.height + 1 && item.contains(p)) return true;
+        return item.children.some(c => root.scrolls(c, at));
+    }
     property bool open: false
     // what the content wants; it gets at most `roomHeight`
     property real contentHeight: 0
@@ -149,8 +157,17 @@ PanelWindow {
             color: parent.color
         }
 
+        // passive, and on top: below the content it would hear nothing of a press
+        Item {
+            anchors.fill: parent
+            z: 1
+            PointHandler {
+                enabled: root.swipeAnywhere
+                onActiveChanged: if (active) root.onList = root.scrolls(body, point.scenePosition)
+            }
+        }
         DragHandler {
-            enabled: root.swipeAnywhere && root.open
+            enabled: root.swipeAnywhere && root.open && !root.onList
             target: null
             xAxis.enabled: false
             onActiveChanged: {
