@@ -175,6 +175,7 @@ shot() {
 case "${1:-}" in
     setup) setup ;;
     start) start ;;
+    mounts | deploy) "$1" ;; # for nav.sh
     shot) shift; shot "$@" ;;
     ipc) shift; ipc "$@" ;;
     run) shift; in_root "$@" ;;

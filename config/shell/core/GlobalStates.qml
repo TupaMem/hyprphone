@@ -82,7 +82,6 @@ Singleton {
         bluetoothDetailsTarget = null;
     }
     property bool overviewOpen: false
-    property bool recentsOpen: false
     property bool datePickerOpen: false
     property string datePickerCurrentDate: ""
     property var datePickerOnSelected: null
@@ -301,7 +300,7 @@ Singleton {
 
     // what closeAllPanels closes
     readonly property bool anyPanelOpen: notificationCenterOpen || quickSettingsOpen || launcherOpen || dashboardOpen
-        || sessionOpen || overviewOpen || recentsOpen || mediaNotchOpen
+        || sessionOpen || overviewOpen || mediaNotchOpen
         || trayOverflowOpen || accentPickerOpen || wallpaperSelectorOpen
 
     function closeAllPanels() {
@@ -311,7 +310,6 @@ Singleton {
         dashboardOpen = false
         sessionOpen = false
         overviewOpen = false
-        recentsOpen = false
         mediaNotchOpen = false
         trayOverflowOpen = false
         accentPickerOpen = false
@@ -347,8 +345,8 @@ Singleton {
                 # Pull it here! Get current workspace name
                 CUR_WS=$(hyprctl activeworkspace -j | jq -r .name)
                 
-                # Move window to current workspace silently
-                ${moveCmd}
+                # Move window to current workspace silently (on the phone it keeps its own desktop)
+                ${PhoneConfig.enabled ? "" : moveCmd}
                 
                 # Micro-delay to let Hyprland update internal state, then focus
                 sleep 0.05
@@ -385,8 +383,8 @@ Singleton {
                 # Pull it here! Get current workspace name
                 CUR_WS=$(hyprctl activeworkspace -j | jq -r .name)
                 
-                # Move window to current workspace silently
-                ${moveCmd}
+                # Move window to current workspace silently (on the phone it keeps its own desktop)
+                ${PhoneConfig.enabled ? "" : moveCmd}
                 
                 # Micro-delay
                 sleep 0.05

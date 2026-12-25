@@ -1,0 +1,12 @@
+# In Recents, opened over desktop 3: sideways to the next card, a long press on it. Its
+# window comes to stand beside those of desktop 3.
+size 1440 3168
+sleep 500
+down 0 500 1500
+drag 0 1100 1500 180
+up 0
+sleep 900
+down 0 720 1500
+sleep 1100
+up 0
+sleep 1500

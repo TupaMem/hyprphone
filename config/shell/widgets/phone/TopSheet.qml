@@ -23,10 +23,12 @@ PanelWindow {
 
     signal dismissed()
 
-    // hyprphone: the finger on the status bar pulls its half's sheet down (DrawerPull)
+    // hyprphone: the finger on the status bar pulls its half's sheet down (DrawerPull);
+    // not the calendar or the wallpapers, which are sheets too
+    property bool pullable: false
     property bool rightHalf: false
     signal pulledOpen()
-    readonly property bool dragging: DrawerPull.kind === "top" && !open && (DrawerPull.side > 0.5) === rightHalf
+    readonly property bool dragging: pullable && DrawerPull.kind === "top" && !open && (DrawerPull.side > 0.5) === rightHalf
     function follow(): real {
         return Math.max(-sheet.height, Math.min(0, DrawerPull.fingerY * PhoneConfig.screenHeight - sheet.height));
     }

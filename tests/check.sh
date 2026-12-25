@@ -30,6 +30,13 @@ for f in \
     config/hypr/hyprland.lua \
     config/hypr/nandoroid/phone.lua \
     config/hypr/nandoroid/gestures.lua \
+    config/hypr/nandoroid/desktops.lua \
+    config/shell/services/TouchStream.qml \
+    config/shell/services/NavGesture.qml \
+    config/shell/services/BackNavigation.qml \
+    config/shell/panels/Recents/Recents.qml \
+    config/shell/panels/Gestures/BackArrow.qml \
+    touch/data/back.json \
     config/hypr/nandoroid/nandoroid.lua \
     touch/Cargo.toml \
     touch/src/bin/hyprphone_kbd.rs \
@@ -91,7 +98,8 @@ grep -q 'OnScreenKeyboard.show()' "$REPO/config/shell/panels/Launcher/LauncherSe
 grep -q 'OnScreenKeyboard.touchedRecently' "$REPO/config/shell/services/GlobalFocusGrab.qml"
 grep -q 'hyprphone-rescue' "$REPO/install.sh"
 grep -q 'release = true' "$REPO/config/hypr/nandoroid/nandoroid.lua"
-grep -q 'hyprphone-touch.sock' "$REPO/touch/src/main.rs"
+grep -q 'hyprphone-touch.sock' "$REPO/touch/src/stream.rs"
+grep -q 'hyprphone-touch.sock' "$REPO/config/shell/services/TouchStream.qml"
 sh -n "$REPO/scripts/hyprphone-kbd-report.sh"
 sh -n "$REPO/scripts/hyprphone-osk.sh"
 grep -q 'Conflicts=hyprphone-kbd.service' "$REPO/config/systemd/hyprphone-osk@.service"
@@ -103,9 +111,8 @@ grep -q 'IME_RETRY' "$REPO/touch/src/bin/hyprphone_kbd.rs"
 grep -q 'singleton DrawerPull' "$REPO/config/shell/services/qmldir"
 grep -q 'DrawerPull.active' "$REPO/config/shell/panels/Launcher/Launcher.qml"
 # the shell retries while touch-shell is not there yet (it starts after the shell at login)
-grep -q 'running: !sock.connected' "$REPO/config/shell/services/DrawerPull.qml"
+grep -q 'running: !sock.connected' "$REPO/config/shell/services/TouchStream.qml"
 grep -q 'DrawerPull.startY' "$REPO/config/shell/panels/Launcher/Launcher.qml"
-grep -q 'pull {:.4} {:.4}' "$REPO/touch/src/main.rs"
 grep -q -- '--replay' "$REPO/touch/src/main.rs"
 grep -q 'hyprphone-power' "$REPO/install.sh"
 grep -q 'hyprphone-screen.service' "$REPO/config/hypr/nandoroid/nandoroid.lua"
@@ -113,6 +120,28 @@ grep -q 'install -Dm755 "$REPO_DIR/touch/target/release/hyprphone-screen"' "$REP
 # the panel does not come back from DPMS off (see hyprphone_screen.rs): nothing here may use it
 ! grep -rqE 'dpms|dsp\.dpms' "$REPO/config/hypr" "$REPO/scripts"
 echo "ok:   keyboard, rescue picker and power-button hold wired"
+
+# Gestures have one owner: every word touch-shell says is heard by the shell, and nothing
+# else in the Hyprland config answers a touch.
+for s in TouchStream NavGesture BackNavigation; do grep -q "singleton $s " "$REPO/config/shell/services/qmldir"; done
+for w in nav recents panels back pull release cancel hello; do
+    grep -q "\"$w\|($w\|\"$w " "$REPO/touch/src/engine.rs" "$REPO/touch/src/stream.rs" || { echo "FAIL: touch-shell never says $w"; fail=1; }
+    grep -qE "\"$w\"" "$REPO"/config/shell/services/{TouchStream,NavGesture,BackNavigation,DrawerPull}.qml || { echo "FAIL: the shell does not hear $w"; fail=1; }
+done
+! grep -rqE 'hyprgrass\.(bind|gesture)\(' "$REPO/config/hypr"
+grep -q 'require("nandoroid/desktops")' "$REPO/config/hypr/nandoroid/gestures.lua"
+grep -q 'ipc call recents toggle' "$REPO/config/systemd/hyprphone-touch.service"
+grep -q 'target: "recents"' "$REPO/config/shell/shell.qml"
+grep -q 'property string newApps: "desktop"' "$REPO/config/shell/core/Config.qml"
+grep -q '60-hyprphone-uinput.rules' "$REPO/install.sh"
+jq -e '.apps | length > 0' "$REPO/touch/data/back.json" >/dev/null
+echo "ok:   navigation wired"
+
+# Where new windows go
+for lua in lua5.4 lua luajit; do
+    command -v "$lua" >/dev/null 2>&1 || continue
+    check "$lua" "$REPO/tests/lua/desktops_test.lua" && break
+done
 
 # Updater and dependency check
 [ -x "$REPO/update.sh" ] && bash -n "$REPO/update.sh"
@@ -127,13 +156,13 @@ echo "ok:   updater, dependency check"
 # Hyprland 0.55+ removed these; keep them from creeping back in.
 ! grep -rq 'workspace_swipe' "$REPO/config/hypr"
 ! grep -rq 'vfr' "$REPO/config/hypr"
-grep -q 'bottom: edge !== "bottom"' "$REPO/config/shell/panels/Gestures/EdgeStrip.qml"
 echo "ok:   no removed Hyprland options"
 
 # Syntax-parse QML files whose imports are not needed (qmlformat ignores imports).
 # qmllint exits 255 on unresolved Quickshell imports, so use qmlformat.
 if command -v qmlformat >/dev/null 2>&1; then
-    for f in panels/Gestures/EdgeStrip.qml panels/Gestures/EdgeGestures.qml \
+    for f in panels/Gestures/EdgeStrip.qml panels/Gestures/EdgeGestures.qml panels/Gestures/BackArrow.qml \
+             panels/Recents/Recents.qml panels/Recents/RecentsCard.qml panels/Recents/WindowPicture.qml panels/Recents/Spring.qml \
              panels/Launcher/Launcher.qml panels/Launcher/LauncherContent.qml \
              panels/QuickSettings/QuickSettingsPanel.qml \
              panels/NotificationCenter/NotificationCenterPanel.qml shell.qml \
@@ -157,7 +186,7 @@ if command -v qmlformat >/dev/null 2>&1; then
     done
     # qmlformat chokes on pragma Singleton/ComponentBehavior; strip pragmas to parse.
     TMPQ="$(mktemp --suffix=.qml)"
-    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml services/DrawerPull.qml services/PhoneControls.qml services/QuickToggles.qml services/AutoRotate.qml services/Screenshot.qml core/Appearance.qml; do
+    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml services/DrawerPull.qml services/PhoneControls.qml services/QuickToggles.qml services/AutoRotate.qml services/Screenshot.qml core/Appearance.qml services/TouchStream.qml services/NavGesture.qml services/BackNavigation.qml; do
         grep -v '^pragma ' "$REPO/config/shell/$f" > "$TMPQ"
         qmlformat "$TMPQ" >/dev/null
     done

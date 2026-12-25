@@ -245,23 +245,29 @@ install_google_sans() {
     fi
 }
 
-install_hyprgrass() {
-    if [ "$DRY_RUN" != "1" ] && ! command -v hyprpm >/dev/null 2>&1; then
-        warn "hyprpm not found; skipping hyprgrass (edge/3-finger gestures fall back to QML strips + native workspace swipe)"
+# touch-shell gives apps their touches through a virtual touchscreen (/dev/uinput). The rule
+# lets the input group open it; the module line loads it at boot where it is not built in.
+UINPUT_RULE=/etc/udev/rules.d/60-hyprphone-uinput.rules
+setup_uinput() {
+    local as_root=""
+    [ "$(id -u)" = 0 ] || as_root="${SUDO:+sudo -n}"
+    if [ "$(id -u)" != 0 ] && [ -z "$as_root" ]; then
+        warn "no root access: $UINPUT_RULE not written; gestures work, but apps see their touches too"
         return 0
     fi
-    install_pkgs glm meson ninja || true
     if [ "$DRY_RUN" = "1" ]; then
-        echo "${C_DIM}  [dry-run] hyprpm add https://github.com/horriblename/hyprgrass && hyprpm enable hyprgrass && hyprpm reload -n${C_RST}"
+        echo "${C_DIM}  [dry-run] write $UINPUT_RULE and /etc/modules-load.d/hyprphone.conf${C_RST}"
         return 0
     fi
-    if ! hyprpm list 2>/dev/null | grep -q hyprgrass; then
-        hyprpm add https://github.com/horriblename/hyprgrass >/dev/null 2>&1 \
-            || { warn "hyprpm add hyprgrass failed (build deps or network); install manually later"; return 0; }
+    if printf '%s\n' 'KERNEL=="uinput", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"' | $as_root tee "$UINPUT_RULE" >/dev/null 2>&1 \
+        && echo uinput | $as_root tee /etc/modules-load.d/hyprphone.conf >/dev/null 2>&1; then
+        $as_root modprobe uinput 2>/dev/null || true
+        $as_root udevadm control --reload 2>/dev/null || true
+        $as_root udevadm trigger --name-match=uinput 2>/dev/null || true
+        ok "/dev/uinput is open to the input group ($UINPUT_RULE)"
+    else
+        warn "could not write $UINPUT_RULE; gestures work, but apps see their touches too"
     fi
-    hyprpm enable hyprgrass >/dev/null 2>&1 || true
-    hyprpm reload -n >/dev/null 2>&1 || warn "hyprpm reload failed; run 'hyprpm reload -n' inside Hyprland"
-    ok "hyprgrass enabled via hyprpm"
 }
 
 # ── Uninstall ────────────────────────────────────────────────────────────────
@@ -325,6 +331,11 @@ do_uninstall() {
         run $SUDO rm -f "$autologin"
         run $SUDO systemctl daemon-reload || true
         ok "removed tty1 autologin drop-in"
+    fi
+
+    if [ -f "$UINPUT_RULE" ]; then
+        run $SUDO rm -f "$UINPUT_RULE" /etc/modules-load.d/hyprphone.conf
+        ok "removed $UINPUT_RULE"
     fi
 
     if [ "$PURGE" = "1" ] && [ -e "$HOME/.config/nandoroid" ]; then
@@ -402,9 +413,6 @@ else
         install_pkgs "${FULL_PKGS[@]}"
         install_google_sans
     fi
-
-    info "Installing hyprgrass (touchscreen gestures for Hyprland)"
-    install_hyprgrass
 fi
 
 # 2. Shell ────────────────────────────────────────────────────────────────────
@@ -500,6 +508,7 @@ elif command -v cargo >/dev/null 2>&1 || [ "$DRY_RUN" = "1" ]; then
     else
         warn "could not add $USER to the input group: run 'sudo usermod -aG input $USER' and reboot, or touch gestures stay off"
     fi
+    setup_uinput
     ok "touch-shell, hyprphone-kbd, hyprphone-rescue, hyprphone-screen -> ~/.local/bin (user services hyprphone-*.service)"
 else
     warn "cargo not found, so the on-screen keyboard (hyprphone-kbd), touch gestures (touch-shell), the rescue picker and screen off (hyprphone-screen) were NOT installed"
@@ -688,7 +697,7 @@ echo "  shell:     ~/.config/quickshell/nandoroid (start: quickshell -c nandoroi
 if [ "$SHELL_ONLY" != "1" ]; then
     echo "  hyprland:  ~/.config/hypr/nandoroid (+ hyprland.lua)"
     echo "  monitor:   scale $SCALE (edit scale in ~/.config/hypr/nandoroid/phone.lua if needed)"
-    echo "  gestures:  edge left/right = Back, up from the bottom = app drawer, down from the top = notifications, bottom corner diagonal = recents (touch-shell)"
+    echo "  gestures:  edge left/right = Back, up from the bottom = home, up and hold = recents, along the bottom = next app, down from the top = notifications (touch-shell)"
     echo "  power key: short press = screen off/on, 2.5 s hold = power menu (hyprphone-screen)"
     echo "  rescue:    hold both bottom corners for a second (or SUPER+Escape) for the app picker that works without the shell"
 fi

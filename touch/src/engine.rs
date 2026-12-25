@@ -1,0 +1,475 @@
+//! From router events to what happens: lines for the shell, desktops switched in Hyprland,
+//! keys and commands. The same for the touchscreen and for recorded touches.
+//!
+//! Lines to the shell (lengths in shorter screen sides, speeds in sides per second):
+//!   hello owner|watch              touch-shell holds the touchscreen, or only reads along
+//!   nav ready 0|1                  a finger is on the bottom edge: get the pictures ready
+//!   nav start HOME SIDE            it became a swipe; HOME 1: from an empty desktop,
+//!                                  SIDE 1: along the edge
+//!   nav move DX UP                 where it is, from where it landed
+//!   nav pause 0|1                  resting: lifting now shows Recents
+//!   nav end home|recents|cancel|switch DESKTOP VX VY
+//!                                  lifted; for home and switch, Hyprland is already
+//!                                  told to go to DESKTOP
+//!   recents toggle                 the corner's diagonal
+//!   back start left|right Y keyboard|shell|app
+//!   back move PULLED Y             Y as a fraction of the height
+//!   back armed 0|1                 past the threshold: lifting now goes back
+//!   back end 0|1                   lifted; 1 with `shell`: the shell goes back
+//!   pull Y0 Y                      the app drawer follows the finger (fractions of the
+//!                                  height)
+//!   top X0 Y0 Y                    down from the status bar: the shades (X0 of the width)
+//!   release Y V, cancel            the end of either (V heights/s, up)
+//!   panels close                   a swipe up from the bottom edge over an open panel
+//! From the shell, `WORD 1` when it begins and `WORD 0` when it ends:
+//!   back      it has something open that Back closes
+//!   panel     a panel is open over the desktop: a swipe up closes it instead of going home
+//!   locked    the lock screen: no gestures at all
+//! From hyprphone-screen: `hold`, no touches until it hangs up; `touches`, it hears
+//! `touched` when a finger lands.
+use std::collections::BTreeSet;
+use std::env;
+use std::process::Command;
+use std::sync::mpsc;
+use std::thread;
+
+use crate::actions::{Action, Commands, Mapper};
+use crate::back::{self, Answer, Rules};
+use crate::desktop::{Desktop, Watch};
+use crate::gestures::{Gesture, Kind};
+use crate::haptics::Haptics;
+use crate::hypr;
+use crate::nav::End;
+use crate::router::{Event, Router, Scene, Touch};
+use crate::stream::Stream;
+
+/// One logical px of the 480 px wide screen the lengths are given for.
+const PX: f64 = 1.0 / 480.0;
+
+/// Runs commands and dispatches in order on a thread of its own: Hyprland or a slow program
+/// never holds up a finger.
+struct Runner(mpsc::Sender<Action>);
+
+impl Runner {
+    fn start() -> Self {
+        let (tx, rx) = mpsc::channel::<Action>();
+        thread::spawn(move || {
+            let mut lua = None;
+            for action in rx {
+                match action {
+                    Action::Dispatch(cmd) => {
+                        let lua = *lua.get_or_insert_with(hypr::uses_lua);
+                        if let Err(e) = hypr::dispatch(&cmd, lua) {
+                            eprintln!("touch-shell: {cmd}: {e}");
+                        }
+                    }
+                    Action::Spawn(cmd) => spawn(Command::new("sh").args(["-c", &cmd]), &cmd),
+                    Action::Key(key) => spawn(Command::new("wtype").args(back::wtype_args(&key)), &key),
+                }
+            }
+        });
+        Runner(tx)
+    }
+
+    fn run(&self, action: Action) {
+        let _ = self.0.send(action);
+    }
+}
+
+fn spawn(cmd: &mut Command, name: &str) {
+    match cmd.spawn() {
+        // waited for on a thread, so finished children are not left as zombies
+        Ok(mut child) => {
+            thread::spawn(move || child.wait());
+        }
+        Err(e) => eprintln!("touch-shell: {name}: {e}"),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Swipe {
+    None,
+    /// Home, Recents, neighbours.
+    Nav { from_home: bool },
+    /// The shell's app drawer follows the finger; `y0`: where it landed, of the height.
+    Drawer { y0: f64 },
+    /// Over an open panel of the shell: up closes it.
+    Panel,
+    /// On an empty desktop with no shell: TS_DRAWER at the lift.
+    Unheard,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+enum BackTo {
+    Keyboard,
+    Shell,
+    App(Option<String>),
+}
+
+pub struct Engine {
+    router: Router,
+    pub stream: Stream,
+    mapper: Mapper,
+    drawer_cmd: Option<String>,
+    recents_cmd: Option<String>,
+    runner: Runner,
+    watch: Watch,
+    rules: Rules,
+    haptics: Haptics,
+    /// Shorter side / height: from nav's lengths to fractions of the height.
+    s_h: f64,
+    height: f64,
+    swipe: Swipe,
+    last: (f64, f64),
+    middle: bool,
+    top: bool,
+    /// The shades followed the finger, so its lift is not also a command.
+    top_done: bool,
+    back_to: BackTo,
+    dark: bool,
+    /// Fingers that landed in the dark, or were down when it came.
+    ignored: BTreeSet<usize>,
+    down: BTreeSet<usize>,
+}
+
+impl Engine {
+    pub fn new(w: f64, h: f64, cmds: Commands, scale: f64, watch: Watch) -> Self {
+        Engine {
+            router: Router::new(w, h),
+            stream: Stream::open(),
+            drawer_cmd: cmds.drawer.clone(),
+            recents_cmd: cmds.recents.clone(),
+            mapper: Mapper::new(cmds, scale),
+            runner: Runner::start(),
+            watch,
+            rules: Rules::load(),
+            haptics: Haptics::open(),
+            s_h: w.min(h) / h,
+            height: h,
+            swipe: Swipe::None,
+            last: (0.0, 0.0),
+            middle: false,
+            top: false,
+            top_done: false,
+            back_to: BackTo::App(None),
+            dark: false,
+            ignored: BTreeSet::new(),
+            down: BTreeSet::new(),
+        }
+    }
+
+    /// What the app under the fingers gets, since the last call.
+    pub fn take_touches(&mut self) -> Vec<Touch> {
+        std::mem::take(&mut self.router.touches)
+    }
+
+    pub fn down(&mut self, id: usize, x: f64, y: f64, t: f64) {
+        self.down.insert(id);
+        if self.dark {
+            self.ignored.insert(id);
+            return;
+        }
+        self.stream.touched();
+        let first = self.down.len() == 1;
+        let keyboard = Keyboard::read();
+        keyboard.note_touch(y / self.height);
+        let none = Scene { keyboard: keyboard.visible, bottom: false, back_left: 0.0, back_right: 0.0 };
+        let scene = if first && !self.stream.shell_says("locked") { self.scene(&keyboard) } else { none };
+        self.router.down(id, x, y, t, &scene);
+        self.react();
+    }
+
+    pub fn motion(&mut self, id: usize, x: f64, y: f64, t: f64) {
+        if !self.ignored.contains(&id) {
+            self.router.motion(id, x, y, t);
+            self.react();
+        }
+    }
+
+    pub fn up(&mut self, id: usize, t: f64) {
+        self.down.remove(&id);
+        if !self.ignored.remove(&id) {
+            self.router.up(id, t);
+            self.react();
+        }
+    }
+
+    pub fn tick(&mut self, t: f64) {
+        self.router.tick(t);
+        self.react();
+    }
+
+    pub fn deadline(&self, t: f64) -> Option<f64> {
+        self.router.deadline(t)
+    }
+
+    /// Clients of the socket: the shell, and hyprphone-screen while the screen is off.
+    pub fn serve(&mut self) {
+        self.stream.serve();
+        let dark = self.stream.held();
+        if dark && !self.dark {
+            self.router.abandon();
+            self.react();
+            self.ignored = self.down.clone();
+            // every finger forgotten here; `ignored` waits for them to lift
+            let touches = self.take_touches();
+            self.router = Router::new(self.height * self.s_h, self.height);
+            self.router.touches = touches;
+        }
+        self.dark = dark;
+    }
+
+    /// The Back strips for what is in front now, and who Back would go to.
+    fn scene(&mut self, keyboard: &Keyboard) -> Scene {
+        let desk = self.watch.now().unwrap_or_default();
+        let strip = self.rules.strip * PX;
+        let (to, left, right) = if keyboard.visible {
+            (BackTo::Keyboard, true, true)
+        } else if self.stream.shell_says("back") {
+            (BackTo::Shell, true, true)
+        } else if desk.app.is_empty() {
+            (BackTo::App(None), false, false) // the home screen: nothing to go back from
+        } else {
+            let rule = self.rules.for_app(&desk.app);
+            let to = match &rule.answer {
+                Answer::Key(k) => BackTo::App(Some(k.clone())),
+                Answer::Nothing => BackTo::App(None),
+            };
+            (to, rule.left, rule.right)
+        };
+        self.back_to = to;
+        let width = |on: bool| if on { strip } else { 0.0 };
+        Scene { keyboard: keyboard.visible, bottom: true, back_left: width(left), back_right: width(right) }
+    }
+
+    fn react(&mut self) {
+        let locked = self.stream.shell_says("locked");
+        for e in std::mem::take(&mut self.router.events) {
+            if !locked {
+                self.react_one(e);
+            }
+        }
+    }
+
+    fn react_one(&mut self, e: Event) {
+        match e {
+            Event::HomeReady(on) => self.stream.send(&format!("nav ready {}", u8::from(on))),
+            Event::HomeStart { side } => {
+                let from_home = self.watch.now().is_none_or(|d| d.is_home());
+                self.swipe = match (from_home && !side, self.stream.listening()) {
+                    _ if self.stream.shell_says("panel") => Swipe::Panel,
+                    (false, _) => Swipe::Nav { from_home },
+                    (true, true) => Swipe::Drawer { y0: 1.0 },
+                    (true, false) => Swipe::Unheard,
+                };
+                if let Swipe::Nav { .. } = self.swipe {
+                    self.stream.send(&format!("nav start {} {}", u8::from(from_home), u8::from(side)));
+                }
+                eprintln!("touch-shell: bottom swipe: {:?}", self.swipe);
+            }
+            Event::HomeMove { dx, up } => {
+                self.last = (dx, up);
+                match self.swipe {
+                    Swipe::Nav { .. } => self.stream.send(&format!("nav move {dx:.4} {up:.4}")),
+                    Swipe::Drawer { y0 } => self.stream.send(&format!("pull {y0:.4} {:.4}", y0 - up * self.s_h)),
+                    _ => {}
+                }
+            }
+            Event::HomePause(on) => self.pause(on),
+            Event::HomeEnd { end, vx, vy } => self.home_end(end, vx, vy),
+            Event::BackStart { left, y } => {
+                let to = match self.back_to {
+                    BackTo::Keyboard => "keyboard",
+                    BackTo::Shell => "shell",
+                    BackTo::App(_) => "app",
+                };
+                self.stream.send(&format!("back start {} {y:.4} {to}", if left { "left" } else { "right" }));
+            }
+            Event::BackMove { pulled, y } => self.stream.send(&format!("back move {pulled:.4} {y:.4}")),
+            Event::BackArmed(on) => {
+                if on {
+                    self.haptics.tick();
+                }
+                self.stream.send(&format!("back armed {}", u8::from(on)));
+            }
+            Event::BackEnd { fire } => {
+                self.stream.send(&format!("back end {}", u8::from(fire)));
+                if fire {
+                    self.go_back();
+                }
+            }
+            Event::Gesture(g) => self.gesture(g),
+        }
+    }
+
+    /// A rest during the swipe. From an empty desktop too: there the drawer has been
+    /// following, and Recents takes over, as in Android's launchers.
+    fn pause(&mut self, on: bool) {
+        if let Swipe::Drawer { .. } = self.swipe {
+            let apps = self.watch.now().is_some_and(|d| !d.occupied.is_empty());
+            if !on || !apps {
+                return;
+            }
+            self.stream.send("cancel");
+            self.stream.send("nav start 1 0");
+            self.stream.send(&format!("nav move {:.4} {:.4}", self.last.0, self.last.1));
+            self.swipe = Swipe::Nav { from_home: true };
+        }
+        if let Swipe::Nav { .. } = self.swipe {
+            if on {
+                self.haptics.tick();
+            }
+            self.stream.send(&format!("nav pause {}", u8::from(on)));
+        }
+    }
+
+    fn home_end(&mut self, end: End, vx: f64, vy: f64) {
+        match std::mem::replace(&mut self.swipe, Swipe::None) {
+            Swipe::Nav { from_home } => {
+                let desk = self.watch.now().unwrap_or_default();
+                let (word, desktop) = lead(end, &desk, from_home, self.stream.listening());
+                if let Some(d) = desktop {
+                    self.runner.run(Action::Dispatch(format!("workspace {d}")));
+                }
+                self.stream.send(&format!("nav end {word} {} {vx:.3} {vy:.3}", desktop.unwrap_or(desk.active)));
+                eprintln!("touch-shell: bottom swipe ended: {word}");
+            }
+            Swipe::Drawer { y0 } => {
+                self.stream.send(&format!("release {:.4} {:.3}", y0 - self.last.1 * self.s_h, vy * self.s_h));
+            }
+            Swipe::Panel if matches!(end, End::Home | End::Recents) => self.stream.send("panels close"),
+            Swipe::Unheard if matches!(end, End::Home | End::Recents) => {
+                if let Some(cmd) = &self.drawer_cmd {
+                    self.runner.run(Action::Spawn(cmd.clone()));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn go_back(&mut self) {
+        match self.back_to.clone() {
+            BackTo::Keyboard => {
+                let home = env::var("HOME").unwrap_or_default();
+                self.runner.run(Action::Spawn(format!("exec '{home}/.local/bin/hyprphone-keyboard' hide")));
+            }
+            BackTo::Shell | BackTo::App(None) => {} // the shell heard `back end 1`
+            BackTo::App(Some(key)) => {
+                // after another window closed nothing has the focus, and the key would be lost
+                if let Some(address) = self.watch.now().and_then(|d| d.unfocused) {
+                    self.runner.run(Action::Dispatch(format!("focuswindow address:{address}")));
+                }
+                self.runner.run(Action::Key(key));
+            }
+        }
+    }
+
+    fn gesture(&mut self, g: Gesture) {
+        match g.kind {
+            // the drawer from the middle of an empty desktop
+            Kind::BottomPull => {
+                if !self.middle {
+                    self.middle = self.stream.listening() && self.watch.now().is_none_or(|d| d.is_home());
+                }
+                if self.middle {
+                    self.stream.send(&format!("pull {:.4} {:.4}", g.dx, g.dy));
+                }
+            }
+            Kind::TopPull => {
+                self.top_done = false;
+                self.top = self.top || self.stream.listening();
+                if self.top {
+                    self.stream.send(&format!("top {:.4} {:.4} {:.4}", g.side, g.dx, g.dy));
+                }
+            }
+            Kind::EdgeDownTop if std::mem::take(&mut self.top_done) => {}
+            Kind::BottomPullEnd if self.middle || self.top => {
+                self.top_done = std::mem::take(&mut self.top);
+                self.middle = false;
+                self.stream.send(&format!("release {:.4} {:.3}", g.dy, g.dx));
+            }
+            Kind::BottomPullCancel if self.middle || self.top => {
+                self.middle = false;
+                self.top = false;
+                self.stream.send("cancel");
+            }
+            Kind::CornerLeft | Kind::CornerRight if self.stream.listening() => self.stream.send("recents toggle"),
+            Kind::CornerLeft | Kind::CornerRight => {
+                if let Some(cmd) = &self.recents_cmd {
+                    self.runner.run(Action::Spawn(cmd.clone()));
+                }
+            }
+            _ => {
+                for a in self.mapper.map(&g) {
+                    self.runner.run(a);
+                }
+            }
+        }
+    }
+}
+
+/// The word for the shell, and the desktop to go to.
+fn lead(end: End, desk: &Desktop, from_home: bool, shell: bool) -> (&'static str, Option<i64>) {
+    let neighbour = |right| match desk.neighbour(right) {
+        Some(d) => ("switch", Some(d)),
+        None => ("cancel", None),
+    };
+    match end {
+        End::Next => neighbour(true),
+        End::Prev => neighbour(false),
+        End::Cancel => ("cancel", None),
+        End::Recents if shell => ("recents", None),
+        // from home to home
+        End::Home | End::Recents if from_home => ("home", None),
+        // with no shell there are no Recents: home is the nearest thing
+        End::Home | End::Recents => ("home", Some(desk.home())),
+    }
+}
+
+/// $XDG_RUNTIME_DIR/hyprphone-kbd.visible: `1`, the height, and for squeekboard and Stevia
+/// the keyboard's top edge as a fraction of the screen (hyprphone-osk).
+struct Keyboard {
+    visible: bool,
+    top: Option<f64>,
+}
+
+fn runtime_file(name: &str) -> std::path::PathBuf {
+    std::path::PathBuf::from(env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/tmp".into())).join(name)
+}
+
+impl Keyboard {
+    fn read() -> Self {
+        let text = std::fs::read_to_string(runtime_file("hyprphone-kbd.visible")).unwrap_or_default();
+        let lines: Vec<&str> = text.lines().collect();
+        Keyboard { visible: lines.first() == Some(&"1"), top: lines.get(2).and_then(|l| l.trim().parse().ok()) }
+    }
+
+    /// A finger landing on the keyboard: its time goes to hyprphone-kbd.touch, by which the
+    /// shell tells a key tap from a tap outside its panels (a tap on another program's
+    /// surface ends Hyprland's focus grab). hyprphone-kbd writes the file itself.
+    fn note_touch(&self, y: f64) {
+        if self.visible && self.top.is_some_and(|t| y >= t) {
+            let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+            let _ = std::fs::write(runtime_file("hyprphone-kbd.touch"), format!("{ms}\n"));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn where_a_swipe_leads() {
+        let d = Desktop { active: 2, occupied: vec![1, 2], app: "foot".into(), unfocused: None };
+        assert_eq!(lead(End::Home, &d, false, true), ("home", Some(3)));
+        assert_eq!(lead(End::Recents, &d, false, true), ("recents", None));
+        assert_eq!(lead(End::Prev, &d, false, true), ("switch", Some(1)));
+        assert_eq!(lead(End::Next, &d, false, true), ("cancel", None)); // nothing there
+        // without the shell the gesture still leads home
+        assert_eq!(lead(End::Recents, &d, false, false), ("home", Some(3)));
+        let home = Desktop { active: 3, ..d };
+        assert_eq!(lead(End::Home, &home, true, true), ("home", None));
+        assert_eq!(lead(End::Prev, &home, true, true), ("switch", Some(2)));
+    }
+}

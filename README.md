@@ -7,7 +7,7 @@ Built on [nandoroid-shell](https://github.com/na-ive/nandoroid-shell) (pinned co
 ## Install
 
 ```bash
-./install.sh            # minimal: Hyprland + shell + keyboard + rescue picker + wtype + hyprgrass (best effort)
+./install.sh            # minimal: Hyprland + shell + keyboard + gestures + rescue picker + wtype
 ./install.sh --full     # also utilities, theming packages, JetBrains Mono/Noto CJK, Google Sans Flex
 ./install.sh --dry-run  # print everything, change nothing
 ./install.sh --yes      # fully non-interactive (default when stdin is not a TTY)
@@ -19,35 +19,72 @@ After install: reboot, or run `quickshell -c nandoroid` in an existing Hyprland 
 
 ## Gestures
 
-| Gesture | Action | Source |
-|---|---|---|
-| Swipe from left/right edge inward | Back: an arrow follows the finger and lights up past the threshold; the keyboard hides, an open panel closes, or the app gets Escape (Android apps: Android's Back) | touch-shell + shell |
-| Text field gets focus | Keyboard opens; leaving the field closes it | hyprphone-kbd |
-| Hold both bottom corners for a second | Rescue app picker (works without the shell) | touch-shell → hyprphone-rescue |
-| Swipe up from the bottom edge | The app follows the finger; a flick goes home: all windows of the workspace are put away together and stay in recents. In recents: home. Over a panel: closes it | touch-shell + shell |
-| Swipe up from above the bottom edge, empty workspace | App drawer: moves with the finger, opens on a flick up or past a quarter of its height | touch-shell, shell |
-| The same, resting before the lift | Recents: a card a task, the last used on the right. Tap: go there in place of the open app; long press: next to it; swipe a window up: close it; tap beside the cards: home | touch-shell + shell |
-| Swipe along the bottom edge | The previous or next app in recents, following the finger | touch-shell + shell |
-| Swipe down on the open launcher, list at its top | Closes on a flick down or past 110 px, with the same settling; less springs back | shell |
-| Swipe down from the top, left half | Notification center, following the finger; a swipe up below the sheet closes it | touch-shell + shell |
-| Swipe down from the top, right half | Quick Settings, the same | touch-shell + shell |
-| 1 finger rests, 2nd finger swipes left/right | Next / previous workspace | touch-shell |
-| 3 fingers rest, then drag | Window floats and follows the fingers; drag to a side edge moves it to the neighbouring workspace | touch-shell |
-| 3-finger horizontal swipe | Workspace switch | Native Hyprland (`workspace_swipe_touch`) |
-| 3-finger swipe down | Quick Settings | hyprgrass |
-| 3-finger swipe up | App launcher | hyprgrass |
+| Gesture | Action |
+|---|---|
+| Swipe up from the bottom edge, quickly | Home: an empty desktop right of the others |
+| The same swipe, resting on the way | Recents: the desktop has shrunk under the finger from the first pixel and settles as a card, its neighbours beside it |
+| ... and back down | The app returns to its place |
+| Sideways along the bottom edge (lowest 24 px) | The neighbouring desktop |
+| In Recents | Tap opens, a long press puts that window next to the app you came from, throwing a card up closes its windows, sideways scrolls, a tap beside the cards goes home |
+| Swipe up from the bottom edge on the home screen, or from anywhere on it | App drawer, moving with the finger; a rest during a swipe from the edge turns it into Recents |
+| Swipe down on the open drawer, list at its top | Closes it |
+| Swipe up from the bottom edge over an open panel | Closes the panel |
+| Swipe in from the left or right edge | Back; the arrow fills when lifting will go back, returning to the edge calls it off, a flick fires early |
+| Swipe down from the status bar | Notifications from the left half, Quick Settings from the right; the sheet follows the finger |
+| Swipe from a bottom corner, diagonally inward | Recents |
+| Hold both bottom corners for a second | Rescue app picker (works without the shell) |
+| 1 finger rests, a 2nd swipes left/right; or 3 fingers swipe | Next / previous desktop |
+| 3 fingers rest, then drag | One window floats and follows the fingers; dragged to a side edge it moves to the neighbouring desktop |
+| 3 fingers down / up | Quick Settings / app drawer |
 
-touch-shell (`touch/`, Rust) reads the raw multitouch device with evdev and sends Hyprland
-dispatchers over its IPC socket. Its edge and corner actions call the shell through
-`quickshell -c nandoroid ipc call`; the commands are set in `config/hypr/nandoroid/nandoroid.lua`
-(`touch_env`). It is built by `install.sh` (needs `cargo`: `pacman -S rust`) and runs as the user service
-`hyprphone-touch.service`, started with Hyprland and restarted if it stops. It reads the touchscreen
-through evdev, so the user must be in the `input` group (`install.sh` adds it; reboot once after).
-Check it with `systemctl --user status hyprphone-touch` or `journalctl --user -u hyprphone-touch`.
-Each swipe up logs where it went: `journalctl --user -u hyprphone-touch | grep pull` shows
-`Streamed` (the drawer followed the finger), `App` (home, recents), `Window` and `Unheard` (no shell connected: the old
-toggle) or `Ignored`. `touch-shell --replay FILE` plays recorded touches (`size W H`, `down ID X Y`,
-`move ID X Y`, `up ID`, `sleep MS`) through the same path, for testing without a touchscreen.
+**Desktops.** Every app opens on a desktop of its own, and the swipes move whole desktops with all
+their windows; two apps stand side by side only where you put them, and are one card in Recents.
+Dialogs and further windows of the same app stay with it. `"phone": { "newApps": "beside" }` in
+`~/.config/nandoroid/config.json` puts new apps next to the open windows instead
+(`config/hypr/nandoroid/desktops.lua`).
+
+**Back** hides the keyboard, else closes the shell's front panel, else presses the app's own Back:
+Escape, unless `touch/data/back.json` says otherwise (Alt+Left in Firefox and Files, XF86Back for
+Android windows, nothing in terminals). Your own rules go in front of these in
+`~/.config/nandoroid/back.json`, read when touch-shell starts:
+
+```json
+{ "stripWidth": 20, "apps": [ { "app": "org.gimp.*", "back": "Escape", "appKeepsEdges": ["left"] } ] }
+```
+
+`back` is a key for wtype (`Alt+Left`) or `nothing`; `appKeepsEdges` leaves an edge to the app.
+
+### How touch works
+
+`touch-shell` (`touch/`, Rust, user service `hyprphone-touch`) is the only program that turns touches
+into gestures. It holds the touchscreen alone (`EVIOCGRAB`) and passes the apps' touches on through a
+virtual one (`/dev/uinput`), so an app sees nothing of a gesture. A finger that lands where a gesture
+could start is held back until its first movement (10 px) shows which it is; a tap reaches the app when
+it lifts, a long press after 0.3 s. Held back rather than cancelled later, because Hyprland has no way to
+cancel a touch for the app: up to 0.57 `CSeatManager::sendTouchCancel` is never called.
+
+- `router.rs` decides who gets a finger, `nav.rs` where a swipe leads, `engine.rs` what happens then.
+  Hyprland's state is read by a thread of its own and commands run on another, so no finger waits.
+- The shell follows over `$XDG_RUNTIME_DIR/hyprphone-touch.sock` (the lines are listed in `engine.rs`):
+  `services/TouchStream.qml`, then `NavGesture` (`panels/Recents`), `BackNavigation`, `DrawerPull`.
+- Without the shell the swipes still work: home, neighbours, Back, and the rescue picker from home.
+- If touch-shell dies, the kernel hands the touchscreen back to Hyprland in the same moment; if it
+  hangs for 0.5 s a timer kills it. systemd starts it again, and until then the shell's strips do Back.
+- Without `/dev/uinput` it only reads along: the gestures work, but the app under the finger gets the
+  touches too. `install.sh` opens the device to the `input` group with a udev rule.
+- `hyprphone-screen` asks it over the same socket to pass nothing on while the screen is off, and takes
+  the touchscreen itself when it is not running.
+
+Recents is drawn by the shell over the real desktop, which does not move: live pictures of the windows
+(Hyprland's toplevel export, on the GPU) at first exactly in place. The alternative was a Hyprland plugin
+that scales the desktop in the compositor. It would save a frame of delay, but has to be rebuilt for every
+Hyprland build, and an error in it takes the whole session down.
+
+Log: `journalctl --user -u hyprphone-touch` says at the start whether it `holds the touchscreen`, then where
+each bottom swipe led. `touch-shell --replay FILE` plays recorded touches (`size W H`, `down ID X Y`,
+`move ID X Y`, `drag ID X Y MS`, `up ID`, `sleep MS`; samples in `tests/render/touches/`).
+
+
 ## Quick settings and power menu
 
 - `services/QuickToggles.qml` says what a tile is and does, `panels/QuickSettings/phone/` draws it.
@@ -112,10 +149,6 @@ working when the Quickshell shell crashes or hangs.
   holding a finger in each bottom corner for about a second, with `SUPER + Escape`, or with the
   bottom swipe when Quickshell is not running. Starting it again closes it.
 
-The QML edge strips (`config/shell/panels/Gestures/`) handle Back and need no plugins; 3-finger gestures
-need hyprgrass (`install.sh` adds it via `hyprpm` when available). If 3-finger gestures do nothing, run
-`hyprpm reload -n` inside Hyprland and log out/in.
-
 ## Updates, dependencies, buttons
 
 - **Updates**: `install.sh` keeps a git checkout of TupaMem/hyprphone (the repo you ran it from, or
@@ -151,7 +184,8 @@ need hyprgrass (`install.sh` adds it via `hyprpm` when available). If 3-finger g
 - `config/shell/core/Appearance.qml` — sidebars become full-width sheets; calendar, dashboard, lock input and context menu sized for a ~480dp portrait screen.
 - `config/shell/panels/QuickSettings/QuickSettingsPanel.qml`, `panels/NotificationCenter/NotificationCenterPanel.qml` — full-bleed panels with zero gaps on phones.
 - `config/shell/panels/Launcher/Launcher.qml`, `LauncherContent.qml` — edge-to-edge 80% height bottom sheet, 4-column app grid with adaptive cell width.
-- `config/shell/panels/Gestures/` + `shell.qml` — invisible edge gesture strips (Back, keyboard toggle).
+- `config/shell/panels/Recents/` — home and Recents, following the finger.
+- `config/shell/panels/Gestures/` — the Back arrow, and edge strips that stand in for touch-shell.
 - `config/shell/panels/Settings/Settings.qml`, `widgets/PhoneNavList.qml` — Settings fills the screen below the status bar; the nav rail becomes a full-width category list, a category opens full screen with a back button (Back gesture / Escape returns to the list); network/Bluetooth details take the whole width.
 - `config/shell/panels/SystemMonitor/` — full-screen window, top-level pages as tabs, stacked overview header, narrower process table (no User column).
 - `config/shell/panels/Dashboard/` — clock and calendar as a full-screen sheet: the month with the picked day's events, alarms, timer, stopwatch. Notes, kanban, translator and pomodoro are gone (their files in `~/.cache/nandoroid` are left alone).
@@ -165,7 +199,7 @@ need hyprgrass (`install.sh` adds it via `hyprpm` when available). If 3-finger g
 - `config/shell/panels/Launcher/` — app drawer fills the screen below the status bar, with a handle, bigger icons and names only; it opens on the apps, not the keyboard, and a tap anywhere on the search pill focuses it and opens the keyboard (a tap beside the text line used to fall through and close the drawer).
 - `config/shell/services/OnScreenKeyboard.qml`, `services/GlobalFocusGrab.qml` — the shell side of hyprphone-kbd: whether it is up and how tall, and keeping panels open when the keyboard is tapped (a tap on another program's window ends Hyprland focus grabs).
 - `config/nandoroid/config.json` — phone preset: compact status bar (status icons / clock / battery), desktop clock/widgets/cava off, onboarding skipped.
-- `config/hypr/` — Lua config: auto-scaled monitor, touch workspace swipe, hyprgrass 3-finger gesture map, shell autostart, hardware key binds, layer rules.
+- `config/hypr/` — Lua config: auto-scaled monitor, new apps on their own desktops, shell autostart, hardware key binds, layer rules.
 - `scripts/hyprphone-keyboard.sh` — show/hide/toggle hyprphone-kbd (starts it if needed); wvkbd only as a fallback when hyprphone-kbd is not installed. Installed to `~/.local/bin/hyprphone-keyboard`.
 - `touch/src/bin/hyprphone_screen.rs`, `touch/src/screen.rs`, `config/systemd/hyprphone-screen.service` — screen off and on.
 - `config/systemd/hyprphone-kbd.service` — keyboard user service, installed to `~/.config/systemd/user/`.

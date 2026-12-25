@@ -1,0 +1,19 @@
+{
+  "stripWidth": 20,
+  "apps": [
+    { "app": "waydroid*", "back": "XF86Back" },
+    { "app": "eidolon-android*", "back": "XF86Back" },
+    { "app": "firefox*", "back": "Alt+Left" },
+    { "app": "org.mozilla.firefox*", "back": "Alt+Left" },
+    { "app": "org.gnome.Nautilus", "back": "Alt+Left" },
+    { "app": "foot", "back": "nothing" },
+    { "app": "footclient", "back": "nothing" },
+    { "app": "kitty", "back": "nothing" },
+    { "app": "Alacritty", "back": "nothing" },
+    { "app": "com.mitchellh.ghostty", "back": "nothing" },
+    { "app": "org.gnome.Console", "back": "nothing" },
+    { "app": "org.gnome.Ptyxis", "back": "nothing" },
+    { "app": "org.kde.konsole", "back": "nothing" },
+    { "app": "org.wezfurlong.wezterm", "back": "nothing" }
+  ]
+}

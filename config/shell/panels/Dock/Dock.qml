@@ -57,6 +57,8 @@ Scope {
                 // SIMPLIFIED VISIBILITY: Toggle the whole window for 'Show Only In Desktop'
                 visible: {
                     if (!Config.ready || GlobalStates.screenLocked || !Config.options.dock.enable) return false;
+                    // Hyprphone: not over the cards of a swipe
+                    if (NavGesture.onScreen) return false;
                     
                     // If 'Show Only In Desktop' is ON, only show if no active windows on this monitor
                     if (Config.options.dock.showOnlyInDesktop) {
@@ -176,7 +178,7 @@ Scope {
                         anchors.horizontalCenter: parent.horizontalCenter
                         // hyprphone: a swipe up that starts on the dock is a gesture, not a
                         // tap: disabling takes the finger away from the button under it
-                        enabled: !DrawerPull.appActive && !DrawerPull.active
+                        enabled: !NavGesture.active && !DrawerPull.active
                         width: Math.max(100 * Appearance.effectiveScale, mainRowContainer.implicitWidth + 20 * Appearance.effectiveScale)
                         height: dockWindow.dockHeight
                         scale: dockWindow.dockScale / Appearance.effectiveScale
@@ -292,7 +294,7 @@ Scope {
                                             readonly property bool useIconShape: Config.ready && Config.options.dock.monochromeIcons && (Config.options.search?.iconShape ?? "Circle") !== "None"
                                             visible: Config.ready && (Config.options.dock.showOverview ?? true)
                                             pointingHandCursor: true
-                                            onClicked: GlobalStates.overviewOpen = !GlobalStates.overviewOpen
+                                            onClicked: PhoneConfig.enabled ? NavGesture.toggleRecents() : GlobalStates.overviewOpen = !GlobalStates.overviewOpen
                                             toggled: GlobalStates.overviewOpen
                                             dockTopInset: 6 * Appearance.effectiveScale; dockBottomInset: 6 * Appearance.effectiveScale
                                             colBackgroundToggled: "transparent"

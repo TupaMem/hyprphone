@@ -13,11 +13,11 @@ local power = os.getenv("HOME") .. "/.local/bin/hyprphone-power"
 -- Commands the touch-shell daemon runs for its edge and corner gestures
 local touch_env = table.concat({
     "TS_SHADE='" .. nandoroid .. " notifications toggle'",
-    "TS_QUICK='" .. nandoroid .. " quicksettings toggle'",
     -- the shell's drawer, or the rescue picker when the shell is not running
     "TS_DRAWER='pgrep -x quickshell >/dev/null && " .. nandoroid .. " launcher toggle || " .. rescue .. "'",
     "TS_RESCUE='" .. rescue .. "'",
     "TS_RECENTS='" .. nandoroid .. " recents toggle'",
+    "TS_QUICK_SETTINGS='" .. nandoroid .. " quicksettings toggle'",
 }, " ")
 
 -- Start the shell and load Hyprland plugins (hyprgrass) at session start
@@ -27,12 +27,12 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("quickshell -c nandoroid")
     -- SMS app stays in the background so an incoming message is announced
     hl.exec_cmd("command -v chatty >/dev/null 2>&1 && chatty --gapplication-service")
-    -- touch-shell: edge/corner swipes, anchor swipe, magnet, rescue hold. Run as a user
+    -- touch-shell: every touch gesture, and the touches of the apps. Run as a user
     -- service (its gesture commands are in hyprphone-touch.service) by full path, since
     -- ~/.local/bin is often not on Hyprland's PATH; a restart loop when systemd is absent.
     hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR HYPRLAND_INSTANCE_SIGNATURE; "
         .. "systemctl --user restart hyprphone-touch.service || "
-        .. "env " .. touch_env .. " sh -c \"while pgrep -x Hyprland >/dev/null; do ~/.local/bin/touch-shell; sleep 2; done\"")
+        .. "env " .. touch_env .. " sh -c \"while pgrep -x Hyprland >/dev/null; do ~/.local/bin/touch-shell; sleep 0.5; done\"")
     -- on-screen keyboard: opens when a text field gets focus, closes when focus leaves.
     -- A program of its own (not part of Quickshell), run as a user service that restarts it:
     -- hyprphone-kbd, or squeekboard after `hyprphone-keyboard use squeekboard`.
@@ -77,7 +77,7 @@ hl.bind("XF86PowerOff", hl.dsp.exec_cmd(power .. " up"), { locked = true, releas
 hl.layer_rule({ match = { namespace = "quickshell:.*" }, blur = 0 })
 hl.layer_rule({ match = { namespace = "nandoroid:.*" }, blur = 0 })
 hl.layer_rule({ match = { namespace = "overview" }, no_anim = 1 })
-hl.layer_rule({ match = { namespace = "quickshell:recents" }, no_anim = 1 })
+hl.layer_rule({ match = { namespace = "hyprphone:.*" }, no_anim = 1 })
 hl.layer_rule({ match = { namespace = "quickshell:regionSelector" }, no_anim = 1 })
 hl.layer_rule({ match = { namespace = "quickshell:recordingMarker" }, no_anim = 1 })
 hl.layer_rule({ match = { namespace = "quickshell:background" }, blur = 0 })

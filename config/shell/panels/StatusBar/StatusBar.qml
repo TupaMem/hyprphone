@@ -71,11 +71,11 @@ Scope {
             }
 
             // Hyprphone: while a top sheet (quick settings, notifications, clock, wallpapers)
-            // is open or sliding, the bar goes one layer up so the sheet moves
+            // or Recents is open or sliding, the bar goes one layer up so the sheet moves
             // behind it and shows through its transparent parts. Kept a little
             // past the close so the exit animation (300-400 ms) finishes first.
             readonly property bool topSheetOpen: PhoneConfig.enabled && !HyprlandData.fullscreenActive
-                && (GlobalStates.quickSettingsOpen || GlobalStates.notificationCenterOpen || GlobalStates.dashboardOpen || GlobalStates.wallpaperSelectorOpen)
+                && (GlobalStates.quickSettingsOpen || GlobalStates.notificationCenterOpen || GlobalStates.dashboardOpen || GlobalStates.wallpaperSelectorOpen || NavGesture.onScreen || DrawerPull.kind === "top")
             property bool raisedForSheet: false
             onTopSheetOpenChanged: {
                 if (topSheetOpen) { sheetLowerTimer.stop(); raisedForSheet = true; }

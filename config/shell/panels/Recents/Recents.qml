@@ -1,418 +1,463 @@
 import QtQuick
 import Quickshell
-import Quickshell.Widgets
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import "../../core"
 import "../../services"
 import "../../widgets"
+import "."
 
 /**
- * hyprphone: home and recents as in Android, one surface for both. A card is a task: the
- * windows of a workspace, or the windows put away together by a home swipe (Tasks.qml),
- * the one used last on the right.
+ * Hyprphone: home and Recents, one continuous motion as on Android.
  *
- * The swipe from the bottom edge: the current card starts as the whole screen and follows
- * the finger. A flick up goes home, a rest before the lift opens recents, sideways goes to
- * the neighbouring task, anything less springs back.
- * In recents: a tap goes to a card, a long press puts it next to what is on screen, a swipe
- * up closes that window, home or a tap beside the cards goes home, Back returns.
+ * A swipe from the bottom edge shrinks the whole desktop under the finger; a rest turns it
+ * into a card in Recents with its neighbours beside it, a flick sends it home, back down
+ * puts it back, sideways brings the desktop next to it. The real desktop stays where it is:
+ * this window covers it with the wallpaper and live pictures of the windows, at first
+ * exactly in place, so nothing is seen to change hands.
+ *
+ * In Recents a tap goes to a card, a long press puts its window next to what is on the
+ * screen, a card thrown up closes, a tap beside the cards goes home.
+ *
+ * Everything on it follows from two numbers. `lift`: 0 the desktop as it is, 1 a card in
+ * Recents, more is on the way home. `position`: which card is in the middle. The finger
+ * sets them, and springs take them over at its speed when it lets go.
  */
 Variants {
-    model: Quickshell.screens
+    model: PhoneConfig.enabled ? Quickshell.screens : []
 
     PanelWindow {
-        id: panel
+        id: root
         required property var modelData
+
         screen: modelData
-        // `up` outlives recentsOpen: the way out plays after everybody else sees it closed
-        readonly property bool want: GlobalStates.recentsOpen && GlobalStates.activeScreen === modelData
-        property bool up: false
-        property bool closing: false
-        visible: up
-        // the way out is only a picture: touches go to what is below
-        mask: Region { item: closing ? null : everything }
-        anchors { top: true; bottom: true; left: true; right: true }
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.namespace: "quickshell:recents" // no_anim in nandoroid.lua
+        // where the windows are: below the status bar
+        readonly property real areaTop: Appearance.sizes.statusBarHeightCurrent
+        readonly property real screenW: modelData.width
+        readonly property real screenH: modelData.height
+        readonly property real areaH: screenH - areaTop
+        anchors { top: true; bottom: true; left: true; right: true }
+        WlrLayershell.namespace: "hyprphone:recents"
+        // Under the status bar, which goes up to Overlay meanwhile (StatusBar.qml), as with
+        // the sheets. Over a fullscreen window only Overlay is seen.
+        WlrLayershell.layer: HyprlandData.fullscreenActive ? WlrLayer.Overlay : WlrLayer.Top
+        WlrLayershell.keyboardFocus: root.mode === "open" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-        // --- where the cards are ------------------------------------------------------
-        // one card's size in the list; `zoom` scales the list so that 1 / part fills the screen
-        readonly property real part: 0.68
-        readonly property real full: 1 / part
-        property real zoom: full
-        property real drop: 0  // down, in screens
-        property real shove: 0 // sideways, in screens
-        property real fade: 1  // the cards
-        property real veil: 1  // the backdrop
-        // with no window on screen there is nothing to shrink: the cards come in from the left
-        property bool fromEmpty: false
-        property real slide: 0
-        // the finger holds the current card
-        property bool pulling: false
-        readonly property real pulled: Math.max(0, DrawerPull.startY - DrawerPull.fingerY)
-        readonly property real shownZoom: pulling ? Math.max(1, (1 - 1.1 * pulled) * full) : zoom
-        readonly property real shownDrop: pulling ? (1 - pulled) - 0.5 - part * shownZoom / 2 : drop
-        readonly property real shownShove: pulling ? DrawerPull.travelX : shove
-        // from one full-screen card to the next
-        readonly property real pitch: 1 + cards.spacing * full / width
+        // idle: not on the screen. drag: a finger leads. open: Recents. leave: on the way to
+        // a desktop or home, where Hyprland already is.
+        property string mode: "idle"
+        // mapped while a swipe may start, so the pictures are there with its first pixel
+        visible: root.mode !== "idle" || NavGesture.ready
+        onModeChanged: NavGesture.onScreen = root.mode !== "idle"
+        mask: Region { item: root.mode === "open" ? touch : null }
 
-        // Nothing is covered before there is a picture to show instead, and no animation
-        // starts before that: nobody would see it.
-        property bool ready: false
-        property var pending: null
-        Timer { id: cover; interval: 200; onTriggered: panel.ready = true }
-        onReadyChanged: if (ready && pending) { const f = pending; pending = null; f(); }
-        function whenReady(f) { if (ready) f(); else pending = f; }
-
-        // --- in and out ---------------------------------------------------------------
-        onWantChanged: {
-            if (want) begin();
-            else if (up && !closing) goBack(); // closed by somebody else: Back, another panel
+        // ── Desktops ──
+        readonly property var byDesktop: {
+            const map = {};
+            for (const w of HyprlandData.windowList) {
+                const id = w.workspace?.id ?? 0;
+                if (id <= 0 || w.mapped === false || w.hidden) continue;
+                if (!map[id]) map[id] = [];
+                map[id].push(w);
+            }
+            return map;
         }
-        function begin() {
-            for (const a of [move, slideIn, away, enter, fadeOut]) a.stop();
-            pending = null; closing = false; frozen = null; ready = false; had = false; enterShove.to = 0;
-            zoom = full; drop = 0; shove = 0; fade = 1; veil = 1;
-            // right after a sideways swipe the order stays, so the next one goes further
-            held = Date.now() - switchedAt < 5000 ? lastOrder : [];
-            fromEmpty = Tasks.here().length === 0;
-            slide = fromEmpty ? 1 : 0;
-            up = true;
-            cover.restart();
-            HyprlandData.updateAll();
-            Qt.callLater(settle);
-            if (!pulling) toCards();
-        }
-        function toCards() {
-            if (fromEmpty) zoom = 1;
-            whenReady(() => { moveTo(1, 280); slideIn.restart(); });
-        }
-        // the way out begins: nobody else sees recents as open, the picture holds still
-        function leave() {
-            closing = true;
-            frozen = Tasks.windows;
-            GlobalStates.recentsOpen = false;
-        }
-        function finish() {
-            pulling = false; pending = null; up = false; closing = false; frozen = null;
-        }
-        function goHome() {
-            leave();
-            whenReady(() => { Tasks.park(); away.restart(); });
-        }
-        function goBack() {
-            leave();
-            const i = cardsOf.indexOf(current());
-            if (i < 0) { fadeOut.restart(); return; }
-            cards.currentIndex = i;
-            whenReady(() => enter.restart());
-        }
-        function go(w, beside) {
-            leave();
-            cards.currentIndex = cardsOf.indexOf(Tasks.key(w));
-            whenReady(() => { Tasks.show(w, beside); enter.restart(); });
-        }
-        function goSideways(step) {
-            const i = cards.currentIndex + step;
-            const w = tasks.find(t => t.key === cardsOf[i])?.windows[0];
-            if (!w) { goBack(); return; }
-            lastOrder = [].concat(...tasks.map(t => t.windows.map(o => o.address)));
-            switchedAt = Date.now();
-            leave();
-            whenReady(() => { Tasks.show(w, false); enterShove.to = -step * pitch; enter.restart(); });
+        readonly property var desktops: Object.keys(byDesktop).map(Number).sort((a, b) => a - b)
+        readonly property int activeDesktop: Hyprland.monitorFor(modelData)?.activeWorkspace?.id ?? HyprlandData.activeWorkspace?.id ?? 0
+        // the empty home desktop is right of the last card
+        function slotOf(desktop: int): int {
+            const i = root.desktops.indexOf(desktop);
+            return i >= 0 ? i : root.desktops.length;
         }
 
-        function moveTo(z, ms) { moveZoom.to = z; move.ms = ms; move.restart(); }
-        ParallelAnimation {
-            id: move
-            property int ms: 260
-            NumberAnimation { id: moveZoom; target: panel; property: "zoom"; duration: move.ms; easing.type: Easing.OutCubic }
-            NumberAnimation { target: panel; property: "drop"; to: 0; duration: move.ms; easing.type: Easing.OutCubic }
-            NumberAnimation { target: panel; property: "shove"; to: 0; duration: move.ms; easing.type: Easing.OutCubic }
+        // ── Geometry ──
+        readonly property real cardScale: 0.7
+        // the finger's way up that makes the desktop a card
+        readonly property real cardTravel: 0.3 * screenH
+        readonly property real gap: 16 * Appearance.effectiveScale
+        readonly property real shownLift: lift.value * catchUp
+        readonly property real factor: shownLift <= 1
+            ? 1 - (1 - cardScale) * Math.max(-0.05, shownLift)
+            : cardScale * (0.55 + 0.45 * Math.exp(-(shownLift - 1) * 1.1))
+        readonly property real centerY: {
+            const card = areaH * 0.45;
+            return shownLift <= 1 ? areaH / 2 + (card - areaH / 2) * shownLift : card - (shownLift - 1) * cardTravel * 0.5;
         }
-        NumberAnimation { id: slideIn; target: panel; property: "slide"; to: 0; duration: 300; easing.type: Easing.OutCubic }
-        // home: the card goes on up to the dock and out
-        SequentialAnimation {
-            id: away
-            ParallelAnimation {
-                NumberAnimation { target: panel; property: "zoom"; to: 0.25; duration: 260; easing.type: Easing.OutCubic }
-                NumberAnimation { target: panel; property: "drop"; to: 0.45; duration: 260; easing.type: Easing.OutCubic }
-                NumberAnimation { target: panel; property: "fade"; to: 0; duration: 220 }
-            }
-            PauseAnimation { duration: 300 } // under the cover, so Hyprland's own animation is not seen
-            NumberAnimation { target: panel; property: "veil"; to: 0; duration: 150 }
-            ScriptAction { script: panel.finish() }
+        readonly property real spacing: screenW * factor + gap
+
+        Spring { id: lift }
+        Spring { id: position }
+        // the finger's position in cards, from where it took over
+        property real grabbedAt: 0
+        // the first frames of a drag run from the real desktop to where the finger already is
+        property real catchUp: 1
+        NumberAnimation on catchUp { id: catchUpAnim; running: false; from: 0; to: 1; duration: 80 }
+        // the cards as a whole: they come in from the home screen and fade on the way home
+        property real presence: 1
+        NumberAnimation on presence { id: presenceAnim; running: false; duration: 200; easing.type: Easing.OutCubic }
+        function present(from: real, to: real): void {
+            presenceAnim.stop();
+            presenceAnim.from = from;
+            presenceAnim.to = to;
+            presenceAnim.start();
         }
-        // the current card grows into the screen
-        SequentialAnimation {
-            id: enter
-            ParallelAnimation {
-                NumberAnimation { target: panel; property: "zoom"; to: panel.full; duration: 220; easing.type: Easing.OutCubic }
-                NumberAnimation { target: panel; property: "drop"; to: 0; duration: 220; easing.type: Easing.OutCubic }
-                NumberAnimation { id: enterShove; target: panel; property: "shove"; duration: 220; easing.type: Easing.OutCubic }
-            }
-            PauseAnimation { duration: 250 }
-            ParallelAnimation {
-                NumberAnimation { target: panel; property: "fade"; to: 0; duration: 120 }
-                NumberAnimation { target: panel; property: "veil"; to: 0; duration: 120 }
-            }
-            ScriptAction { script: panel.finish() }
+
+        // ── The first frame ──
+        // Shown only when the pictures are there: until then the app itself is on the screen,
+        // and it does not flicker. A window that gives none is shown as a card with its icon.
+        property bool shown: false
+        readonly property bool picturesReady: {
+            const card = cards.itemAt(root.slotOf(root.activeDesktop));
+            return !card || card.picturesReady;
         }
-        SequentialAnimation {
-            id: fadeOut
-            ParallelAnimation {
-                NumberAnimation { target: panel; property: "fade"; to: 0; duration: 150 }
-                NumberAnimation { target: panel; property: "veil"; to: 0; duration: 150 }
+        onPicturesReadyChanged: root.show(false)
+        Timer { id: patience; interval: 150; onTriggered: root.show(true) }
+        function show(force: bool): void {
+            if (root.shown || root.mode === "idle" || !(force || root.picturesReady)) return;
+            root.shown = true;
+            catchUpAnim.restart();
+        }
+
+        // ── Following the finger ──
+        property real liftBase: 0
+        function take(): void {
+            const open = root.mode === "open";
+            root.liftBase = open ? 1 : 0;
+            root.mode = "drag";
+            presenceAnim.stop();
+            root.presence = 1;
+            if (!open) {
+                const slot = root.slotOf(root.activeDesktop);
+                // from the home screen Recents comes in with the newest app; along the edge
+                // the finger brings it itself
+                const enters = NavGesture.fromHome && !NavGesture.sideways;
+                position.jump(enters ? Math.max(0, slot - 1) : slot);
+                lift.jump(0);
+                if (enters) root.present(0, 1);
+                patience.restart();
+                root.show(false);
             }
-            ScriptAction { script: panel.finish() }
+            root.grabbedAt = position.value;
+            root.follow();
+        }
+        function follow(): void {
+            if (root.mode !== "drag") return;
+            lift.jump(Math.max(0, root.liftBase + NavGesture.up * root.screenW / root.cardTravel));
+            const at = root.grabbedAt - NavGesture.dx * root.screenW / root.spacing;
+            position.jump(Math.max(-0.4, Math.min(root.desktops.length - 0.6 + (NavGesture.fromHome ? 1 : 0), at)));
+        }
+
+        // ── Letting go ──
+        // vx, vy: widths per second, right and up
+        function settle(toLift: real, toSlot: real, vx: real, vy: real): void {
+            const last = Math.max(0, root.desktops.length - 1);
+            lift.target = toLift;
+            lift.velocity = vy * root.screenW / root.cardTravel;
+            position.target = toLift === 1 ? Math.max(0, Math.min(last, toSlot)) : toSlot;
+            position.velocity = -vx * root.screenW / root.spacing;
+        }
+        function leave(toLift: real, toSlot: real, vx: real, vy: real): void {
+            root.mode = "leave";
+            presenceAnim.stop();
+            root.leftAt = Date.now();
+            root.settle(toLift, toSlot, vx, vy);
+        }
+        // Hyprland's own slide between desktops runs under this window; it is over by then
+        // (config/hypr/nandoroid/desktops.lua sets 200 ms)
+        readonly property int switchTime: 230
+        property real leftAt: 0
+        function done(): void {
+            root.mode = "idle";
+            root.shown = false;
+            patience.stop();
+            lift.jump(0);
+            root.presence = 1;
+        }
+
+        FrameAnimation {
+            running: root.mode === "leave" || (root.mode === "open" && !(lift.settled && position.settled))
+            onTriggered: {
+                lift.step(frameTime);
+                position.step(frameTime);
+                // on the way home the card dissolves as it shrinks
+                if (lift.target > 1) root.presence = Math.min(root.presence, 1 - Math.max(0, Math.min(1, lift.value - 1)));
+                if (root.mode === "leave" && Date.now() - root.leftAt >= root.switchTime
+                    && (lift.settled && position.settled || root.presence === 0)) root.done();
+            }
         }
 
         Connections {
-            target: DrawerPull
-            // the drawer is wanted: no waiting for the picture of the last home swipe
-            function onActiveChanged() { if (DrawerPull.active && panel.closing) panel.finish(); }
-            function onAppActiveChanged() {
-                if (!DrawerPull.appActive || GlobalStates.activeScreen !== panel.modelData) return;
-                if (GlobalStates.recentsOpen) { panel.goHome(); return; }
-                // over the drawer or a shade home only closes it
-                if (GlobalStates.anyPanelOpen) { GlobalStates.closeAllPanels(); return; }
-                panel.pulling = true;
-                GlobalStates.recentsOpen = true;
+            target: NavGesture
+            function onReadyChanged() {
+                if (NavGesture.ready) HyprlandData.updateWindowList();
             }
-            function onAppReleased(y, speed) {
-                if (!panel.pulling) return;
-                const up = DrawerPull.startY - y, dx = DrawerPull.travelX;
-                // go on from where the finger left the card
-                panel.zoom = panel.fromEmpty ? 1 : panel.shownZoom;
-                panel.drop = panel.fromEmpty ? 0 : panel.shownDrop;
-                panel.shove = panel.fromEmpty ? 0 : panel.shownShove;
-                panel.pulling = false;
-                const springs = up <= 0.08 || speed < -0.35;
-                const sideways = Math.abs(dx) > 0.15 && Math.abs(dx) * panel.width > up * panel.height;
-                if (panel.fromEmpty) {
-                    if (up > 0.08 && Math.abs(speed) <= 0.35) panel.toCards();
-                    else { panel.leave(); panel.finish(); } // home already
-                } else if (sideways) panel.goSideways(dx > 0 ? -1 : 1);
-                else if (speed > 0.35) panel.goHome();
-                else if (!springs) panel.whenReady(() => panel.moveTo(1, 260));
-                else panel.goBack();
-                // the keyboard belongs to the app that is left
-                if ((sideways || speed > 0.35 || !springs) && OnScreenKeyboard.visible) OnScreenKeyboard.hide();
+            function onStarted() { root.take(); }
+            function onDxChanged() { root.follow(); }
+            function onUpChanged() { root.follow(); }
+            function onEnded(kind, desktop, vx, vy) {
+                if (root.mode !== "drag") return;
+                if (!root.shown) {
+                    // over before the first picture: Hyprland has already done it
+                    if (kind !== "recents") { root.done(); return; }
+                    root.show(true);
+                }
+                if (kind === "recents") {
+                    root.mode = "open";
+                    root.settle(1, Math.round(position.value - vx * 0.15), vx, vy);
+                } else if (kind === "home") {
+                    root.leave(2.2, position.value, 0, Math.max(vy, 1));
+                } else {
+                    root.leave(0, root.slotOf(kind === "switch" ? desktop : root.activeDesktop), vx, vy);
+                }
             }
-        }
-
-        // --- the tasks ----------------------------------------------------------------
-        // held still on the way out: the cards would be rebuilt under the animation
-        property var frozen: null
-        readonly property var windows: frozen ?? Tasks.windows
-        // addresses in the order kept over quick sideways swipes
-        property var held: []
-        property var lastOrder: []
-        property real switchedAt: 0
-        // [{key, windows}], the one used last at the end
-        readonly property var tasks: {
-            const by = {};
-            for (const w of windows) {
-                const k = Tasks.key(w);
-                if (!by[k]) by[k] = [];
-                by[k].push(w);
-            }
-            const age = w => { const i = held.indexOf(w.address); return i < 0 ? 1000 + (w.focusHistoryID < 0 ? 999 : w.focusHistoryID) : -i; };
-            return Object.keys(by).map(k => ({
-                key: k,
-                windows: by[k].sort((a, b) => a.focusHistoryID - b.focusHistoryID),
-                age: held.length ? age(by[k][0]) : Math.min(...by[k].map(w => w.focusHistoryID < 0 ? 999 : w.focusHistoryID))
-            })).sort((a, b) => b.age - a.age);
-        }
-        readonly property var cardsOf: tasks.map(t => t.key)
-        property bool had: false
-        onCardsOfChanged: {
-            if (cardsOf.length) had = true;
-            if (cover.running) Qt.callLater(settle);
-            // the last card is closed: home, as in Android
-            else if (up && !pulling && !closing && had && !cardsOf.length) { leave(); fadeOut.restart(); }
-        }
-        // the card of what is on screen
-        function current(): string {
-            const w = Tasks.here()[0];
-            return w ? Tasks.key(w) : "";
-        }
-        // the card on screen, else the one used last
-        function settle() {
-            const i = cardsOf.indexOf(current());
-            cards.currentIndex = i >= 0 ? i : cardsOf.length - 1;
-            cards.positionViewAtIndex(cards.currentIndex, ListView.SnapPosition);
-        }
-
-        // --- drawing --------------------------------------------------------------------
-        Item { id: everything; anchors.fill: parent }
-
-        // The desktop as it looks without the window, below the status bar, which stays;
-        // dimmed behind the cards.
-        Item {
-            anchors.fill: parent
-            anchors.topMargin: HyprlandData.fullscreenActive ? 0 : Appearance.sizes.statusBarHeightCurrent
-            clip: true
-            // solid almost at once: behind a see-through one the real window shows
-            // under its own card
-            opacity: !panel.ready || (panel.pulling && panel.fromEmpty) ? 0 : panel.veil * Math.min(1,
-                panel.pulling ? (panel.pulled + Math.abs(panel.shownShove)) * 30
-                : panel.fromEmpty && !panel.closing ? (1 - panel.slide) * 3 : 1)
-
-            Rectangle { anchors.fill: parent; color: "#0b0e14" }
-            Image {
-                y: -parent.anchors.topMargin
-                width: panel.width
-                height: panel.height
-                source: Config.options.appearance.background.wallpaperPath
-                fillMode: Image.PreserveAspectCrop
-                sourceSize: Qt.size(panel.screen.width, panel.screen.height)
-                asynchronous: true
-            }
-            Rectangle {
-                anchors.fill: parent
-                color: "#0b0e14"
-                opacity: panel.pulling || panel.closing ? 0 : 0.6
-                Behavior on opacity { NumberAnimation { duration: 180 } }
-            }
-        }
-
-        MouseArea { anchors.fill: parent; onClicked: if (!panel.closing) panel.goHome() }
-
-        StyledText {
-            anchors.centerIn: parent
-            visible: panel.ready && !panel.pulling && !panel.closing && !panel.had
-            text: I18nService.tr("No open windows")
-            color: "white"
-        }
-
-        ListView {
-            id: cards
-            opacity: panel.ready && !(panel.pulling && panel.fromEmpty) ? panel.fade : 0
-            scale: panel.shownZoom
-            transform: Translate {
-                x: (panel.shownShove - panel.slide) * panel.width
-                y: panel.shownDrop * panel.height
-            }
-            readonly property real cardWidth: panel.width * panel.part
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width
-            height: panel.height * panel.part
-            orientation: ListView.Horizontal
-            spacing: 16
-            // nothing is captured while closed; only what changed is rebuilt
-            model: ScriptModel { values: panel.up ? panel.cardsOf : [] }
-            snapMode: ListView.SnapOneItem
-            highlightRangeMode: ListView.StrictlyEnforceRange
-            preferredHighlightBegin: (width - cardWidth) / 2
-            preferredHighlightEnd: preferredHighlightBegin + cardWidth
-            highlightMoveDuration: 200
-            removeDisplaced: Transition { NumberAnimation { property: "x"; duration: 200; easing.type: Easing.OutCubic } }
-
-            delegate: Item {
-                id: card
-                required property string modelData
-                width: cards.cardWidth
-                height: cards.height
-
-                Repeater {
-                    model: ScriptModel {
-                        values: panel.tasks.find(t => t.key === card.modelData)?.windows.map(w => w.address) ?? []
+            function onRecentsOpenChanged() {
+                if (NavGesture.recentsOpen && root.mode !== "open" && root.mode !== "drag") {
+                    // without a finger: the corner's diagonal, SUPER+Tab
+                    HyprlandData.updateWindowList();
+                    const slot = root.slotOf(root.activeDesktop);
+                    const fromHome = slot >= root.desktops.length;
+                    root.mode = "open";
+                    if (!root.shown) {
+                        lift.jump(fromHome ? 1 : 0);
+                        position.jump(Math.min(slot, Math.max(0, root.desktops.length - 1)));
                     }
-                    delegate: Item {
-                        id: slot
-                        required property string modelData
-                        readonly property var win: panel.windows.find(w => w.address === modelData) ?? null
-                        readonly property var toplevel: ToplevelManager.toplevels.values.find(
-                            t => `0x${t.HyprlandToplevel.address}` === modelData) ?? null
-                        x: ((win?.at[0] ?? 0) - panel.screen.x) * panel.part
-                        y: ((win?.at[1] ?? 0) - panel.screen.y) * panel.part
-                        width: (win?.size[0] ?? 0) * panel.part
-                        height: (win?.size[1] ?? 0) * panel.part
-
-                        ClippingRectangle {
-                            id: face
-                            width: parent.width
-                            height: parent.height
-                            radius: 14
-                            color: Appearance.colors.colLayer1
-                            opacity: 1 + Math.min(0, y) / (height * 1.5)
-
-                            ScreencopyView {
-                                id: preview
-                                property bool again: false
-                                anchors.fill: parent
-                                captureSource: again ? null : slot.toplevel
-                                live: card.ListView.isCurrentItem && !panel.pulling && !panel.closing
-                                onHasContentChanged: if (hasContent && card.ListView.isCurrentItem) panel.ready = true
-                            }
-                            // a still window that was being resized gave no frame: ask again
-                            Timer {
-                                interval: 700; running: panel.up && !preview.hasContent; repeat: true
-                                onTriggered: { preview.again = true; preview.again = false; }
-                            }
-                            IconImage {
-                                anchors { top: parent.top; horizontalCenter: parent.horizontalCenter; topMargin: 6 }
-                                implicitSize: 28
-                                source: Quickshell.iconPath(AppSearch.guessIcon(slot.win?.class ?? ""), true) // "" if none
-                                // part of the card, not of the window on its way in or out
-                                visible: source != ""
-                                opacity: Math.max(0, Math.min(1, (panel.full - panel.shownZoom) * 4))
-                            }
-                            Behavior on y { enabled: !touch.drag.active; NumberAnimation { duration: 150 } }
-
-                            MouseArea {
-                                id: touch
-                                anchors.fill: parent
-                                drag.target: face
-                                drag.axis: Drag.YAxis
-                                drag.maximumY: 0
-                                property real speed: 0 // up, px per ms
-                                property real lastY: 0
-                                property real lastT: 0
-                                onPressed: { speed = 0; lastY = 0; lastT = Date.now(); }
-                                onPositionChanged: {
-                                    const t = Date.now();
-                                    if (t <= lastT) return;
-                                    speed = 0.5 * speed + 0.5 * (lastY - face.y) / (t - lastT);
-                                    lastY = face.y; lastT = t;
-                                }
-                                onReleased: {
-                                    const flick = speed > 0.5 && Date.now() - lastT < 80 && face.y < -20;
-                                    if (flick || face.y < -face.height * 0.25) {
-                                        Hyprland.dispatch(HyprlandCompat.dspClose(`address:${slot.modelData}`));
-                                        face.y = -panel.height;
-                                        back.restart(); // still here: the app refused
-                                    } else face.y = 0;
-                                }
-                                onCanceled: face.y = 0
-                                onClicked: if (slot.win && !panel.closing) panel.go(slot.win, false)
-                                onPressAndHold: if (slot.win && !panel.closing && face.y === 0) panel.go(slot.win, true)
-                            }
-                            Timer { id: back; interval: 1500; onTriggered: face.y = 0 }
-                        }
-                    }
+                    root.present(fromHome ? 0 : 1, 1);
+                    patience.restart();
+                    root.show(false);
+                    root.settle(1, position.value, 0, 0);
+                } else if (!NavGesture.recentsOpen && root.mode === "open") {
+                    root.closeTo(root.activeDesktop);
                 }
             }
         }
 
-        Rectangle {
-            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 72 }
-            visible: panel.cardsOf.length > 0 && !panel.pulling && !panel.closing && panel.zoom < 1.05
-            width: label.implicitWidth + 40
-            height: 44
-            radius: 22
-            color: Appearance.colors.colLayer1
-            StyledText { id: label; anchors.centerIn: parent; text: I18nService.tr("Close all") }
-            MouseArea {
+        function closeTo(desktop: int): void {
+            const slot = root.slotOf(desktop);
+            if (slot >= root.desktops.length) {
+                root.leave(2.2, position.value, 0, 0);
+            } else {
+                root.leave(0, slot, 0, 0);
+            }
+        }
+
+        // ── In Recents ──
+        function open(card: var, window: var): void {
+            if (!card || !window) return;
+            Hyprland.dispatch(HyprlandCompat.dspFocusWindow(`address:${window.address}`));
+            root.leave(0, root.slotOf(card.desktop), 0, 0);
+            NavGesture.recentsOpen = false;
+        }
+        // next to the windows of the desktop Recents was opened over
+        function openBeside(card: var, window: var): void {
+            if (!card || !window) return;
+            const here = root.activeDesktop;
+            if (card.desktop === here || !root.desktops.includes(here)) { root.open(card, window); return; }
+            Hyprland.dispatch(HyprlandCompat.dspMoveToWsSilent(String(here), `address:${window.address}`));
+            Hyprland.dispatch(HyprlandCompat.dspFocusWindow(`address:${window.address}`));
+            root.leave(0, root.slotOf(here), 0, 0);
+            NavGesture.recentsOpen = false;
+        }
+        // the empty desktop right of all others, as in touch/src/desktop.rs
+        function goHome(): void {
+            let home = root.desktops.length ? root.desktops[root.desktops.length - 1] + 1 : root.activeDesktop;
+            if (home > 10) for (home = 1; root.desktops.includes(home); home++);
+            if (root.desktops.includes(root.activeDesktop)) Hyprland.dispatch(HyprlandCompat.dspWorkspace(String(home)));
+            root.leave(2.2, position.value, 0, 0);
+            NavGesture.recentsOpen = false;
+        }
+        function close(card: var): void {
+            card.closing = true;
+            for (const w of card.windows) Hyprland.dispatch(HyprlandCompat.dspClose(`address:${w.address}`));
+        }
+        onDesktopsChanged: {
+            if (root.mode !== "open") return;
+            position.target = Math.max(0, Math.min(root.desktops.length - 1, Math.round(position.target)));
+            // the last card thrown away: nothing left to show
+            if (root.desktops.length === 0) NavGesture.recentsOpen = false;
+        }
+
+        Item {
+            id: stage
+            anchors.fill: parent
+            opacity: root.shown ? 1 : 0
+            focus: root.mode === "open"
+            Keys.onEscapePressed: NavGesture.recentsOpen = false
+
+            // The wallpaper as the desktop shows it (panels/Background), and a shade over it.
+            // Never see-through: the app itself would show behind its own shrunk card.
+            Rectangle {
                 anchors.fill: parent
-                onClicked: {
-                    panel.windows.forEach(w => Hyprland.dispatch(HyprlandCompat.dspClose(`address:${w.address}`)));
-                    panel.leave();
-                    fadeOut.restart();
+                color: "#0b0e14"
+            }
+            Image {
+                anchors.fill: parent
+                fillMode: Image.PreserveAspectCrop
+                sourceSize: Qt.size(root.screenW, root.screenH)
+                source: Config.ready ? Config.options.appearance.background.wallpaperPath : ""
+            }
+            Rectangle {
+                anchors.fill: parent
+                color: "black"
+                opacity: 0.45 * Math.min(1, root.shownLift) * root.presence
+            }
+
+            Item {
+                y: root.areaTop
+                width: root.screenW
+                height: root.areaH
+
+                Repeater {
+                    id: cards
+                    // numbers, so that a card stays the same when the window list is read again
+                    model: ScriptModel { values: root.desktops }
+
+                    RecentsCard {
+                        id: card
+                        required property int modelData
+                        required property int index
+                        // cards beside a closed one move up
+                        property real slot: index
+                        Behavior on slot {
+                            enabled: root.mode === "open"
+                            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+                        }
+                        readonly property real distance: Math.abs(slot - position.value)
+
+                        desktop: modelData
+                        windows: root.byDesktop[modelData] ?? []
+                        areaTop: root.areaTop
+                        factor: root.factor
+                        width: root.screenW * factor
+                        height: root.areaH * factor
+                        x: root.screenW / 2 + (slot - position.value) * root.spacing - width / 2
+                        y: root.centerY - height / 2
+                        visible: distance < 2 && !!modelData
+                        // pictures of the cards in sight and of the next one, moving only in sight
+                        wanted: root.visible && distance < 2.5
+                        live: root.visible && distance < 1.5
+                        titleOpacity: Math.max(0, Math.min(1, (root.shownLift - 0.6) / 0.4)) * (1 - Math.min(1, Math.max(0, root.shownLift - 1.2) * 3))
+                        opacity: root.presence * (1 - Math.min(1, -lift / (height * 0.9)))
+
+                        Behavior on lift {
+                            enabled: !touch.pressed
+                            NumberAnimation { id: liftAnim; duration: 200; easing.type: Easing.OutCubic }
+                        }
+                        onLiftChanged: if (closing && !sent && lift < -height) { sent = true; root.close(card); }
+                        property bool sent: false
+                        // an app that asks before it closes keeps its card
+                        Timer {
+                            running: card.sent
+                            interval: 1500
+                            onTriggered: { card.sent = false; card.closing = false; card.lift = 0; }
+                        }
+                    }
+                }
+
+                StyledText {
+                    anchors.centerIn: parent
+                    visible: root.mode === "open" && root.desktops.length === 0
+                    text: I18nService.tr("No recent apps")
+                    color: "white"
+                    font.pixelSize: Math.round(16 * Appearance.effectiveScale)
+                }
+
+                MouseArea {
+                    id: touch
+                    anchors.fill: parent
+                    enabled: root.mode === "open"
+
+                    property real startX: 0
+                    property real startY: 0
+                    property string axis: ""
+                    property var card: null
+                    property real lastX: 0
+                    property real lastY: 0
+                    property real lastAt: 0
+                    property real vx: 0
+                    property real vy: 0
+
+                    function cardAt(x: real, y: real): var {
+                        for (let i = 0; i < cards.count; i++) {
+                            const c = cards.itemAt(i);
+                            if (c && c.visible && x >= c.x && x < c.x + c.width && y >= c.y && y < c.y + c.height) return c;
+                        }
+                        return null;
+                    }
+
+                    onPressed: mouse => {
+                        startX = lastX = mouse.x;
+                        startY = lastY = mouse.y;
+                        lastAt = Date.now();
+                        vx = vy = 0;
+                        axis = "";
+                        card = cardAt(mouse.x, mouse.y);
+                        // a finger stops the strip where it is
+                        position.jump(position.value);
+                        root.grabbedAt = position.value;
+                    }
+                    onPositionChanged: mouse => {
+                        const dx = mouse.x - startX, dy = mouse.y - startY;
+                        const now = Date.now(), dt = Math.max(1, now - lastAt) / 1000;
+                        vx = 0.5 * vx + 0.5 * (mouse.x - lastX) / dt;
+                        vy = 0.5 * vy + 0.5 * (mouse.y - lastY) / dt;
+                        lastX = mouse.x;
+                        lastY = mouse.y;
+                        lastAt = now;
+                        if (axis === "" && Math.hypot(dx, dy) > 10 * Appearance.effectiveScale)
+                            axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+                        if (axis === "x") {
+                            const at = root.grabbedAt - dx / root.spacing;
+                            position.jump(Math.max(-0.4, Math.min(root.desktops.length - 0.6, at)));
+                        } else if (axis === "y" && card) {
+                            card.lift = Math.min(0, dy);
+                        }
+                    }
+                    onReleased: mouse => {
+                        if (root.mode !== "open") return; // the long press has done it
+                        if (Date.now() - lastAt > 80) vx = vy = 0;
+                        if (axis === "x") {
+                            root.settle(1, Math.round(position.value - 0.25 * vx / root.spacing), vx / root.screenW, 0);
+                        } else {
+                            root.settle(1, Math.round(position.value), 0, 0);
+                            if (axis === "y" && card) {
+                                const away = vy < -600 * Appearance.effectiveScale || (vy < 200 && -card.lift > 0.3 * card.height);
+                                card.closing = away;
+                                card.lift = away ? -card.height * 1.3 : 0;
+                            } else if (axis === "" && card) {
+                                root.open(card, card.windowAt(mouse.x - card.x, mouse.y - card.y));
+                            } else if (axis === "") {
+                                root.goHome();
+                            }
+                        }
+                    }
+                    onPressAndHold: mouse => {
+                        if (axis === "" && card) root.openBeside(card, card.windowAt(mouse.x - card.x, mouse.y - card.y));
+                    }
+                    onCanceled: {
+                        if (root.mode !== "open") return;
+                        if (card) card.lift = 0;
+                        root.settle(1, Math.round(position.value), 0, 0);
+                    }
+                }
+
+                RippleButton {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: root.areaH - height - 56 * Appearance.effectiveScale
+                    implicitWidth: 128 * Appearance.effectiveScale
+                    implicitHeight: 44 * Appearance.effectiveScale
+                    buttonRadius: height / 2
+                    buttonText: I18nService.tr("Close all")
+                    visible: opacity > 0
+                    opacity: root.mode === "open" && root.desktops.length > 0 ? Math.max(0, Math.min(1, root.shownLift * 2 - 1)) * root.presence : 0
+                    Behavior on opacity { NumberAnimation { duration: 120 } }
+                    onClicked: {
+                        for (let i = 0; i < cards.count; i++) {
+                            const c = cards.itemAt(i);
+                            if (c && !c.closing) { c.closing = true; c.lift = -c.height * 1.3; }
+                        }
+                    }
                 }
             }
         }

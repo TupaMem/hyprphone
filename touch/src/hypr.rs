@@ -1,4 +1,4 @@
-//! The Hyprland IPC socket, for programs that need it now and then (touch-shell has its own).
+//! The Hyprland IPC socket.
 use std::env;
 use std::io::{self, Read, Write};
 use std::os::unix::net::UnixStream;
@@ -8,16 +8,17 @@ use std::time::Duration;
 /// A compositor that does not answer must not hang the caller (the power key above all).
 const REPLY_TIMEOUT: Duration = Duration::from_secs(1);
 
-fn socket_path() -> io::Result<PathBuf> {
+/// `.socket.sock` takes requests, `.socket2.sock` sends events.
+pub fn socket_path(name: &str) -> io::Result<PathBuf> {
     let runtime = env::var("XDG_RUNTIME_DIR").map_err(|_| io::Error::other("XDG_RUNTIME_DIR is not set"))?;
     let sig = env::var("HYPRLAND_INSTANCE_SIGNATURE")
         .map_err(|_| io::Error::other("HYPRLAND_INSTANCE_SIGNATURE is not set: run inside a Hyprland session"))?;
-    Ok(PathBuf::from(runtime).join("hypr").join(sig).join(".socket.sock"))
+    Ok(PathBuf::from(runtime).join("hypr").join(sig).join(name))
 }
 
 /// One request to the Hyprland IPC socket; the reply is read until the server closes it.
 fn request(req: &str) -> io::Result<String> {
-    let mut sock = UnixStream::connect(socket_path()?)?;
+    let mut sock = UnixStream::connect(socket_path(".socket.sock")?)?;
     sock.set_read_timeout(Some(REPLY_TIMEOUT))?;
     sock.write_all(req.as_bytes())?;
     let mut reply = String::new();
@@ -25,13 +26,19 @@ fn request(req: &str) -> io::Result<String> {
     Ok(reply)
 }
 
-fn json(req: &str) -> Option<serde_json::Value> {
+pub fn json(req: &str) -> Option<serde_json::Value> {
     serde_json::from_str(&request(req).ok()?).ok()
 }
 
 /// Hyprland 0.55+ with a Lua config takes dispatchers and options in Lua syntax only.
-fn uses_lua() -> bool {
+pub fn uses_lua() -> bool {
     json("j/status").is_some_and(|v| v["configProvider"] == "lua")
+}
+
+/// A dispatcher in the old words (`workspace 3`), sent in the syntax Hyprland takes.
+pub fn dispatch(cmd: &str, lua: bool) -> io::Result<()> {
+    let reply = request(&format!("dispatch {}", if lua { crate::actions::to_lua(cmd) } else { cmd.to_string() }))?;
+    if reply.trim() == "ok" { Ok(()) } else { Err(io::Error::other(reply.trim().to_string())) }
 }
 
 /// Draws the whole screen once, without changing anything: setting `cursor:zoom_factor`

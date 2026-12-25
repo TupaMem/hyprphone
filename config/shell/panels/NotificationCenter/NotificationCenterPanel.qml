@@ -8,6 +8,7 @@ Variants {
 
     TopSheet {
         id: sheet
+        pullable: true
         rightHalf: false
         onPulledOpen: { GlobalStates.closeAllPanels(); GlobalStates.notificationCenterOpen = true; }
         name: "notification-center"

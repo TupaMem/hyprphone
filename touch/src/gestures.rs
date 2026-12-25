@@ -6,17 +6,14 @@
 //! pinch in the centre) produces no gesture.
 use std::collections::BTreeMap;
 
-pub const EDGE: f64 = 0.05; // edge zone (sides; below it a pull up counts)
+pub const EDGE: f64 = 0.05; // edge zone (top, sides)
 /// Where the swipe down starts: the status bar (real fingers land well below the rim).
 pub const TOP_EDGE: f64 = 0.12;
-/// Bottom edge zone for the swipe up (minimise the app / open the drawer): twice the
-/// other edges, about 48 px of a 480 px wide phone screen. Touches are only read, never
-/// taken from the app, so taps there (keyboard's bottom row, dock) still reach it.
+/// Bottom edge zone for the swipe up (home, Recents, the drawer; router.rs): twice the
+/// other edges, about 48 px of a 480 px wide phone screen.
 pub const BOTTOM_EDGE: f64 = 0.10;
-pub const CORNER: f64 = 0.15; // bottom corner square, for the rescue hold
-/// Where the swipe inward for Back starts: the shell's strips along the sides
-/// (PhoneConfig.edgeWidth) keep those touches from the app.
-pub const BACK_EDGE: f64 = 0.042;
+pub const CORNER: f64 = 0.15; // bottom corner square
+pub const TRIPLE: f64 = 0.10; // how far all three fingers of a swipe move before it counts
 pub const SWIPE: f64 = 0.12; // minimal swipe length
 pub const SLOP: f64 = 0.02; // movement below this counts as "finger at rest"
 pub const HOLD: f64 = 0.3; // seconds a finger rests before it becomes an anchor or magnet
@@ -25,30 +22,30 @@ pub const PULL_REST: f64 = 0.08; // seconds without motion before a lift counts 
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    EdgeUpBottom,
     EdgeDownTop,
+    CornerLeft,
+    CornerRight,
     AnchorNext,
     AnchorPrev,
     MagnetStart,
     MagnetDrag,
     MagnetRelease,
+    /// Three fingers moving the same way (sent once, while they are still down).
+    ThreeLeft,
+    ThreeRight,
+    ThreeUp,
+    ThreeDown,
     /// One finger held still in each bottom corner: opens the rescue app picker,
     /// which works without the shell.
     Rescue,
-    /// One finger moving up, every frame, so the shell can follow it: from the bottom edge
-    /// (there also along it), or from anywhere below the top edge (main.rs streams that one
-    /// only on an empty desktop). `dx` is where the finger came down and `dy` where it is
-    /// now, as fractions of the screen height (0 top, 1 bottom); `side` is how far it went
-    /// sideways, as a fraction of the width.
+    /// One finger moving up, every frame, so the app drawer can follow it: from anywhere
+    /// between the top edge and the bottom edge (engine.rs streams it only on an empty
+    /// desktop; the bottom edge itself is nav.rs). `dx` is where the finger came down and
+    /// `dy` where it is now, as fractions of the screen height (0 top, 1 bottom).
     BottomPull,
     /// The same down from the top edge, for the shades; `side` is where it started across
     /// the screen (0 left, 1 right).
     TopPull,
-    /// The same inward from a side, for Back: `dx` is how far inward (fraction of the
-    /// width), `dy` the height; `side` 0 from the left, 1 from the right.
-    BackPull,
-    /// A swipe up from the bottom edge that rested before the lift: recents.
-    EdgeHoldBottom,
     /// That finger lifted: `dy` as above, `dx` its upward speed in screens per second
     /// (smoothed over the last frames; 0 when it rested before lifting).
     BottomPullEnd,
@@ -115,11 +112,19 @@ pub struct Recognizer {
     contacts: BTreeMap<usize, Contact>, // all contacts of the current session
     magnet: bool,
     pulling: Option<Kind>, // the pull that streams for the only finger of the session
+    muted: bool,   // these fingers belong to another gesture until all of them are up
 }
 
 impl Recognizer {
     pub fn new(width: f64, height: f64) -> Self {
-        Recognizer { w: width, h: height, s: width.min(height), contacts: BTreeMap::new(), magnet: false, pulling: None }
+        Recognizer { w: width, h: height, s: width.min(height), contacts: BTreeMap::new(), magnet: false, pulling: None, muted: false }
+    }
+
+    /// The fingers on the screen are taken by another gesture: nothing comes of them here.
+    pub fn mute(&mut self) {
+        self.muted = true;
+        self.pulling = None;
+        self.magnet = false;
     }
 
     pub fn down(&mut self, id: usize, x: f64, y: f64, t: f64) -> Vec<Gesture> {
@@ -128,6 +133,7 @@ impl Recognizer {
             self.contacts.clear();
             self.magnet = false;
             self.pulling = None;
+            self.muted = false;
         }
         self.contacts.insert(id, Contact::new(x, y, t));
         if self.pulling.take().is_some() {
@@ -140,6 +146,9 @@ impl Recognizer {
         match self.contacts.get(&id) {
             Some(c) if !c.up => {}
             _ => return Vec::new(),
+        }
+        if self.muted {
+            return Vec::new();
         }
         let active: Vec<Contact> = self.contacts.values().filter(|c| !c.up).copied().collect();
         let entering = !self.magnet && active.len() == 3 && active.iter().all(|k| t - k.at >= HOLD);
@@ -165,6 +174,10 @@ impl Recognizer {
             }
         }
         if !self.magnet {
+            if let Some(kind) = self.triple() {
+                self.mute();
+                return vec![Gesture::at(kind, t)];
+            }
             return self.pull(id, t);
         }
         let mut out = Vec::new();
@@ -198,6 +211,9 @@ impl Recognizer {
         if self.contacts.values().any(|c| !c.up) {
             return Vec::new();
         }
+        if self.muted {
+            return Vec::new();
+        }
         if self.magnet {
             return vec![Gesture::at(Kind::MagnetRelease, t)];
         }
@@ -213,45 +229,55 @@ impl Recognizer {
         out
     }
 
-    /// The only finger of the session makes one of the pulls: stream where it is.
+    /// Three fingers, all moved TRIPLE the same way.
+    fn triple(&self) -> Option<Kind> {
+        let cs: Vec<&Contact> = self.contacts.values().collect();
+        if cs.len() != 3 || cs.iter().any(|c| c.up) {
+            return None;
+        }
+        let far = |f: &dyn Fn(&Contact) -> (f64, f64)| {
+            cs.iter().all(|c| {
+                let (along, across) = f(c);
+                along >= TRIPLE * self.s && along >= 1.5 * across.abs()
+            })
+        };
+        if far(&|c| (c.x0 - c.x, c.y - c.y0)) {
+            Some(Kind::ThreeLeft)
+        } else if far(&|c| (c.x - c.x0, c.y - c.y0)) {
+            Some(Kind::ThreeRight)
+        } else if far(&|c| (c.y0 - c.y, c.x - c.x0)) {
+            Some(Kind::ThreeUp)
+        } else if far(&|c| (c.y - c.y0, c.x - c.x0)) {
+            Some(Kind::ThreeDown)
+        } else {
+            None
+        }
+    }
+
+    /// The only finger of the session moves up from the middle of the screen, or down from
+    /// the top edge: stream its height so the drawer or a shade can follow it.
     fn pull(&mut self, id: usize, t: f64) -> Vec<Gesture> {
         if self.contacts.len() != 1 {
             return Vec::new();
         }
         let Some(c) = self.contacts.get(&id) else { return Vec::new() };
-        let (s, w, h) = (self.s, self.w, self.h);
-        let (dx, up) = (c.x - c.x0, c.y0 - c.y);
-        let right = c.x0 >= w - BACK_EDGE * s;
-        let inward = if right { -dx } else { dx };
-        let kind = match self.pulling {
-            Some(k) => k,
-            None => {
-                let bottom = c.y0 >= h - BOTTOM_EDGE * s;
-                let top = c.y0 <= TOP_EDGE * s;
-                let slop = SLOP * s;
-                let k = if bottom {
-                    // the edge is the shell's: up is home, along it the neighbouring app
-                    (up > slop || dx.abs() > slop).then_some(Kind::BottomPull)
-                } else if top && -up > slop && dx.abs() < -up {
-                    Some(Kind::TopPull)
-                } else if (right || c.x0 <= BACK_EDGE * s) && inward > slop && up.abs() < inward {
-                    Some(Kind::BackPull)
-                } else {
-                    // from the middle only a clearly vertical drag, so a sideways or
-                    // diagonal one stays the app's (or the shell's)
-                    (!top && up > 1.5 * slop && dx.abs() < 0.6 * up).then_some(Kind::BottomPull)
-                };
-                let Some(k) = k else { return Vec::new() };
-                self.pulling = Some(k);
-                k
-            }
-        };
-        let (dx, side) = match kind {
-            Kind::TopPull => (c.y0 / h, c.x0 / w),
-            Kind::BackPull => (inward / w, if right { 1.0 } else { 0.0 }),
-            _ => (c.y0 / h, dx / w),
-        };
-        vec![Gesture { kind, t, dx, dy: c.y / h, side, edge: None }]
+        let (s, h) = (self.s, self.h);
+        if self.pulling.is_none() {
+            let (dx, up) = (c.x - c.x0, c.y0 - c.y);
+            let top = c.y0 <= TOP_EDGE * s;
+            let middle = !top && c.y0 < h - BOTTOM_EDGE * s;
+            // only a clearly vertical drag, so a sideways or diagonal one stays the app's
+            // (or the shell's)
+            self.pulling = if middle && up > 1.5 * SLOP * s && dx.abs() < 0.6 * up {
+                Some(Kind::BottomPull)
+            } else if top && -up > SLOP * s && dx.abs() < -up {
+                Some(Kind::TopPull)
+            } else {
+                None
+            };
+        }
+        let Some(kind) = self.pulling else { return Vec::new() };
+        vec![Gesture { kind, t, dx: c.y0 / h, dy: c.y / h, side: c.x0 / self.w, edge: None }]
     }
 
     /// Positions of the active contacts (or of all contacts when `all` is set).
@@ -275,17 +301,17 @@ impl Recognizer {
         if dx.hypot(dy) < SWIPE * s {
             return out; // tap: app input
         }
-        if c.y0 >= h - BOTTOM_EDGE * s && up >= SWIPE * s && dx.abs() < 0.5 * up {
-            let rested = c.t - c.at >= HOLD;
-            out.push(Gesture::at(if rested { Kind::EdgeHoldBottom } else { Kind::EdgeUpBottom }, c.t));
-        }
-        // along the bottom edge: the neighbouring workspace
-        if c.y0 >= h - BOTTOM_EDGE * s && dx.abs() >= SWIPE * s && dy.abs() < 0.5 * dx.abs() {
-            out.push(Gesture::at(if dx < 0.0 { Kind::AnchorNext } else { Kind::AnchorPrev }, c.t));
+        let corner = CORNER * s;
+        if c.y0 >= h - corner && up >= SWIPE * s {
+            if c.x0 <= corner && dx >= 0.5 * up {
+                out.push(Gesture::at(Kind::CornerLeft, c.t));
+            }
+            if c.x0 >= w - corner && -dx >= 0.5 * up {
+                out.push(Gesture::at(Kind::CornerRight, c.t));
+            }
         }
         if c.y0 <= TOP_EDGE * s && dy >= SWIPE * s && dy.abs() >= dx.abs() {
-            // dx: where it started across the screen (0 left, 1 right)
-            out.push(Gesture { dx: c.x0 / w, ..Gesture::at(Kind::EdgeDownTop, c.t) });
+            out.push(Gesture { side: c.x0 / w, ..Gesture::at(Kind::EdgeDownTop, c.t) });
         }
         out
     }
@@ -333,16 +359,6 @@ mod tests {
     /// (time, is_down, is_up, x, y) for one finger; `id` is assigned by `run`.
     type Step = (f64, u8, f64, f64);
 
-    #[test]
-    fn swipe_down_says_where_it_started() {
-        let g = run(vec![quick((900.0, 100.0), (900.0, 500.0))]);
-        assert_eq!(g[0].kind, Kind::TopPull);
-        assert!(g[0].side > 0.8 && g[0].dy > g[0].dx);
-        let swipe = g.last().unwrap();
-        assert_eq!(swipe.kind, Kind::EdgeDownTop);
-        assert!(swipe.dx > 0.8);
-    }
-
     /// One finger: touches at `from`, rests `hold` s, moves to `to` in `dur` s, lifts.
     fn finger(from: (f64, f64), to: (f64, f64), start: f64, hold: f64, dur: f64, steps: usize) -> Vec<Step> {
         let mut out = vec![(start, 0, from.0, from.1)];
@@ -379,82 +395,45 @@ mod tests {
 
     /// The gestures without the drawer's pull stream.
     fn kinds(gs: &[Gesture]) -> Vec<Kind> {
-        let stream = [Kind::BottomPull, Kind::TopPull, Kind::BackPull, Kind::BottomPullEnd, Kind::BottomPullCancel];
+        let stream = [Kind::BottomPull, Kind::TopPull, Kind::BottomPullEnd, Kind::BottomPullCancel];
         gs.iter().map(|g| g.kind).filter(|k| !stream.contains(k)).collect()
     }
 
     #[test]
-    fn bottom_edge_hold_and_sideways() {
-        let up = || quick((540.0, 2390.0), (540.0, 1600.0));
-        assert_eq!(kinds(&run(vec![up()])), [Kind::EdgeUpBottom]);
-        let mut held = up();
-        held.last_mut().unwrap().0 += HOLD + 0.1; // the lift comes late
-        assert_eq!(kinds(&run(vec![held])), [Kind::EdgeHoldBottom]);
-        assert_eq!(kinds(&run(vec![quick((800.0, 2390.0), (300.0, 2380.0))])), [Kind::AnchorNext]);
+    fn the_bottom_edge_is_not_the_recognizers() {
+        assert!(run(vec![quick((540.0, 2390.0), (540.0, 1200.0))]).is_empty());
+        assert!(run(vec![quick((540.0, 2310.0), (540.0, 1950.0))]).is_empty());
     }
 
     #[test]
-    fn bottom_edge_swipe_up() {
-        assert_eq!(kinds(&run(vec![quick((540.0, 2390.0), (540.0, 2000.0))])), [Kind::EdgeUpBottom]);
-    }
-
-    #[test]
-    fn bottom_edge_zone_is_taller_than_the_side_edges() {
-        // 90 units above the bottom of 1080x2400: inside the bottom zone (108)
-        assert_eq!(kinds(&run(vec![quick((540.0, 2310.0), (540.0, 1950.0))])), [Kind::EdgeUpBottom]);
-        // 150 units above: an ordinary scroll in the app
-        assert!(kinds(&run(vec![quick((540.0, 2250.0), (540.0, 1900.0))])).is_empty());
-    }
-
-    #[test]
-    fn bottom_swipe_streams_the_pull_then_ends_it() {
-        let gs = run(vec![quick((540.0, 2390.0), (540.0, 1200.0))]);
+    fn a_pull_from_the_middle_streams_then_ends() {
+        let gs = run(vec![quick((540.0, 1500.0), (540.0, 900.0))]);
         let pulls: Vec<&Gesture> = gs.iter().filter(|g| g.kind == Kind::BottomPull).collect();
         assert!(pulls.len() >= 4);
         assert!(pulls.windows(2).all(|p| p[1].dy < p[0].dy)); // follows the finger up
-        let end = gs.iter().find(|g| g.kind == Kind::BottomPullEnd).expect("end");
-        assert!((end.dy - 0.5).abs() < 1e-9);
+        assert!((pulls[0].dx - 1500.0 / H).abs() < 1e-9); // and carries where it started
+        let end = gs.last().unwrap();
+        assert_eq!(end.kind, Kind::BottomPullEnd);
+        assert!((end.dy - 900.0 / H).abs() < 1e-9);
         assert!(end.dx > 0.0); // moving up
-        // the end comes before the swipe itself
-        let i_end = gs.iter().position(|g| g.kind == Kind::BottomPullEnd).unwrap();
-        let i_swipe = gs.iter().position(|g| g.kind == Kind::EdgeUpBottom).unwrap();
-        assert!(i_end < i_swipe);
     }
 
     #[test]
-    fn pull_from_the_middle_carries_where_it_started() {
-        let gs = run(vec![quick((540.0, 1500.0), (540.0, 900.0))]);
-        let p = gs.iter().find(|g| g.kind == Kind::BottomPull).expect("pull");
-        assert!((p.dx - 1500.0 / H).abs() < 1e-9);
-        // and it is no edge swipe
-        assert!(!kinds(&gs).contains(&Kind::EdgeUpBottom));
+    fn three_fingers_the_same_way() {
+        let swipe = |dx: f64, dy: f64| -> Vec<Gesture> {
+            run([300.0, 500.0, 700.0].iter().map(|&x| quick((x, 1200.0), (x + dx, 1200.0 + dy))).collect())
+        };
+        assert_eq!(kinds(&swipe(-250.0, 10.0)), [Kind::ThreeLeft]);
+        assert_eq!(kinds(&swipe(250.0, 10.0)), [Kind::ThreeRight]);
+        assert_eq!(kinds(&swipe(0.0, -300.0)), [Kind::ThreeUp]);
+        assert_eq!(kinds(&swipe(0.0, 300.0)), [Kind::ThreeDown]);
+        assert!(kinds(&swipe(20.0, 30.0)).is_empty());
     }
 
     #[test]
-    fn back_from_both_sides_not_from_the_bottom_edge() {
-        let first = |a, b| run(vec![quick(a, b)]).first().copied();
-        let l = first((10.0, 1200.0), (400.0, 1250.0)).unwrap();
-        assert_eq!((l.kind, l.side), (Kind::BackPull, 0.0));
-        let gs = run(vec![quick((1075.0, 1200.0), (700.0, 1250.0))]);
-        assert_eq!((gs[0].kind, gs[0].side), (Kind::BackPull, 1.0));
-        assert!(gs[1].dx > gs[0].dx); // grows inward from either side
-        assert_eq!(first((10.0, 2390.0), (400.0, 2380.0)).unwrap().kind, Kind::BottomPull);
-        assert!(first((10.0, 1200.0), (40.0, 1700.0)).is_none()); // a scroll along the side
-    }
-
-    #[test]
-    fn home_works_over_the_whole_edge_and_sideways() {
-        for x in [20.0, 540.0, 1060.0] {
-            let gs = run(vec![quick((x, 2390.0), (x, 1900.0))]);
-            assert_eq!(gs[0].kind, Kind::BottomPull);
-        }
-        let gs = run(vec![quick((300.0, 2390.0), (700.0, 2385.0))]);
-        assert_eq!(gs[0].kind, Kind::BottomPull);
-        assert!(gs[5].side > 0.3);
-    }
-
-    #[test]
-    fn no_pull_from_the_top_or_sideways() {
+    fn no_pull_from_corners_top_or_sideways() {
+        let gs = run(vec![quick((20.0, 2390.0), (300.0, 2100.0))]);
+        assert!(!gs.iter().any(|g| g.kind == Kind::BottomPull));
         let gs = run(vec![quick((540.0, 30.0), (540.0, 10.0))]);
         assert!(!gs.iter().any(|g| g.kind == Kind::BottomPull));
         let gs = run(vec![quick((300.0, 1500.0), (800.0, 1300.0))]);
@@ -463,12 +442,30 @@ mod tests {
 
     #[test]
     fn a_rest_before_lifting_ends_with_no_speed() {
-        let mut f = finger((540.0, 2390.0), (540.0, 1500.0), 0.0, 0.0, 0.3, 6);
+        let mut f = finger((540.0, 2000.0), (540.0, 1500.0), 0.0, 0.0, 0.3, 6);
         let lift = f.pop().unwrap();
         f.push((lift.0 + 0.3, 2, lift.2, lift.3));
         let gs = run(vec![f]);
         let end = gs.iter().find(|g| g.kind == Kind::BottomPullEnd).unwrap();
         assert_eq!(end.dx, 0.0);
+    }
+
+    #[test]
+    fn bottom_corner_diagonal() {
+        assert_eq!(kinds(&run(vec![quick((20.0, 2390.0), (300.0, 2100.0))])), [Kind::CornerLeft]);
+        assert_eq!(kinds(&run(vec![quick((1060.0, 2390.0), (780.0, 2100.0))])), [Kind::CornerRight]);
+    }
+
+    #[test]
+    fn a_pull_from_the_top_says_where_it_started() {
+        let gs = run(vec![quick((900.0, 100.0), (900.0, 500.0))]);
+        assert_eq!(gs[0].kind, Kind::TopPull);
+        assert!(gs[0].side > 0.8 && gs[0].dy > gs[0].dx);
+        assert_eq!(gs[gs.len() - 2].kind, Kind::BottomPullEnd);
+        assert!(gs[gs.len() - 2].dx < 0.0); // moving down
+        assert_eq!((gs.last().unwrap().kind, gs.last().unwrap().side > 0.8), (Kind::EdgeDownTop, true));
+        // along the status bar it is nobody's
+        assert!(run(vec![quick((300.0, 60.0), (800.0, 90.0))]).is_empty());
     }
 
     #[test]

@@ -660,6 +660,13 @@ property JsonObject background: JsonObject {
                 property real speed: 1.0
             }
 
+            // --- Phone (hyprphone) ---
+            property JsonObject phone: JsonObject {
+                // Where a newly opened app goes: "desktop" (one of its own) or "beside" the
+                // windows already there. Read by config/hypr/nandoroid/desktops.lua.
+                property string newApps: "desktop"
+            }
+
             // --- Interactions ---
             property JsonObject interactions: JsonObject {
                 property JsonObject desktop: JsonObject {

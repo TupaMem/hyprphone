@@ -46,6 +46,7 @@ ShellRoot {
     // Reference singletons to ensure they are instantiated at startup
     readonly property var _caffeine: Caffeine
     readonly property var _versionService: VersionService
+    readonly property var _backNavigation: BackNavigation
 
     Component.onCompleted: {
         MaterialThemeLoader.reapplyTheme()
@@ -138,6 +139,9 @@ ShellRoot {
     Launcher {}
     Loader { active: Config.ready && Config.options.system ? (Config.options.system.unloadInactivePanels ? GlobalStates.overviewOpen : true) : true; asynchronous: false; sourceComponent: OverviewPopup {} }
 
+    // hyprphone: the swipe from the bottom edge and the recent apps
+    Recents {}
+
     // ── Phase 10: Settings ──
     Loader {
         active: Config.ready && Config.options.system
@@ -165,6 +169,13 @@ ShellRoot {
     TimePickerPanel {}
     AddNetworkPanel {}
     NetworkPasswordPanel {}
+
+    IpcHandler {
+        target: "recents"
+        function open() { NavGesture.recentsOpen = true }
+        function close() { NavGesture.recentsOpen = false }
+        function toggle() { NavGesture.toggleRecents() }
+    }
 
     IpcHandler {
         target: "launcher"
@@ -221,16 +232,6 @@ ShellRoot {
         function open() { GlobalStates.quickSettingsOpen = true }
         function close() { GlobalStates.quickSettingsOpen = false }
         function toggle() { GlobalStates.quickSettingsOpen = !GlobalStates.quickSettingsOpen }
-    }
-
-    Recents {}
-    BackGesture {}
-
-    IpcHandler {
-        target: "recents"
-        function open() { GlobalStates.closeAllPanels(); GlobalStates.recentsOpen = true }
-        function close() { GlobalStates.recentsOpen = false }
-        function toggle() { if (GlobalStates.recentsOpen) close(); else open() }
     }
 
     IpcHandler {
