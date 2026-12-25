@@ -172,7 +172,8 @@ Variants {
                         GlobalStates.launcherOpen = true;
                     }
                     // Swipe Down -> Regional Panels
-                    else if (deltaY < -100) {
+                    // a phone: a short quick flick is enough, as on Android
+                    else if (deltaY < (PhoneConfig.enabled ? -40 : -100)) {
                         isDragging = false;
                         let relativeX = startX / parent.width;
                         if (relativeX < 0.33) {
