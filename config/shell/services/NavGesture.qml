@@ -35,7 +35,7 @@ Singleton {
     onInFlightChanged: TouchStream.say("flight " + (inFlight ? 1 : 0))
 
     signal started()
-    // kind: home, recents, cancel or switch (to `desktop`); speeds in widths per second
+    // kind: home, recents, cancel, next or prev (the task beside); speeds in widths per second
     signal ended(string kind, int desktop, real vx, real vy)
 
     function toggleRecents(): void {
@@ -53,26 +53,6 @@ Singleton {
     // nothing stays open behind the lock screen
     readonly property bool behindLock: root.recentsOpen && GlobalStates.screenLocked
     onBehindLockChanged: if (behindLock) Qt.callLater(() => root.recentsOpen = false)
-
-    // An earlier version put windows away on hidden workspaces at a home swipe. Any still
-    // there after an update get a desktop of their own, or nobody would find them again.
-    Timer {
-        running: PhoneConfig.enabled
-        interval: 3000
-        onTriggered: {
-            const away = {};
-            let last = 0;
-            for (const w of HyprlandData.windowList) {
-                const name = w.workspace?.name ?? "";
-                if (name.startsWith("special:min")) away[name] = [...(away[name] ?? []), w.address];
-                else last = Math.max(last, w.workspace?.id ?? 0);
-            }
-            for (const name in away) {
-                last++;
-                for (const a of away[name]) Hyprland.dispatch(HyprlandCompat.dspMoveToWsSilent(String(last), `address:${a}`));
-            }
-        }
-    }
 
     function num(v): real {
         const f = parseFloat(v);
@@ -115,6 +95,7 @@ Singleton {
         // a swipe over Recents that comes to nothing leaves Recents
         if (kind === "cancel" && root.recentsOpen) kind = "recents";
         root.ended(kind, desktop, vx, vy);
+        if (kind === "home" && !root.fromHome) Tasks.park(HyprlandData.activeWorkspace?.id ?? 0);
         root.recentsOpen = kind === "recents";
     }
 

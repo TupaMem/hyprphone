@@ -50,6 +50,7 @@ singleton TouchStream TouchStream.qml
 singleton MotionLog MotionLog.qml
 singleton DrawerPull DrawerPull.qml
 singleton NavGesture NavGesture.qml
+singleton Tasks Tasks.qml
 singleton BackNavigation BackNavigation.qml
 singleton MobileNetwork MobileNetwork.qml
 singleton VersionService VersionService.qml

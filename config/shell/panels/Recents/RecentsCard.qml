@@ -12,8 +12,8 @@ import "../../widgets"
 Item {
     id: root
 
-    // desktop number and its windows (hyprctl clients)
-    required property int desktop
+    // the task (services/Tasks) and its windows (hyprctl clients)
+    required property string task
     required property var windows
     // the screen's area below the status bar, in logical px
     required property real areaTop

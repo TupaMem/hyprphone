@@ -12,7 +12,7 @@ import "."
  *
  * A swipe from the bottom edge shrinks the whole desktop under the finger; a rest turns it
  * into a card in Recents with its neighbours beside it, a flick sends it home, back down
- * puts it back, sideways brings the desktop next to it. The real desktop stays where it is:
+ * puts it back, sideways brings the task next to it. The desktop itself stays where it is:
  * this window covers it with the wallpaper and live pictures of the windows, at first
  * exactly in place, so nothing is seen to change hands.
  *
@@ -57,23 +57,14 @@ Variants {
         }
         mask: Region { item: root.mode === "open" ? touch : null }
 
-        // ── Desktops ──
-        readonly property var byDesktop: {
-            const map = {};
-            for (const w of HyprlandData.windowList) {
-                const id = w.workspace?.id ?? 0;
-                if (id <= 0 || w.mapped === false || w.hidden) continue;
-                if (!map[id]) map[id] = [];
-                map[id].push(w);
-            }
-            return map;
-        }
-        readonly property var desktops: Object.keys(byDesktop).map(Number).sort((a, b) => a - b)
+        // ── Tasks ── one card each (services/Tasks), the newest right
+        readonly property var keys: Tasks.list.map(t => t.key)
         readonly property int activeDesktop: Hyprland.monitorFor(modelData)?.activeWorkspace?.id ?? HyprlandData.activeWorkspace?.id ?? 0
+        readonly property string activeKey: Tasks.on(activeDesktop)
         // the empty home desktop is right of the last card
-        function slotOf(desktop: int): int {
-            const i = root.desktops.indexOf(desktop);
-            return i >= 0 ? i : root.desktops.length;
+        function slotOf(key: string): int {
+            const i = root.keys.indexOf(key);
+            return i >= 0 ? i : root.keys.length;
         }
 
         // ── Geometry ──
@@ -126,7 +117,7 @@ Variants {
         // and it does not flicker. A window that gives none is shown as a card with its icon.
         property bool shown: false
         readonly property bool picturesReady: {
-            const card = cards.itemAt(root.slotOf(root.activeDesktop));
+            const card = cards.itemAt(root.slotOf(root.activeKey));
             return !card || card.picturesReady;
         }
         onPicturesReadyChanged: root.show(false)
@@ -134,31 +125,47 @@ Variants {
         function show(force: bool): void {
             if (root.shown || root.mode === "idle" || !(force || root.picturesReady)) return;
             root.shown = true;
-            catchUpAnim.restart();
+            if (root.entering) slideAnim.restart();
+            else catchUpAnim.restart();
+        }
+
+        // from the empty desktop the cards come in from the left, at their size
+        property bool entering: false
+        property real slide: 0
+        NumberAnimation on slide { id: slideAnim; running: false; from: 1; to: 0; duration: 300; easing.type: Easing.OutCubic }
+        onSlideChanged: MotionLog.note("slide", slide)
+        function arrive(fromHome: bool): void {
+            slideAnim.stop();
+            root.entering = fromHome;
+            root.slide = fromHome ? 1 : 0;
+            catchUpAnim.stop();
+            root.catchUp = 1;
         }
 
         // ── Following the finger ──
         property real liftBase: 0
-        // the desktop of a card that was caught on its way home
-        property int caught: 0
-        property int leftFrom: 0
+        // the task of a card that was caught on its way home
+        property string caught: ""
+        property string leftFrom: ""
         function take(): void {
             // over Recents, or a card still on its way somewhere: it goes on from there
             const open = root.mode === "open" || root.mode === "leave" && root.shown;
-            root.caught = root.mode === "leave" && lift.to > 1 ? root.leftFrom : 0;
+            root.caught = root.mode === "leave" && lift.to > 1 ? root.leftFrom : "";
             root.liftBase = open ? lift.value : 0;
             root.mode = "drag";
             presenceAnim.stop();
             if (open && root.presence < 1) root.present(root.presence, 1);
             else root.presence = 1;
             if (!open) {
-                const slot = root.slotOf(root.activeDesktop);
+                // along the edge the order stands, so the next swipe goes further back
+                if (!NavGesture.sideways) Tasks.use(root.activeDesktop);
+                const slot = root.slotOf(root.activeKey);
                 // from the home screen Recents comes in with the newest app; along the edge
                 // the finger brings it itself
                 const enters = NavGesture.fromHome && !NavGesture.sideways;
                 position.jump(enters ? Math.max(0, slot - 1) : slot);
                 lift.jump(0);
-                if (enters) root.present(0, 1);
+                root.arrive(enters);
                 patience.restart();
                 root.show(false);
             }
@@ -169,13 +176,13 @@ Variants {
             if (root.mode !== "drag") return;
             lift.jump(Math.max(0, root.liftBase + NavGesture.up * root.screenW / root.cardTravel));
             const at = root.grabbedAt - NavGesture.dx * root.screenW / root.spacing;
-            position.jump(Math.max(-0.4, Math.min(root.desktops.length - 0.6 + (NavGesture.fromHome ? 1 : 0), at)));
+            position.jump(Math.max(-0.4, Math.min(root.keys.length - 0.6 + (NavGesture.fromHome ? 1 : 0), at)));
         }
 
         // ── Letting go ──
         // vx, vy: widths per second, right and up
         function settle(toLift: real, toSlot: real, vx: real, vy: real): void {
-            const last = Math.max(0, root.desktops.length - 1);
+            const last = Math.max(0, root.keys.length - 1);
             root.heavy = toLift === 1 ? 0.38 : toLift === 0 ? 0.32 : 0.46;
             root.firm = toLift === 1 ? 0.82 : 1;
             lift.release(vy * root.screenW / root.cardTravel);
@@ -184,7 +191,7 @@ Variants {
             position.glideTo(toLift === 1 ? Math.max(0, Math.min(last, toSlot)) : toSlot);
         }
         function leave(toLift: real, toSlot: real, vx: real, vy: real): void {
-            if (toLift > 1) root.leftFrom = root.caught || root.desktops[Math.round(position.value)] || 0;
+            if (toLift > 1) root.leftFrom = root.caught || root.keys[Math.round(position.value)] || "";
             root.mode = "leave";
             presenceAnim.stop();
             root.leftAt = Date.now();
@@ -221,9 +228,15 @@ Variants {
             function onUpChanged() { root.follow(); }
             function onEnded(kind, desktop, vx, vy) {
                 if (root.mode !== "drag") return;
+                const here = root.slotOf(root.activeKey);
+                let to = kind === "next" ? here + 1 : kind === "prev" ? here - 1 : here;
+                if (to >= 0 && to < root.keys.length && to !== here)
+                    Tasks.show(root.keys[to], root.activeDesktop, null);
+                else to = here;
                 if (!root.shown) {
-                    // over before the first picture: Hyprland has already done it
-                    if (kind !== "recents") { root.done(); return; }
+                    // over before the first picture: nothing to animate, unless the app
+                    // goes home, which would otherwise just vanish
+                    if (kind !== "recents" && !(kind === "home" && !NavGesture.fromHome)) { root.done(); return; }
                     root.show(true);
                 }
                 if (kind === "recents") {
@@ -232,39 +245,40 @@ Variants {
                 } else if (kind === "home") {
                     root.leave(2.2, position.value, 0, Math.max(vy, 1));
                 } else {
-                    let to = kind === "switch" ? desktop : root.activeDesktop;
                     if (kind === "cancel" && root.caught) {
                         // home was called off after all
-                        to = root.caught;
-                        Hyprland.dispatch(HyprlandCompat.dspWorkspace(String(to)));
+                        to = root.slotOf(root.caught);
+                        Tasks.show(root.caught, root.activeDesktop, null);
                     }
-                    root.leave(0, root.slotOf(to), vx, vy);
+                    root.leave(0, to, vx, vy);
                 }
             }
             function onRecentsOpenChanged() {
                 if (NavGesture.recentsOpen && root.mode !== "open" && root.mode !== "drag") {
                     // without a finger: the corner's diagonal, SUPER+Tab
                     HyprlandData.updateWindowList();
-                    const slot = root.slotOf(root.activeDesktop);
-                    const fromHome = slot >= root.desktops.length;
+                    Tasks.use(root.activeDesktop);
+                    const slot = root.slotOf(root.activeKey);
+                    const fromHome = slot >= root.keys.length;
                     root.mode = "open";
                     if (!root.shown) {
                         lift.jump(fromHome ? 1 : 0);
-                        position.jump(Math.min(slot, Math.max(0, root.desktops.length - 1)));
+                        position.jump(Math.min(slot, Math.max(0, root.keys.length - 1)));
                     }
                     root.present(fromHome ? 0 : 1, 1);
+                    root.arrive(fromHome && !root.shown);
                     patience.restart();
                     root.show(false);
                     root.settle(1, position.value, 0, 0);
                 } else if (!NavGesture.recentsOpen && root.mode === "open") {
-                    root.closeTo(root.activeDesktop);
+                    root.closeTo(root.activeKey);
                 }
             }
         }
 
-        function closeTo(desktop: int): void {
-            const slot = root.slotOf(desktop);
-            if (slot >= root.desktops.length) {
+        function closeTo(key: string): void {
+            const slot = root.slotOf(key);
+            if (slot >= root.keys.length) {
                 root.leave(2.2, position.value, 0, 0);
             } else {
                 root.leave(0, slot, 0, 0);
@@ -274,25 +288,22 @@ Variants {
         // ── In Recents ──
         function open(card: var, window: var): void {
             if (!card || !window) return;
-            Hyprland.dispatch(HyprlandCompat.dspFocusWindow(`address:${window.address}`));
-            root.leave(0, root.slotOf(card.desktop), 0, 0);
+            Tasks.show(card.task, root.activeDesktop, window);
+            root.leave(0, root.slotOf(card.task), 0, 0);
             NavGesture.recentsOpen = false;
         }
         // next to the windows of the desktop Recents was opened over
         function openBeside(card: var, window: var): void {
             if (!card || !window) return;
-            const here = root.activeDesktop;
-            if (card.desktop === here || !root.desktops.includes(here)) { root.open(card, window); return; }
-            Hyprland.dispatch(HyprlandCompat.dspMoveToWsSilent(String(here), `address:${window.address}`));
+            const here = root.activeKey;
+            if (card.task === here || !here) { root.open(card, window); return; }
+            Hyprland.dispatch(HyprlandCompat.dspMoveToWsSilent(String(root.activeDesktop), `address:${window.address}`));
             Hyprland.dispatch(HyprlandCompat.dspFocusWindow(`address:${window.address}`));
             root.leave(0, root.slotOf(here), 0, 0);
             NavGesture.recentsOpen = false;
         }
-        // the empty desktop right of all others, as in touch/src/desktop.rs
         function goHome(): void {
-            let home = root.desktops.length ? root.desktops[root.desktops.length - 1] + 1 : root.activeDesktop;
-            if (home > 10) for (home = 1; root.desktops.includes(home); home++);
-            if (root.desktops.includes(root.activeDesktop)) Hyprland.dispatch(HyprlandCompat.dspWorkspace(String(home)));
+            Tasks.park(root.activeDesktop);
             root.leave(2.2, position.value, 0, 0);
             NavGesture.recentsOpen = false;
         }
@@ -300,11 +311,11 @@ Variants {
             card.closing = true;
             for (const w of card.windows) Hyprland.dispatch(HyprlandCompat.dspClose(`address:${w.address}`));
         }
-        onDesktopsChanged: {
+        onKeysChanged: {
             if (root.mode !== "open") return;
-            position.glideTo(Math.max(0, Math.min(root.desktops.length - 1, Math.round(position.to))));
+            position.glideTo(Math.max(0, Math.min(root.keys.length - 1, Math.round(position.to))));
             // the last card thrown away: nothing left to show
-            if (root.desktops.length === 0) NavGesture.recentsOpen = false;
+            if (root.keys.length === 0) NavGesture.recentsOpen = false;
         }
 
         Item {
@@ -339,12 +350,12 @@ Variants {
 
                 Repeater {
                     id: cards
-                    // numbers, so that a card stays the same when the window list is read again
-                    model: ScriptModel { values: root.desktops }
+                    // keys, so that a card stays the same when the window list is read again
+                    model: ScriptModel { values: root.keys }
 
                     RecentsCard {
                         id: card
-                        required property int modelData
+                        required property string modelData
                         required property int index
                         // cards beside a closed one move up
                         property real slot: index
@@ -354,13 +365,13 @@ Variants {
                         }
                         readonly property real distance: Math.abs(slot - position.value)
 
-                        desktop: modelData
-                        windows: root.byDesktop[modelData] ?? []
+                        task: modelData
+                        windows: Tasks.windowsOf(modelData)
                         areaTop: root.areaTop
                         factor: root.factor
                         width: root.screenW * factor
                         height: root.areaH * factor
-                        x: root.screenW / 2 + (slot - position.value) * root.spacing - width / 2
+                        x: root.screenW / 2 + (slot - position.value) * root.spacing - width / 2 - root.slide * root.screenW
                         y: root.centerY - height / 2
                         visible: distance < 2 && !!modelData
                         // pictures of the cards in sight and of the next one, moving only in sight
@@ -382,7 +393,7 @@ Variants {
 
                 StyledText {
                     anchors.centerIn: parent
-                    visible: root.mode === "open" && root.desktops.length === 0
+                    visible: root.mode === "open" && root.keys.length === 0
                     text: I18nService.tr("No recent apps")
                     color: "white"
                     font.pixelSize: Math.round(16 * Appearance.effectiveScale)
@@ -427,7 +438,7 @@ Variants {
                             axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
                         if (axis === "x") {
                             const at = root.grabbedAt - dx / root.spacing;
-                            position.jump(Math.max(-0.4, Math.min(root.desktops.length - 0.6, at)));
+                            position.jump(Math.max(-0.4, Math.min(root.keys.length - 0.6, at)));
                         } else if (axis === "y" && card) {
                             card.hold(Math.min(0, dy));
                         }
@@ -468,7 +479,7 @@ Variants {
                     buttonRadius: height / 2
                     buttonText: I18nService.tr("Close all")
                     visible: opacity > 0
-                    opacity: root.mode === "open" && root.desktops.length > 0 ? Math.max(0, Math.min(1, root.shownLift * 2 - 1)) * root.presence : 0
+                    opacity: root.mode === "open" && root.keys.length > 0 ? Math.max(0, Math.min(1, root.shownLift * 2 - 1)) * root.presence : 0
                     Behavior on opacity { NumberAnimation { duration: 120 } }
                     onClicked: {
                         for (let i = 0; i < cards.count; i++) {

@@ -17,6 +17,8 @@ pub struct Desktop {
     pub active: i64,
     /// Numbered desktops with windows, ascending.
     pub occupied: Vec<i64>,
+    /// Apps are put away on hidden workspaces: there is something for Recents to show.
+    pub parked: bool,
     /// app_id of the focused window. With none focused (one of two just closed), of the one
     /// used last on the active desktop, and then `unfocused` is its address.
     pub app: String,
@@ -53,8 +55,12 @@ impl Desktop {
 
     fn read() -> Option<Self> {
         let active = hypr::json("j/activeworkspace")?["id"].as_i64()?;
-        let mut occupied: Vec<i64> = hypr::json("j/workspaces")?
-            .as_array()?
+        let workspaces = hypr::json("j/workspaces")?;
+        let workspaces = workspaces.as_array()?;
+        let parked = workspaces.iter().any(|w| {
+            w["name"].as_str().is_some_and(|n| n.starts_with("special:min")) && w["windows"].as_i64().unwrap_or(0) > 0
+        });
+        let mut occupied: Vec<i64> = workspaces
             .iter()
             .filter(|w| w["windows"].as_i64().unwrap_or(0) > 0)
             .filter_map(|w| w["id"].as_i64())
@@ -72,7 +78,7 @@ impl Desktop {
                 unfocused = Some(text(w, "address"));
             }
         }
-        Some(Desktop { active, occupied, app, unfocused })
+        Some(Desktop { active, occupied, parked, app, unfocused })
     }
 }
 
@@ -133,7 +139,7 @@ mod tests {
     use super::*;
 
     fn desk(active: i64, occupied: &[i64]) -> Desktop {
-        Desktop { active, occupied: occupied.to_vec(), app: String::new(), unfocused: None }
+        Desktop { active, occupied: occupied.to_vec(), app: String::new(), unfocused: None, parked: false }
     }
 
     #[test]

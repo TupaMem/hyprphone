@@ -308,7 +308,7 @@ impl Engine {
     /// following, and Recents takes over, as in Android's launchers.
     fn pause(&mut self, on: bool) {
         if let Swipe::Drawer { .. } = self.swipe {
-            let apps = self.watch.now().is_some_and(|d| !d.occupied.is_empty());
+            let apps = self.watch.now().is_some_and(|d| d.parked || !d.occupied.is_empty());
             if !on || !apps {
                 return;
             }
@@ -410,21 +410,25 @@ impl Engine {
     }
 }
 
-/// The word for the shell, and the desktop to go to.
+/// The word for the shell, and the desktop to go to. With a shell listening, the apps and
+/// their order are its own (services/Tasks.qml): it goes nowhere from here.
 fn lead(end: End, desk: &Desktop, from_home: bool, shell: bool) -> (&'static str, Option<i64>) {
     let neighbour = |right| match desk.neighbour(right) {
         Some(d) => ("switch", Some(d)),
         None => ("cancel", None),
     };
     match end {
+        End::Next if shell => ("next", None),
+        End::Prev if shell => ("prev", None),
         End::Next => neighbour(true),
         End::Prev => neighbour(false),
         End::Cancel => ("cancel", None),
         End::Recents if shell => ("recents", None),
-        // from home to home
-        End::Home | End::Recents if from_home => ("home", None),
+        // the shell puts the app away and the desktop stays; from home to home
+        End::Home => ("home", (!shell && !from_home).then(|| desk.home())),
+        End::Recents if from_home => ("home", None),
         // with no shell there are no Recents: home is the nearest thing
-        End::Home | End::Recents => ("home", Some(desk.home())),
+        End::Recents => ("home", Some(desk.home())),
     }
 }
 
@@ -463,15 +467,16 @@ mod tests {
 
     #[test]
     fn where_a_swipe_leads() {
-        let d = Desktop { active: 2, occupied: vec![1, 2], app: "foot".into(), unfocused: None };
-        assert_eq!(lead(End::Home, &d, false, true), ("home", Some(3)));
+        let d = Desktop { active: 2, occupied: vec![1, 2], app: "foot".into(), unfocused: None, parked: false };
+        assert_eq!(lead(End::Home, &d, false, true), ("home", None));
         assert_eq!(lead(End::Recents, &d, false, true), ("recents", None));
-        assert_eq!(lead(End::Prev, &d, false, true), ("switch", Some(1)));
-        assert_eq!(lead(End::Next, &d, false, true), ("cancel", None)); // nothing there
+        assert_eq!(lead(End::Prev, &d, false, true), ("prev", None));
+        assert_eq!(lead(End::Prev, &d, false, false), ("switch", Some(1)));
+        assert_eq!(lead(End::Next, &d, false, false), ("cancel", None)); // nothing there
         // without the shell the gesture still leads home
         assert_eq!(lead(End::Recents, &d, false, false), ("home", Some(3)));
         let home = Desktop { active: 3, ..d };
         assert_eq!(lead(End::Home, &home, true, true), ("home", None));
-        assert_eq!(lead(End::Prev, &home, true, true), ("switch", Some(2)));
+        assert_eq!(lead(End::Prev, &home, true, true), ("prev", None));
     }
 }
