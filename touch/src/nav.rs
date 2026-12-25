@@ -10,6 +10,10 @@ use std::collections::VecDeque;
 // Source Project, Apache License 2.0. Its dp are our sides times 480.
 /// No pause, and no home, below this height (36dp).
 const PAUSE_UP: f64 = 36.0 / 480.0;
+/// A slow release goes home only past this: AOSP's MIN_PROGRESS_FOR_OVERVIEW (0.7, its
+/// button mode) of the way to the card, which the shell draws at 0.3 of the screen's height.
+// shortcut: assumes a 2.2 tall screen; take the height from the engine if another one differs.
+const RETURN_UP: f64 = 0.7 * 0.3 * 2.2;
 /// Two speeds in a row below this are a pause (28.5dp/s).
 const PAUSE_VERY_SLOW: f64 = 28.5 / 480.0;
 /// The first pause: also a sharp slowing (to this part of the speed before) under 285dp/s.
@@ -158,8 +162,8 @@ impl Home {
             side(if vx.abs() > FLING { vx } else { dx })
         } else if self.paused {
             End::Recents
-        } else if vy > 0.0 && up >= PAUSE_UP {
-            End::Home // still on the way up, however slowly
+        } else if vy > 0.0 && up >= RETURN_UP {
+            End::Home // far up and still rising, however slowly
         } else {
             End::Cancel
         };
@@ -281,6 +285,14 @@ mod tests {
         let (h, t, ev) = stroke(&[(0.0, 0.06, 0.2), (0.0, 0.0, 0.5)]);
         assert!(ev.is_empty());
         assert_eq!(h.end(t).0, End::Cancel);
+    }
+
+    #[test]
+    fn a_slow_release_low_returns_the_app() {
+        let (h, t, _) = stroke(&[(0.0, 0.35, 1.0)]);
+        assert_eq!(h.end(t).0, End::Cancel);
+        let (h, t, _) = stroke(&[(0.0, 0.55, 1.5)]);
+        assert_eq!(h.end(t).0, End::Home);
     }
 
     #[test]

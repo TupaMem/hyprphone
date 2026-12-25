@@ -23,7 +23,7 @@ After install: reboot, or run `quickshell -c nandoroid` in an existing Hyprland 
 |---|---|
 | Swipe up from the bottom edge, quickly | Home: an empty desktop right of the others |
 | The same swipe, resting on the way | Recents: the desktop has shrunk under the finger from the first pixel and settles as a card, its neighbours beside it |
-| ... and back down | The app returns to its place |
+| ... and back down, or let go slowly below about a fifth of the screen | The app returns to its place |
 | Sideways along the bottom edge (lowest 24 px) | The neighbouring desktop |
 | In Recents | Tap opens, a long press puts that window next to the app you came from, throwing a card up closes its windows, sideways scrolls, a tap beside the cards goes home |
 | Swipe up on the home screen, above the bottom edge | App drawer, moving with the finger |
