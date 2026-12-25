@@ -40,6 +40,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import Quickshell.Wayland
 
 ShellRoot {
     id: root
@@ -143,6 +144,28 @@ ShellRoot {
 
     // ── Phase 8.6: Hyprphone touch edge gestures ──
     EdgeGestures {}
+
+    // The end of the screen-off animation: even the lowest backlight is far from off
+    // on the OLED panel, so black fades in over everything while the backlight goes
+    // down (hyprphone-screen calls this). Takes no input.
+    PanelWindow {
+        id: veil
+        property bool covered: false
+        property real level: covered ? 1 : 0
+        Behavior on level { NumberAnimation { duration: veil.covered ? 250 : 150 } }
+        visible: level > 0
+        color: Qt.rgba(0, 0, 0, level)
+        anchors { top: true; bottom: true; left: true; right: true }
+        exclusionMode: ExclusionMode.Ignore
+        mask: Region {}
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.namespace: "quickshell:veil"
+    }
+    IpcHandler {
+        target: "veil"
+        function cover(): void { veil.covered = true; }
+        function uncover(): void { veil.covered = false; }
+    }
 
     // ── Phase 9: Launcher & Overview ──
     Launcher {}

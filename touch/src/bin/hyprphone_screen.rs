@@ -155,19 +155,26 @@ impl Screen {
         // whoever asks for something now has the screen
         self.glance = None;
         match act {
-            Act::Off if self.on => match self.backlight.off(self.dimmed.take()) {
+            Act::Off if self.on => match {
+                veil("cover");
+                self.backlight.off(self.dimmed.take())
+            } {
                 Ok(()) => {
                     self.on = false;
                     self.block_touch();
                     eprintln!("hyprphone-screen: off");
                     redraw();
                 }
-                Err(e) => eprintln!("hyprphone-screen: cannot turn the screen off: {e}"),
+                Err(e) => {
+                    veil("uncover");
+                    eprintln!("hyprphone-screen: cannot turn the screen off: {e}");
+                }
             },
             Act::On if !self.on => {
                 if let Err(e) = self.backlight.on() {
                     eprintln!("hyprphone-screen: backlight: {e}");
                 }
+                veil("uncover");
                 self.touch = Touch::Free; // closing the device gives it back
                 self.on = true;
                 eprintln!("hyprphone-screen: on");
@@ -310,6 +317,12 @@ fn redraw() {
     });
 }
 
+/// The shell's black cover for the last part of the fade. Without the shell the
+/// backlight fades alone. On a thread: the power key does not wait for it.
+fn veil(what: &'static str) {
+    thread::spawn(move || Command::new("quickshell").args(["-c", "nandoroid", "ipc", "call", "veil", what]).output());
+}
+
 /// The menu is opened by scripts/hyprphone-power.sh, which knows what to do without the shell.
 fn spawn_menu() {
     let cmd = format!("{}/.local/bin/hyprphone-power", env::var("HOME").unwrap_or_default());
@@ -428,6 +441,7 @@ fn main() -> io::Result<()> {
         }
         redraw();
     }
+    veil("uncover");
     screen.find_keys();
     if screen.keys.is_empty() {
         eprintln!("hyprphone-screen: no power key found (is this user in the input group?); looking again every {KEY_RESCAN:?}");

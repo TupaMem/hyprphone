@@ -147,7 +147,7 @@ Singleton {
         }
         onMultipliedBrightnessChanged: {
             if (monitor.animateChanges) syncBrightness();
-            else setTimer.restart();
+            else if (!monitor.internalUpdate) setTimer.restart(); // a level just read is not written back
         }
 
         function initialize() {
