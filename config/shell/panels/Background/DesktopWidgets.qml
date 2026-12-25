@@ -175,8 +175,8 @@ Variants {
                         GlobalStates.launcherOpen = true;
                     }
                     // Swipe Down -> Regional Panels
-                    // a phone: by speed (as the sheets' own flick), past 20 px so a tap's jitter is not one
-                    else if (PhoneConfig.enabled ? deltaY < -20 && downSpeed.speed() > 0.35 * parent.height : deltaY < -100) {
+                    // a phone: by speed (as the sheets' own flick), past 10 px so a tap's jitter is not one
+                    else if (PhoneConfig.enabled ? deltaY < -10 && downSpeed.speed() > 0.35 * parent.height : deltaY < -100) {
                         isDragging = false;
                         let relativeX = startX / parent.width;
                         if (relativeX < 0.33) {
