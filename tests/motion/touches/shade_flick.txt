@@ -1,0 +1,11 @@
+# In the shade: a notification flicked away.
+#: desktop 3
+#: run notify-send -a Mail "Lunch on Friday" "At noon, the usual place?"; notify-send -a Mail "Invoice" "Due next week"; quickshell -c nandoroid ipc call notifications open
+#: mouse
+size 1440 3168
+sleep 100
+down 0 500 400
+drag 0 600 400 40
+drag 0 900 405 90
+up 0
+sleep 900

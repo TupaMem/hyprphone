@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell.Widgets
 
-// panels/Recents/WindowPicture.qml for the cloud render (nav.sh): a PNG taken beforehand
+// panels/Recents/WindowPicture.qml for the cloud render (motion.sh): a PNG taken beforehand
 // instead of Hyprland's live capture, with the same properties.
 Item {
     id: root

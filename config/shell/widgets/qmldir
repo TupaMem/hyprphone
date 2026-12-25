@@ -16,6 +16,8 @@ SegmentedWrapper SegmentedWrapper.qml
 StyledFlickable StyledFlickable.qml
 FocusedScrollMouseArea FocusedScrollMouseArea.qml
 StyledScrollBar StyledScrollBar.qml
+Speedometer Speedometer.qml
+Spring Spring.qml
 StyledSlider StyledSlider.qml
 StyledStepper StyledStepper.qml
 StyledText StyledText.qml

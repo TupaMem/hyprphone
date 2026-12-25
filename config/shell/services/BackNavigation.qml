@@ -79,12 +79,14 @@ Singleton {
                     break;
                 case "move":
                     root.pulled = NavGesture.num(args[1]);
+                    MotionLog.note("finger.back", root.pulled);
                     root.fingerY = NavGesture.num(args[2]);
                     break;
                 case "armed":
                     root.armed = args[1] === "1";
                     break;
                 case "end":
+                    MotionLog.note("release", 0);
                     // closed first: a panel goes straight on from where the finger left it
                     if (args[1] === "1" && root.target === "shell") root.goBack();
                     root.active = false;

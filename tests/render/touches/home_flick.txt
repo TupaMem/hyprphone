@@ -1,7 +1,0 @@
-# A quick swipe up without a rest: home.
-size 1440 3168
-sleep 400
-down 0 720 3150
-drag 0 720 2000 170
-up 0
-sleep 1200

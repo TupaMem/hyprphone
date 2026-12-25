@@ -25,6 +25,8 @@
 //!   back      it has something open that Back closes
 //!   panel     a panel is open over the desktop: a swipe up closes it instead of going home
 //!   locked    the lock screen: no gestures at all
+//!   flight    a card is on its way home: a swipe from the bottom edge catches it, where on
+//!             an empty desktop it would pull the drawer
 //! From hyprphone-screen: `hold`, no touches until it hangs up; `touches`, it hears
 //! `touched` when a finger lands.
 use std::collections::BTreeSet;
@@ -256,7 +258,7 @@ impl Engine {
             Event::HomeReady(on) => self.stream.send(&format!("nav ready {}", u8::from(on))),
             Event::HomeStart { side } => {
                 let from_home = self.watch.now().is_none_or(|d| d.is_home());
-                self.swipe = match (from_home && !side, self.stream.listening()) {
+                self.swipe = match (from_home && !side && !self.stream.shell_says("flight"), self.stream.listening()) {
                     _ if self.stream.shell_says("panel") => Swipe::Panel,
                     (false, _) => Swipe::Nav { from_home },
                     (true, true) => Swipe::Drawer { y0: 1.0 },

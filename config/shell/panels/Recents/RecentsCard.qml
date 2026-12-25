@@ -23,8 +23,21 @@ Item {
     property bool live: true
 
     // moved up by a finger that throws the card away
-    property real lift: 0
+    readonly property real lift: fly.value
     property bool closing: false
+    Spring { id: fly; damping: 0.8 }
+    onLiftChanged: MotionLog.note("throw", lift)
+    function hold(at: real): void {
+        if (!fly.held) { root.closing = false; fly.grab(at, false); }
+        fly.hold(at);
+    }
+    // let go at `speed` px per second: on out of sight, or back
+    function letGo(speed: real, away: bool): void {
+        fly.release(speed);
+        root.closing = away;
+        fly.response = away ? 0.6 : 0.36;
+        fly.glideTo(away ? -root.height * 1.3 : 0);
+    }
 
     // Hyprland's decoration.rounding in config/hypr/nandoroid/phone.lua
     readonly property real windowRounding: 22

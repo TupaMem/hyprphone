@@ -1,6 +1,7 @@
 # A slow start from the bottom edge, the first few dozen pixels: what doubled.py looks at.
+#: desktop 1
 size 1440 3168
-sleep 400
+sleep 100
 down 0 720 3150
 drag 0 722 2950 400
 sleep 200

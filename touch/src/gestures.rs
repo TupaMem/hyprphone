@@ -19,6 +19,10 @@ pub const SLOP: f64 = 0.02; // movement below this counts as "finger at rest"
 pub const HOLD: f64 = 0.3; // seconds a finger rests before it becomes an anchor or magnet
 pub const RESCUE_HOLD: f64 = 0.8; // seconds both bottom corners are held for the rescue picker
 pub const PULL_REST: f64 = 0.08; // seconds without motion before a lift counts as no fling
+/// The lift speed is taken over the last positions within this time: long enough for one
+/// uneven report not to matter, short enough to be the speed of the lift.
+const SPEED_WINDOW: f64 = 0.06;
+const TRAIL: usize = 16; // 60 ms at 240 reports a second
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -47,7 +51,7 @@ pub enum Kind {
     /// the screen (0 left, 1 right).
     TopPull,
     /// That finger lifted: `dy` as above, `dx` its upward speed in screens per second
-    /// (smoothed over the last frames; 0 when it rested before lifting).
+    /// (0 when it rested before lifting).
     BottomPullEnd,
     /// Another finger came down during the pull.
     BottomPullCancel,
@@ -88,14 +92,24 @@ struct Contact {
     ay: f64,
     at: f64, // ... and when
     up: bool,
-    py: f64, // previous position and time, for the lift speed
-    pt: f64,
-    vy: f64, // upward speed in units per second, smoothed
+    last_move: f64, // the last motion before the lift
+    trail: [(f64, f64); TRAIL], // the last positions (t, y), for the lift speed
+    seen: usize,
 }
 
 impl Contact {
     fn new(x: f64, y: f64, t: f64) -> Self {
-        Contact { x0: x, y0: y, t0: t, x, y, t, ax: x, ay: y, at: t, up: false, py: y, pt: t, vy: 0.0 }
+        Contact { x0: x, y0: y, t0: t, x, y, t, ax: x, ay: y, at: t, up: false, last_move: t, trail: [(t, y); TRAIL], seen: 1 }
+    }
+
+    /// Speed up at the last motion, units per second: the slope of the line that fits the
+    /// recent positions best.
+    fn speed(&self) -> f64 {
+        let recent: Vec<_> = self.trail[..self.seen.min(TRAIL)].iter().filter(|p| self.last_move - p.0 <= SPEED_WINDOW).collect();
+        let n = recent.len() as f64;
+        let (mt, my) = (recent.iter().map(|p| p.0).sum::<f64>() / n, recent.iter().map(|p| p.1).sum::<f64>() / n);
+        let var: f64 = recent.iter().map(|p| (p.0 - mt).powi(2)).sum();
+        if var < 1e-9 { 0.0 } else { -recent.iter().map(|p| (p.0 - mt) * (p.1 - my)).sum::<f64>() / var }
     }
 }
 
@@ -158,12 +172,9 @@ impl Recognizer {
         let before = centroid(&self.points(false));
         let s = self.s;
         if let Some(c) = self.contacts.get_mut(&id) {
-            if t > c.t {
-                c.py = c.y;
-                c.pt = c.t;
-                let inst = (c.y - y) / (t - c.t);
-                c.vy = 0.5 * inst + 0.5 * c.vy;
-            }
+            c.trail[c.seen % TRAIL] = (t, y);
+            c.seen += 1;
+            c.last_move = t;
             c.x = x;
             c.y = y;
             c.t = t;
@@ -203,7 +214,6 @@ impl Recognizer {
         match self.contacts.get_mut(&id) {
             Some(c) => {
                 c.up = true;
-                c.pt = c.t; // the last motion, for the rest check below
                 c.t = t;
             }
             None => return Vec::new(),
@@ -222,7 +232,7 @@ impl Recognizer {
         if self.pulling.take().is_some() {
             let c = &cs[0];
             // c.t is the lift time now; a finger that rested before lifting flings nothing
-            let speed = if t - c.pt > PULL_REST { 0.0 } else { c.vy / self.h };
+            let speed = if t - c.last_move > PULL_REST { 0.0 } else { c.speed() / self.h };
             out.push(Gesture { kind: Kind::BottomPullEnd, t, dx: speed, dy: c.y / self.h, side: 0.0, edge: None });
         }
         out.extend(self.classify(&cs));
@@ -466,6 +476,17 @@ mod tests {
         assert_eq!((gs.last().unwrap().kind, gs.last().unwrap().side > 0.8), (Kind::EdgeDownTop, true));
         // along the status bar it is nobody's
         assert!(run(vec![quick((300.0, 60.0), (800.0, 90.0))]).is_empty());
+    }
+
+    #[test]
+    fn the_lift_speed_is_the_fingers_over_an_uneven_report() {
+        // 0.5 s down from the top edge at 800 units/s
+        let mut f = finger((400.0, 50.0), (400.0, 450.0), 0.0, 0.0, 0.5, 60);
+        let n = f.len();
+        f[n - 3].3 += 6.0; // one report off by a few units
+        let gs = run(vec![f]);
+        let end = gs.iter().find(|g| g.kind == Kind::BottomPullEnd).unwrap();
+        assert!((end.dx * H + 800.0).abs() < 60.0, "up {}", end.dx * H);
     }
 
     #[test]

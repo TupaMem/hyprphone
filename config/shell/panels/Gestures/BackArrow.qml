@@ -14,8 +14,20 @@ PanelWindow {
 
     required property var modelData
     readonly property real unit: Appearance.effectiveScale
-    // eases out against the finger, like a rubber band
-    readonly property real pull: 1 - Math.exp(-BackNavigation.pulled * 9)
+    // eases out against the finger, like a rubber band; let go, it springs back
+    readonly property real reach: 1 - Math.exp(-BackNavigation.pulled * 9)
+    readonly property bool active: BackNavigation.active
+    readonly property real pull: Math.max(0, band.value)
+    Spring { id: band; response: 0.28; rest: 0.004; give: 0.05 }
+    Spring { id: pop; response: 0.24; damping: 0.5; rest: 0.01 }
+    onActiveChanged: {
+        if (active) band.grab(reach, false);
+        else { band.release(0); band.glideTo(0); pop.glideTo(0); }
+    }
+    onReachChanged: if (active) band.hold(reach)
+    readonly property bool armed: BackNavigation.armed
+    onArmedChanged: if (active) pop.glideTo(armed ? 1 : 0)
+    onPullChanged: MotionLog.note("arrow", pull * 58)
 
     screen: modelData
     color: "transparent"
@@ -25,7 +37,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: Region {}
 
-    visible: BackNavigation.active || bubble.opacity > 0
+    visible: active || band.running
     // both sides stay on the edge the last swipe came from while the arrow fades
     anchors {
         top: true
@@ -46,18 +58,16 @@ PanelWindow {
         x: BackNavigation.fromLeft ? inset : root.width - width - inset
         y: Math.max(Appearance.sizes.statusBarHeightCurrent, Math.min(root.height - height, BackNavigation.fingerY * root.height - height / 2 - 60 * root.unit))
         color: BackNavigation.armed ? Appearance.colors.colPrimary : Appearance.m3colors.m3surfaceContainerHigh
-        opacity: BackNavigation.active ? 1 : 0
+        opacity: Math.min(1, root.pull * 6)
+        scale: 1 + 0.12 * pop.value
 
         Behavior on color { ColorAnimation { duration: 100 } }
-        Behavior on opacity { NumberAnimation { duration: 120 } }
 
         MaterialSymbol {
             anchors.centerIn: parent
             text: "arrow_back"
             iconSize: 24 * root.unit
             color: BackNavigation.armed ? Appearance.m3colors.m3onPrimary : Appearance.m3colors.m3onSurface
-            scale: BackNavigation.armed ? 1.1 : 0.9
-            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutBack } }
         }
     }
 }

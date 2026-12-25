@@ -1,6 +1,7 @@
 # Back from the left edge: past the threshold, returned, past it again, lifted.
+#: desktop 1
 size 1440 3168
-sleep 400
+sleep 100
 down 0 12 1700
 drag 0 320 1710 300
 sleep 150

@@ -1,7 +1,10 @@
 # In Recents, opened over desktop 3: sideways to the next card, a long press on it. Its
 # window comes to stand beside those of desktop 3.
+#: desktop 3
+#: ipc recents open
+#: mouse
 size 1440 3168
-sleep 500
+sleep 100
 down 0 500 1500
 drag 0 1100 1500 180
 up 0

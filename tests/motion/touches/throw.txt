@@ -1,0 +1,11 @@
+# In Recents: a card thrown up closes its window, the others move together.
+#: desktop 3
+#: ipc recents open
+#: mouse
+size 1440 3168
+sleep 100
+down 0 720 1700
+drag 0 720 1500 40
+drag 0 720 1000 90
+up 0
+sleep 900

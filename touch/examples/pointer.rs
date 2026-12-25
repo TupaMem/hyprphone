@@ -1,4 +1,4 @@
-//! For the cloud render only (tests/render/nav.sh): the recorded touches of a file, given to
+//! For the cloud render only (tests/motion/motion.sh): the recorded touches of a file, given to
 //! the compositor as one mouse, since there is no /dev/uinput for a touchscreen. For what
 //! the shell itself does with a finger: the cards in Recents, buttons.
 //! Same lines as `touch-shell --replay`; finger ids are ignored.

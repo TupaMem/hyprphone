@@ -1,0 +1,9 @@
+# The drawer from the home screen with a flick.
+#: desktop 4
+size 1440 3168
+sleep 100
+down 0 720 2500
+drag 0 720 2300 60
+drag 0 730 1600 110
+up 0
+sleep 800

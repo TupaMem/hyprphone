@@ -3,11 +3,13 @@ import Quickshell
 import Quickshell.Wayland
 import "../../core"
 import "../../services"
+import ".."
 
 /**
  * A sheet that slides down from behind the status bar: quick settings and notifications.
  * It is as high as its content, up to the whole screen; a tap beside it or a swipe up on
- * the handle puts it away. The content goes below the bar and above the handle.
+ * the handle or beside it, which it follows, puts it away. The content goes below the bar
+ * and above the handle.
  */
 PanelWindow {
     id: root
@@ -30,29 +32,54 @@ PanelWindow {
     signal pulledOpen()
     readonly property bool dragging: pullable && DrawerPull.kind === "top" && !open && (DrawerPull.side > 0.5) === rightHalf
     function follow(): real {
-        return Math.max(-sheet.height, Math.min(0, DrawerPull.fingerY * PhoneConfig.screenHeight - sheet.height));
+        const at = DrawerPull.fingerY * PhoneConfig.screenHeight - sheet.height;
+        // all the way out it only gives way a little
+        return at <= 0 ? Math.max(-sheet.height, at) : 24 * (1 - 1 / (1 + at / 120));
     }
-    // where the sheet is, 0 down: settles from wherever the finger let go
-    property real shift: -sheet.height
-    readonly property real offset: dragging ? follow() : shift
-    function settle(): void {
-        slide.to = open ? 0 : -sheet.height;
-        slide.restart();
-    }
-    NumberAnimation { id: slide; target: root; property: "shift"; duration: 280; easing.type: Easing.OutCubic }
+    // where the sheet is, 0 down
+    readonly property real offset: slide.value
+    Spring { id: slide; to: -sheet.height; response: 0.42; damping: 0.85 }
+    readonly property real finger: dragging ? follow() : 0
+    onFingerChanged: if (dragging) slide.hold(finger)
+    onDraggingChanged: if (dragging) slide.grab(follow(), false)
+    onOffsetChanged: if (visible) MotionLog.note("sheet." + name, offset + sheet.height)
+    function settle(): void { slide.glideTo(open ? 0 : -sheet.height); }
     Connections {
         target: DrawerPull
         function onTopReleased(y, speed) {
             if (!root.dragging) return;
-            root.shift = root.follow();
+            slide.release(-speed * PhoneConfig.screenHeight);
             // down is negative
             if (speed < -0.35 || (speed < 0.35 && y > 0.25)) root.pulledOpen();
             else root.settle();
         }
     }
+    // the open sheet under a finger on its handle or beside it, from `pushedFrom` up
+    property real pushedFrom: 0
+    Speedometer { id: pushSpeed }
+    function push(y: real): void {
+        const up = Math.min(0, y - root.pushedFrom);
+        if (!slide.held) {
+            if (!root.open || up > -4 * Appearance.effectiveScale) return;
+            slide.grab(up, false);
+            pushSpeed.reset(up);
+        }
+        slide.hold(up);
+        pushSpeed.add(up);
+    }
+    // whether the finger was moving it
+    function endPush(): bool {
+        if (!slide.held || root.dragging) return false;
+        const v = pushSpeed.speed(), flick = 0.35 * root.height;
+        MotionLog.note("release", -v);
+        slide.release(v);
+        if (root.open && v < flick && (v < -flick || slide.to < -40 * Appearance.effectiveScale)) root.dismissed();
+        else root.settle();
+        return true;
+    }
 
     screen: modelData
-    visible: open || closeTimer.running || dragging || slide.running
+    visible: open || dragging || slide.running
     color: "transparent"
     anchors { top: true; bottom: true; left: true; right: true }
 
@@ -65,14 +92,12 @@ PanelWindow {
     WlrLayershell.layer: HyprlandData.fullscreenActive ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-    Timer { id: closeTimer; interval: 300 }
     onOpenChanged: {
         settle();
         if (open) {
             GlobalFocusGrab.addDismissable(root);
         } else {
             GlobalFocusGrab.removeDismissable(root);
-            closeTimer.restart();
         }
     }
     Connections {
@@ -83,16 +108,16 @@ PanelWindow {
     Rectangle {
         anchors.fill: parent
         color: Appearance.colors.colScrim
-        opacity: Math.max(0, 1 + root.offset / Math.max(1, sheet.height))
+        opacity: Math.max(0, Math.min(1, 1 + root.offset / Math.max(1, sheet.height)))
         MouseArea {
             anchors.fill: parent
             // a tap or a swipe up beside the sheet puts it away
-            property real fromY: 0
-            onPressed: mouse => fromY = mouse.y
+            onPressed: mouse => root.pushedFrom = mouse.y
+            onPositionChanged: mouse => { if (pressed) root.push(mouse.y); }
             onReleased: mouse => {
-                const up = fromY - mouse.y;
-                if (root.open && (Math.abs(up) < 10 || up > 60 * Appearance.effectiveScale)) GlobalFocusGrab.dismiss();
+                if (!root.endPush() && root.open && Math.abs(root.pushedFrom - mouse.y) < 10) GlobalFocusGrab.dismiss();
             }
+            onCanceled: root.endPush()
         }
     }
 
@@ -102,10 +127,17 @@ PanelWindow {
         height: root.barHeight + body.height + handle.height
         y: root.offset
         // its content grew or shrank while it was away
-        onHeightChanged: if (!root.open && !root.dragging && !slide.running) root.shift = -height
+        onHeightChanged: if (!root.open && !root.dragging && !slide.running) slide.jump(-height)
         color: Appearance.colors.colLayer0
         bottomLeftRadius: PhoneConfig.sheetCornerRadius * Appearance.effectiveScale
         bottomRightRadius: bottomLeftRadius
+
+        // when it swings a little past its place there is no gap above it
+        Rectangle {
+            anchors { left: parent.left; right: parent.right; bottom: parent.top }
+            height: 40
+            color: parent.color
+        }
 
         // a tap between the controls does nothing, rather than reach the scrim and close
         MouseArea { anchors.fill: parent }
@@ -132,10 +164,12 @@ PanelWindow {
                 anchors.fill: parent
                 anchors.topMargin: -8 * Appearance.effectiveScale
                 preventStealing: true
-                property real fromY: 0
-                onPressed: mouse => fromY = mapToItem(null, 0, mouse.y).y
-                onPositionChanged: mouse => { if (pressed && fromY - mapToItem(null, 0, mouse.y).y > 40 * Appearance.effectiveScale) root.dismissed(); }
-                onClicked: root.dismissed()
+                property bool pushed: false
+                onPressed: mouse => { root.pushedFrom = mapToItem(null, 0, mouse.y).y; pushed = false; }
+                onPositionChanged: mouse => { if (pressed) root.push(mapToItem(null, 0, mouse.y).y); }
+                onReleased: pushed = root.endPush()
+                onCanceled: root.endPush()
+                onClicked: if (!pushed) root.dismissed()
             }
         }
     }

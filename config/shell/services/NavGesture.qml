@@ -29,6 +29,10 @@ Singleton {
     property bool recentsOpen: false
     // panels/Recents covers the desktop: the status bar goes above it, the dock away
     property bool onScreen: false
+    // A card is still on its way home. A swipe from the bottom edge takes hold of it, though
+    // Hyprland is already on the empty desktop, where such a swipe would pull the drawer.
+    property bool inFlight: false
+    onInFlightChanged: TouchStream.say("flight " + (inFlight ? 1 : 0))
 
     signal started()
     // kind: home, recents, cancel or switch (to `desktop`); speeds in widths per second
@@ -92,6 +96,7 @@ Singleton {
         case "move":
             root.dx = root.num(args[1]);
             root.up = root.num(args[2]);
+            MotionLog.note("finger.nav", root.up);
             break;
         case "pause":
             root.paused = args[1] === "1";
@@ -106,6 +111,7 @@ Singleton {
         root.ready = false;
         if (!root.active) return;
         root.active = false;
+        MotionLog.note("release", vy);
         // a swipe over Recents that comes to nothing leaves Recents
         if (kind === "cancel" && root.recentsOpen) kind = "recents";
         root.ended(kind, desktop, vx, vy);

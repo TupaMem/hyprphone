@@ -50,7 +50,11 @@ Variants {
         property string mode: "idle"
         // mapped while a swipe may start, so the pictures are there with its first pixel
         visible: root.mode !== "idle" || NavGesture.ready
-        onModeChanged: NavGesture.onScreen = root.mode !== "idle"
+        onModeChanged: {
+            NavGesture.onScreen = root.mode !== "idle";
+            NavGesture.inFlight = root.mode === "leave" && root.shown;
+            MotionLog.note("up", root.mode === "idle" ? 0 : 1);
+        }
         mask: Region { item: root.mode === "open" ? touch : null }
 
         // ── Desktops ──
@@ -87,8 +91,21 @@ Variants {
         }
         readonly property real spacing: screenW * factor + gap
 
-        Spring { id: lift }
-        Spring { id: position }
+        // seconds and swing (widgets/Spring) of what comes next: landing in Recents swings a
+        // little, going back to the app does not, home is the longest way
+        property real heavy: 0.34
+        property real firm: 1
+        Spring { id: lift; rest: 0.002; give: 0.03; response: root.heavy; damping: root.firm }
+        Spring { id: position; rest: 0.001; give: 0.02; response: root.heavy; damping: Math.max(0.9, root.firm) }
+        readonly property bool moving: lift.running || position.running
+        // for tests/motion
+        readonly property real cardBottom: areaTop + centerY + areaH * factor / 2
+        readonly property real cardWidth: screenW * factor
+        readonly property real cardX: (grabbedAt - position.value) * spacing
+        onCardBottomChanged: if (mode !== "idle") MotionLog.note("card.bottom", cardBottom)
+        onCardWidthChanged: if (mode !== "idle") MotionLog.note("card.width", cardWidth)
+        onCardXChanged: if (mode !== "idle") MotionLog.note("card.x", cardX)
+        onPresenceChanged: MotionLog.note("veil", presence)
         // the finger's position in cards, from where it took over
         property real grabbedAt: 0
         // the first frames of a drag run from the real desktop to where the finger already is
@@ -122,12 +139,18 @@ Variants {
 
         // ── Following the finger ──
         property real liftBase: 0
+        // the desktop of a card that was caught on its way home
+        property int caught: 0
+        property int leftFrom: 0
         function take(): void {
-            const open = root.mode === "open";
-            root.liftBase = open ? 1 : 0;
+            // over Recents, or a card still on its way somewhere: it goes on from there
+            const open = root.mode === "open" || root.mode === "leave" && root.shown;
+            root.caught = root.mode === "leave" && lift.to > 1 ? root.leftFrom : 0;
+            root.liftBase = open ? lift.value : 0;
             root.mode = "drag";
             presenceAnim.stop();
-            root.presence = 1;
+            if (open && root.presence < 1) root.present(root.presence, 1);
+            else root.presence = 1;
             if (!open) {
                 const slot = root.slotOf(root.activeDesktop);
                 // from the home screen Recents comes in with the newest app; along the edge
@@ -153,12 +176,15 @@ Variants {
         // vx, vy: widths per second, right and up
         function settle(toLift: real, toSlot: real, vx: real, vy: real): void {
             const last = Math.max(0, root.desktops.length - 1);
-            lift.target = toLift;
-            lift.velocity = vy * root.screenW / root.cardTravel;
-            position.target = toLift === 1 ? Math.max(0, Math.min(last, toSlot)) : toSlot;
-            position.velocity = -vx * root.screenW / root.spacing;
+            root.heavy = toLift === 1 ? 0.38 : toLift === 0 ? 0.32 : 0.46;
+            root.firm = toLift === 1 ? 0.82 : 1;
+            lift.release(vy * root.screenW / root.cardTravel);
+            lift.glideTo(toLift);
+            position.release(-vx * root.screenW / root.spacing);
+            position.glideTo(toLift === 1 ? Math.max(0, Math.min(last, toSlot)) : toSlot);
         }
         function leave(toLift: real, toSlot: real, vx: real, vy: real): void {
+            if (toLift > 1) root.leftFrom = root.caught || root.desktops[Math.round(position.value)] || 0;
             root.mode = "leave";
             presenceAnim.stop();
             root.leftAt = Date.now();
@@ -177,14 +203,11 @@ Variants {
         }
 
         FrameAnimation {
-            running: root.mode === "leave" || (root.mode === "open" && !(lift.settled && position.settled))
+            running: root.mode === "leave"
             onTriggered: {
-                lift.step(frameTime);
-                position.step(frameTime);
                 // on the way home the card dissolves as it shrinks
-                if (lift.target > 1) root.presence = Math.min(root.presence, 1 - Math.max(0, Math.min(1, lift.value - 1)));
-                if (root.mode === "leave" && Date.now() - root.leftAt >= root.switchTime
-                    && (lift.settled && position.settled || root.presence === 0)) root.done();
+                if (lift.to > 1) root.presence = Math.min(root.presence, 1 - Math.max(0, Math.min(1, lift.value - 1)));
+                if (Date.now() - root.leftAt >= root.switchTime && (!root.moving || root.presence === 0)) root.done();
             }
         }
 
@@ -209,7 +232,13 @@ Variants {
                 } else if (kind === "home") {
                     root.leave(2.2, position.value, 0, Math.max(vy, 1));
                 } else {
-                    root.leave(0, root.slotOf(kind === "switch" ? desktop : root.activeDesktop), vx, vy);
+                    let to = kind === "switch" ? desktop : root.activeDesktop;
+                    if (kind === "cancel" && root.caught) {
+                        // home was called off after all
+                        to = root.caught;
+                        Hyprland.dispatch(HyprlandCompat.dspWorkspace(String(to)));
+                    }
+                    root.leave(0, root.slotOf(to), vx, vy);
                 }
             }
             function onRecentsOpenChanged() {
@@ -273,7 +302,7 @@ Variants {
         }
         onDesktopsChanged: {
             if (root.mode !== "open") return;
-            position.target = Math.max(0, Math.min(root.desktops.length - 1, Math.round(position.target)));
+            position.glideTo(Math.max(0, Math.min(root.desktops.length - 1, Math.round(position.to))));
             // the last card thrown away: nothing left to show
             if (root.desktops.length === 0) NavGesture.recentsOpen = false;
         }
@@ -321,7 +350,7 @@ Variants {
                         property real slot: index
                         Behavior on slot {
                             enabled: root.mode === "open"
-                            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+                            NumberAnimation { duration: 380; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.expressiveDefaultSpatial }
                         }
                         readonly property real distance: Math.abs(slot - position.value)
 
@@ -340,17 +369,13 @@ Variants {
                         titleOpacity: Math.max(0, Math.min(1, (root.shownLift - 0.6) / 0.4)) * (1 - Math.min(1, Math.max(0, root.shownLift - 1.2) * 3))
                         opacity: root.presence * (1 - Math.min(1, -lift / (height * 0.9)))
 
-                        Behavior on lift {
-                            enabled: !touch.pressed
-                            NumberAnimation { id: liftAnim; duration: 200; easing.type: Easing.OutCubic }
-                        }
                         onLiftChanged: if (closing && !sent && lift < -height) { sent = true; root.close(card); }
                         property bool sent: false
                         // an app that asks before it closes keeps its card
                         Timer {
                             running: card.sent
                             interval: 1500
-                            onTriggered: { card.sent = false; card.closing = false; card.lift = 0; }
+                            onTriggered: { card.sent = false; card.letGo(0, false); }
                         }
                     }
                 }
@@ -372,11 +397,8 @@ Variants {
                     property real startY: 0
                     property string axis: ""
                     property var card: null
-                    property real lastX: 0
-                    property real lastY: 0
-                    property real lastAt: 0
-                    property real vx: 0
-                    property real vy: 0
+                    Speedometer { id: across }
+                    Speedometer { id: along }
 
                     function cardAt(x: real, y: real): var {
                         for (let i = 0; i < cards.count; i++) {
@@ -387,10 +409,10 @@ Variants {
                     }
 
                     onPressed: mouse => {
-                        startX = lastX = mouse.x;
-                        startY = lastY = mouse.y;
-                        lastAt = Date.now();
-                        vx = vy = 0;
+                        startX = mouse.x;
+                        startY = mouse.y;
+                        across.reset(mouse.x);
+                        along.reset(mouse.y);
                         axis = "";
                         card = cardAt(mouse.x, mouse.y);
                         // a finger stops the strip where it is
@@ -399,32 +421,28 @@ Variants {
                     }
                     onPositionChanged: mouse => {
                         const dx = mouse.x - startX, dy = mouse.y - startY;
-                        const now = Date.now(), dt = Math.max(1, now - lastAt) / 1000;
-                        vx = 0.5 * vx + 0.5 * (mouse.x - lastX) / dt;
-                        vy = 0.5 * vy + 0.5 * (mouse.y - lastY) / dt;
-                        lastX = mouse.x;
-                        lastY = mouse.y;
-                        lastAt = now;
+                        across.add(mouse.x);
+                        along.add(mouse.y);
                         if (axis === "" && Math.hypot(dx, dy) > 10 * Appearance.effectiveScale)
                             axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
                         if (axis === "x") {
                             const at = root.grabbedAt - dx / root.spacing;
                             position.jump(Math.max(-0.4, Math.min(root.desktops.length - 0.6, at)));
                         } else if (axis === "y" && card) {
-                            card.lift = Math.min(0, dy);
+                            card.hold(Math.min(0, dy));
                         }
                     }
                     onReleased: mouse => {
                         if (root.mode !== "open") return; // the long press has done it
-                        if (Date.now() - lastAt > 80) vx = vy = 0;
+                        const vx = across.speed(), vy = along.speed();
+                        MotionLog.note("release", -vy);
                         if (axis === "x") {
                             root.settle(1, Math.round(position.value - 0.25 * vx / root.spacing), vx / root.screenW, 0);
                         } else {
                             root.settle(1, Math.round(position.value), 0, 0);
                             if (axis === "y" && card) {
                                 const away = vy < -600 * Appearance.effectiveScale || (vy < 200 && -card.lift > 0.3 * card.height);
-                                card.closing = away;
-                                card.lift = away ? -card.height * 1.3 : 0;
+                                card.letGo(vy, away);
                             } else if (axis === "" && card) {
                                 root.open(card, card.windowAt(mouse.x - card.x, mouse.y - card.y));
                             } else if (axis === "") {
@@ -437,7 +455,7 @@ Variants {
                     }
                     onCanceled: {
                         if (root.mode !== "open") return;
-                        if (card) card.lift = 0;
+                        if (card) card.letGo(0, false);
                         root.settle(1, Math.round(position.value), 0, 0);
                     }
                 }
@@ -455,7 +473,7 @@ Variants {
                     onClicked: {
                         for (let i = 0; i < cards.count; i++) {
                             const c = cards.itemAt(i);
-                            if (c && !c.closing) { c.closing = true; c.lift = -c.height * 1.3; }
+                            if (c && !c.closing) c.letGo(0, true);
                         }
                     }
                 }

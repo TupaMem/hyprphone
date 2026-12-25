@@ -1,7 +1,8 @@
 # One swipe from the bottom edge: the desktop shrinks, the finger rests (Recents), moves on
 # sideways a little and lifts there.
+#: desktop 3
 size 1440 3168
-sleep 400
+sleep 100
 down 0 720 3150
 sleep 60
 drag 0 720 2900 160

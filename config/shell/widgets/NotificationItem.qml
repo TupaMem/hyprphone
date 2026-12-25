@@ -39,9 +39,13 @@ Item { // Notification item area
 
     implicitHeight: background.implicitHeight
 
+    // hyprphone: flying off. Without it the Behavior below went on holding the card where
+    // the finger left it, against the flight, and the card stood there and vanished.
+    property bool leaving: false
     function destroyWithAnimation(left = false) {
-        if (qmlParent && qmlParent.resetDrag) qmlParent.resetDrag()
+        root.leaving = true;
         background.anchors.leftMargin = background.anchors.leftMargin; // Break binding
+        if (qmlParent && qmlParent.resetDrag) qmlParent.resetDrag()
         destroyAnimation.left = left;
         destroyAnimation.running = true;
     }
@@ -108,9 +112,10 @@ Item { // Notification item area
             target: background.anchors
             property: "leftMargin"
             to: (root.width + root.dismissOvershoot) * (destroyAnimation.left ? -1 : 1)
-            duration: Appearance.animation.elementMove.duration
-            easing.type: Appearance.animation.elementMove.type
-            easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
+            // hyprphone: on at the finger's speed
+            duration: dragManager.flightTime(root.width)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: dragManager.flightCurve(root.width)
         }
         onFinished: () => {
             if (notificationObject) Notifications.discardNotification(notificationObject.notificationId);
@@ -142,7 +147,8 @@ Item { // Notification item area
         }
 
         onDragReleased: (diffX, diffY) => {
-            if (Math.abs(diffX) > root.dragConfirmThreshold)
+            MotionLog.note("release", 0);
+            if (dragManager.flung(diffX, root.dragConfirmThreshold))
                 root.destroyWithAnimation(diffX < 0);
             else 
                 dragManager.resetDrag();
@@ -170,9 +176,11 @@ Item { // Notification item area
         anchors.left: parent.left
         radius: Appearance.rounding.small
         anchors.leftMargin: root.xOffset
+        readonly property real flown: anchors.leftMargin
+        onFlownChanged: MotionLog.note("notification", flown)
 
         Behavior on anchors.leftMargin {
-            enabled: !dragManager.dragging
+            enabled: !dragManager.dragging && !root.leaving
             NumberAnimation {
                 duration: Appearance.animation.elementMove.duration
                 easing.type: Appearance.animation.elementMove.type

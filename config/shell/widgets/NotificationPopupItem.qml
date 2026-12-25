@@ -24,10 +24,15 @@ Item {
     property alias dragging: dragManager.dragging
     property bool wasDragging: false
     readonly property real currentXOffset: background.anchors.leftMargin
+    onCurrentXOffsetChanged: MotionLog.note("notification", currentXOffset)
 
+    // hyprphone: flying off. Without it the Behavior below went on holding the card where
+    // the finger left it, against the flight, and the card stood there and vanished.
+    property bool leaving: false
     function destroyWithAnimation(left = false) {
-        dragManager.resetDrag();
+        root.leaving = true;
         background.anchors.leftMargin = background.anchors.leftMargin; // Break binding
+        dragManager.resetDrag();
         destroyAnimation.left = left;
         destroyAnimation.running = true;
     }
@@ -40,8 +45,10 @@ Item {
             target: background.anchors
             property: "leftMargin"
             to: (root.width + 100 * Appearance.effectiveScale) * (destroyAnimation.left ? -1 : 1)
-            duration: 300
-            easing.type: Easing.InQuint
+            // hyprphone: on at the finger's speed
+            duration: dragManager.flightTime(root.width)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: dragManager.flightCurve(root.width)
         }
         onFinished: {
             if (notificationObject) Notifications.discardNotification(notificationObject.notificationId);
@@ -89,7 +96,8 @@ Item {
             }
         }
         onDragReleased: (diffX, diffY) => {
-            if (Math.abs(diffX) > 70 * Appearance.effectiveScale) {
+            MotionLog.note("release", 0);
+            if (dragManager.flung(diffX, 70 * Appearance.effectiveScale)) {
                 root.destroyWithAnimation(diffX < 0);
             } else {
                 dragManager.resetDrag();
@@ -116,7 +124,7 @@ Item {
 
         anchors.leftMargin: dragManager.dragDiffX
         Behavior on anchors.leftMargin {
-            enabled: !dragManager.dragging && !destroyAnimation.running
+            enabled: !dragManager.dragging && !root.leaving
             NumberAnimation {
                 duration: 300
                 easing.type: Easing.OutQuint

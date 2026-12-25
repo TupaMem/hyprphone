@@ -190,7 +190,12 @@ Scope {
                         opacity: dockWindow.reveal ? 1 : 0
 
                         Behavior on anchors.bottomMargin {
-                            NumberAnimation { duration: Appearance.animation.elementMoveFast.duration; easing.type: Appearance.animation.elementMoveFast.type }
+                            // hyprphone: up with a little swing, down without
+                            NumberAnimation {
+                                duration: PhoneConfig.enabled && dockWindow.reveal ? 380 : Appearance.animation.elementMoveFast.duration
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: PhoneConfig.enabled && dockWindow.reveal ? Appearance.animationCurves.expressiveDefaultSpatial : Appearance.animationCurves.expressiveEffects
+                            }
                         }
                         Behavior on opacity { NumberAnimation { duration: Appearance.animation.elementMoveFast.duration } }
 

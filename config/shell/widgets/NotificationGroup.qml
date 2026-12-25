@@ -48,9 +48,13 @@ MouseArea { // Notification group area
         dragIndexDiff == 1 ? (parentDragDistance * 0.3) :
         dragIndexDiff == 2 ? (parentDragDistance * 0.1) : 0
 
+    // hyprphone: flying off. Without it the Behavior below went on holding the card where
+    // the finger left it, against the flight, and the card stood there and vanished.
+    property bool leaving: false
     function destroyWithAnimation(left = false) {
-        if (qmlParent && qmlParent.resetDrag) qmlParent.resetDrag()
+        root.leaving = true;
         background.anchors.leftMargin = background.anchors.leftMargin; // Break binding
+        if (qmlParent && qmlParent.resetDrag) qmlParent.resetDrag()
         destroyAnimation.left = left;
         destroyAnimation.running = true;
     }
@@ -75,9 +79,10 @@ MouseArea { // Notification group area
             target: background.anchors
             property: "leftMargin"
             to: (root.width + root.dismissOvershoot) * (destroyAnimation.left ? -1 : 1)
-            duration: Appearance.animation.elementMove.duration
-            easing.type: Appearance.animation.elementMove.type
-            easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
+            // hyprphone: on at the finger's speed
+            duration: dragManager.flightTime(root.width)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: dragManager.flightCurve(root.width)
         }
         onFinished: () => {
             root.notifications.forEach((notif) => {
@@ -122,7 +127,8 @@ MouseArea { // Notification group area
         }
 
         onDragReleased: (diffX, diffY) => {
-            if (Math.abs(diffX) > root.dragConfirmThreshold)
+            MotionLog.note("release", 0);
+            if (dragManager.flung(diffX, root.dragConfirmThreshold))
                 root.destroyWithAnimation(diffX < 0);
             else 
                 dragManager.resetDrag();
@@ -150,6 +156,8 @@ MouseArea { // Notification group area
         forceLast: root.isLast
         
         anchors.leftMargin: root.xOffset
+        readonly property real flown: anchors.leftMargin
+        onFlownChanged: MotionLog.note("notification", flown)
 
         // Border for Restart Warning
         Rectangle {
@@ -169,7 +177,7 @@ MouseArea { // Notification group area
         }
 
         Behavior on anchors.leftMargin {
-            enabled: !dragManager.dragging
+            enabled: !dragManager.dragging && !root.leaving
             NumberAnimation {
                 duration: Appearance.animation.elementMove.duration
                 easing.type: Appearance.animation.elementMove.type

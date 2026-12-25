@@ -1,0 +1,9 @@
+# The notifications from the top left with a flick.
+#: desktop 3
+size 1440 3168
+sleep 100
+down 0 400 40
+drag 0 410 250 60
+drag 0 420 900 120
+up 0
+sleep 800

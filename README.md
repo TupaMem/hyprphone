@@ -82,8 +82,20 @@ Hyprland build, and an error in it takes the whole session down.
 
 Log: `journalctl --user -u hyprphone-touch` says at the start whether it `holds the touchscreen`, then where
 each bottom swipe led. `touch-shell --replay FILE` plays recorded touches (`size W H`, `down ID X Y`,
-`move ID X Y`, `drag ID X Y MS`, `up ID`, `sleep MS`; samples in `tests/render/touches/`).
+`move ID X Y`, `drag ID X Y MS`, `up ID`, `sleep MS`; samples in `tests/motion/touches/`).
 
+
+### How things move
+
+What follows a finger goes on at the finger's speed when it is let go, and can be caught again on its
+way: `widgets/Spring.qml` (grab, hold, release, glideTo) with `widgets/Speedometer.qml` for the speed.
+Its `response` is the weight, in seconds, and `damping` below 1 lets it swing. Surfaces that move this way
+have `no_anim` in `nandoroid.lua`, or Hyprland fades them in over the movement.
+
+`tests/motion/motion.sh` films a gesture and says how late the movement began, how the speed changed at
+the lift, and whether it stuttered: `motion.sh phone` on the phone for 10 seconds of real touches,
+`motion.sh film NAME` in the cloud render for a recorded one. To measure something new, give it a line of
+`MotionLog.note("name", value)`.
 
 ## Quick settings and power menu
 

@@ -32,6 +32,7 @@ Singleton {
     }
 
     function end(y: real, speed: real): void {
+        if (root.kind !== "") MotionLog.note("release", speed);
         if (root.kind === "pull") root.released(y, speed);
         else if (root.kind === "top") root.topReleased(y, speed);
         root.kind = "";
@@ -46,11 +47,13 @@ Singleton {
                 root.startY = root.frac(args[0], 1);
                 root.fingerY = root.frac(args[1], 1);
                 root.kind = "pull";
+                MotionLog.note("finger.pull", root.fingerY);
             } else if (word === "top" && args.length >= 3) {
                 root.side = root.frac(args[0], 0);
                 root.startY = root.frac(args[1], 0);
                 root.fingerY = root.frac(args[2], 0);
                 root.kind = "top";
+                MotionLog.note("finger.top", root.fingerY);
             } else if (word === "release" && args.length >= 2) {
                 const v = parseFloat(args[1]);
                 root.end(root.frac(args[0], 1), isNaN(v) ? 0 : v);
