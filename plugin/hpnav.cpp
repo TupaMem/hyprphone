@@ -26,6 +26,16 @@ static void redraw() {
         g_pHyprRenderer->damageMonitor(monitor);
 }
 
+// Hyprland skips what an opaque window covers by where the window was, not where the hint
+// draws it: with two of them that left stale pixels. No such culling while windows are moved.
+class CMovedHint : public CRendererHintsPassElement {
+  public:
+    using CRendererHintsPassElement::CRendererHintsPassElement;
+    bool disableSimplification(Render::CRenderContext&) override {
+        return true;
+    }
+};
+
 static void onStage(Event::SRenderStageEvent e) {
     if (addresses.empty() || !e.context || !e.monitor || (e.stage != RENDER_PRE_WINDOW && e.stage != RENDER_POST_WINDOW))
         return;
@@ -44,7 +54,7 @@ static void onStage(Event::SRenderStageEvent e) {
         modif.modifs.emplace_back(Render::SRenderModifData::RMOD_TYPE_TRANSLATE, Vector2D(cardX * s / factor, cardY * s / factor - areaTop * s));
         modif.modifs.emplace_back(Render::SRenderModifData::RMOD_TYPE_SCALE, factor);
     }
-    (ctx.m_currentPass ? *ctx.m_currentPass : ctx.m_pass).add(makeUnique<CRendererHintsPassElement>(CRendererHintsPassElement::SData{modif}));
+    (ctx.m_currentPass ? *ctx.m_currentPass : ctx.m_pass).add(makeUnique<CMovedHint>(CRendererHintsPassElement::SData{modif}));
 }
 
 static int set(lua_State* L) {
