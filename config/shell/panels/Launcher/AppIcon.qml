@@ -34,8 +34,12 @@ RippleButton {
     buttonRadius: 12 * Appearance.effectiveScale
 
     // Right-click toggles favorite (pins/unpins in the shared dock list).
+    // hyprphone: a long press asks what to do instead, as in Android's drawer
+    signal menuRequested()
     altAction: (event) => {
-        if (app && !app.isPlugin) TaskbarApps.togglePin(app.id)
+        if (!app || app.isPlugin) return;
+        if (PhoneConfig.enabled) root.menuRequested();
+        else TaskbarApps.togglePin(app.id);
     }
     
     onClicked: {

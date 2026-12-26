@@ -7,6 +7,7 @@ import Quickshell.Hyprland
 import Qt.labs.folderlistmodel
 import "../core"
 import "../core/functions"
+import "../core/functions/launcherSearch.js" as Rules
 
 Singleton {
     id: root
@@ -162,6 +163,148 @@ Singleton {
         return best;
     }
 
+    // ── hyprphone: searching without signs ──
+    // On the desktop a sign in front of the words chooses what is searched. Here plain
+    // words find apps, settings and actions together, and a chip under the field
+    // (LauncherModes.qml) stands for the sign. `query` keeps the sign, so both ways, typed
+    // and tapped, are the same to the rest of the shell; the field shows `typed`.
+    readonly property var modes: {
+        if (!PhoneConfig.enabled || !Config.ready) return [];
+        const s = Config.options.search;
+        return [
+            { id: "actions", name: I18nService.tr("Actions"), icon: "bolt", sign: s.commandPrefix, hint: I18nService.tr("Search actions") },
+            { id: "settings", name: I18nService.tr("Settings"), icon: "settings", sign: s.settingsPrefix, hint: I18nService.tr("Search settings") },
+            { id: "files", name: I18nService.tr("Files"), icon: "folder", sign: s.filePrefix, hint: I18nService.tr("Search files by name") },
+            { id: "clipboard", name: I18nService.tr("Clipboard"), icon: "content_paste", sign: s.clipboardPrefix, hint: I18nService.tr("Search the clipboard") },
+            { id: "emoji", name: I18nService.tr("Emoji"), icon: "mood", sign: s.emojiPrefix, hint: I18nService.tr("Search emoji") },
+            { id: "web", name: I18nService.tr("Web"), icon: "public", sign: s.webPrefix, hint: I18nService.tr("Search the web") }
+        ].filter(m => m.sign !== "");
+    }
+    readonly property var mode: root.modeOf(root.query)
+    readonly property string typed: root.query.slice(root.modeOf(root.query)?.sign.length ?? 0)
+    function modeOf(query: string): var { return root.modes.find(m => query.startsWith(m.sign)) ?? null; }
+    function type(text: string): void { root.query = (root.mode?.sign ?? "") + text; }
+    // a tap on the chosen one leaves it
+    function chooseMode(id: string): void {
+        const next = root.modes.find(m => m.id === id && m !== root.mode);
+        root.query = (next?.sign ?? "") + root.typed;
+    }
+    // what an empty list says
+    readonly property string emptyText: root.mode && root.typed.trim() === "" ? root.mode.hint
+        : I18nService.tr("Nothing found")
+
+    // The tiles of the quick settings are the phone's switches; these commands say the same
+    // as one of them, as a page of Settings or as the power menu, or are for a desktop.
+    readonly property var notOnPhone: ["cmd-reboot", "cmd-poweroff", "cmd-logout", "cmd-suspend", "cmd-shell-restart", "cmd-shell-restart-fix",
+        "cmd-overview", "cmd-wallpaper", "cmd-bluetooth", "cmd-network", "cmd-dark", "cmd-caffeine", "cmd-dnd", "cmd-nightlight",
+        "cmd-wifi", "cmd-bluetooth-toggle", "cmd-warp", "cmd-audio-output", "cmd-audio-input", "cmd-power-profile", "cmd-gamemode",
+        "cmd-easyeffects", "cmd-musicrec", "cmd-clip-clear-old", "cmd-clip-clear-new", "tool-picker", "tool-record-full"]
+    readonly property var phoneActions: {
+        const tiles = QuickToggles.all.filter(t => !t.hidden && t.type !== "media").map(t => ({
+            name: t.name, subtitle: t.statusText || I18nService.tr("Action"), id: "tile-" + t.type, icon: t.on ? t.icon : t.iconOff, isPlugin: true, emoji: "",
+            keepOpen: !t.closesPanel, // the line says what became of it
+            execute: () => root.runTile(t)
+        }));
+        const commands = root.quickCommands.concat(root.quickTools)
+            .filter(c => c.available !== false && !root.notOnPhone.includes(c.id));
+        return [{
+            name: "Power menu", subtitle: "Restart, power off, log out", id: "cmd-power", icon: "power_settings_new", isPlugin: true, emoji: "",
+            execute: () => { GlobalStates.sessionOpen = true; root.closeAll(); }
+        }].concat(tiles, commands);
+    }
+    function runTile(tile): void {
+        if (!tile.available) SnackbarService.showInert(`${tile.name}: ${tile.reason}`);
+        else if (tile.closesPanel) General.delayedAction(300, () => tile.run());
+        else tile.run();
+    }
+    // [{ item, rank }], best first
+    function findActions(q: string): var {
+        return Rules.find(q, root.phoneActions.map(a => ({
+            names: [a.name, I18nService.tr(a.name)], words: [...(a.keywords ?? []), ...Rules.wordsFor(a.name)], result: a
+        }))).map(f => ({ rank: f.rank, result: f.item.result }));
+    }
+    // the pages of Settings and the sections in them
+    readonly property var settingsItems: {
+        const seen = new Set(), items = [];
+        const add = (page, name, words) => {
+            const key = page.id + "|" + name;
+            if (seen.has(key)) return;
+            seen.add(key);
+            const whole = name === page.canonical;
+            items.push({
+                names: whole ? [name, page.name] : [name, I18nService.tr(name)],
+                words: words.concat(Rules.wordsFor(name)),
+                result: {
+                    name: whole ? page.name : name, subtitle: whole ? I18nService.tr("Settings") : `${I18nService.tr("Settings")} · ${page.name}`,
+                    id: "settings-" + key, icon: page.icon, isPlugin: true, emoji: "",
+                    execute: () => {
+                        SearchRegistry.pendingJump = { pageIndex: SettingsPages.indexOf(page.id), query: name };
+                        root.showSettings();
+                        root.closeAll();
+                    }
+                }
+            });
+        };
+        for (const page of SettingsPages.list) if (page.visible !== false) add(page, page.canonical, []);
+        for (const s of SearchRegistry.sections) add(SettingsPages.list[s.pageIndex], s.canonical, s.aliases);
+        return items;
+    }
+    // Settings may be open on a desktop of its own, or put away
+    function showSettings(): void {
+        const w = HyprlandData.windowList.find(w => w.title === "Settings" && TaskbarApps.isShell(w.class));
+        if (GlobalStates.settingsOpen && w) Hyprland.dispatch(HyprlandCompat.dspFocusWindow(`address:${w.address}`));
+        else GlobalStates.settingsOpen = true;
+    }
+    function findSettings(q: string): var {
+        return Rules.find(q, root.settingsItems).map(f => ({ rank: f.rank, result: f.item.result }));
+    }
+    // An app by its name, by what it is ("browser") or by its id, most used first within
+    // one rank; only when nothing at all answers, by a looser likeness.
+    function findApps(q: string): var {
+        const items = root.allApps.map(a => ({ names: [a.name], words: a.words, app: a }));
+        return Rules.find(q, items).sort((a, b) => b.rank - a.rank
+            || (Config.options.search.enableUsageTracking ? b.item.app.smartScore - a.item.app.smartScore : 0) || a.i - b.i)
+            .map(f => f.item.app);
+    }
+    function looseApps(q: string): var {
+        return root.allApps.map(app => ({ app, score: root.fuzzyScore(q, app.name) })).filter(s => s.score >= 0)
+            .sort((a, b) => b.score - a.score).slice(0, 8).map(s => s.app);
+    }
+    // "volume 40"
+    function levelResult(q: string): var {
+        const l = Rules.level(q);
+        if (!l) return [];
+        const sound = l.what === "volume";
+        return [{
+            name: (sound ? I18nService.tr("Set volume to %1%") : I18nService.tr("Set brightness to %1%")).replace("%1", l.percent), subtitle: "",
+            id: "level-" + l.what, icon: sound ? "volume_up" : "light_mode", isPlugin: true, emoji: "",
+            execute: () => {
+                if (sound) Audio.setVolume(l.percent / 100);
+                else (Brightness.getMonitorByName(Hyprland.focusedMonitor?.name) ?? Brightness.monitors[0])?.setBrightness(l.percent / 100);
+                root.closeAll();
+            }
+        }];
+    }
+    function phoneResults(q: string): var {
+        const more = root.findActions(q).concat(root.findSettings(q)).sort((a, b) => b.rank - a.rank).slice(0, 8).map(f => f.result);
+        const found = root.levelResult(q).concat(root.findApps(q), more);
+        return found.length > 0 ? found : root.looseApps(q);
+    }
+    // a switch shows how it stands: look, when a search begins
+    readonly property bool searching: PhoneConfig.enabled && GlobalStates.launcherOpen && root.query !== ""
+    onSearchingChanged: if (searching) PhoneControls.refresh()
+
+    // Everything copied so far, gone for good
+    function wipeClipboard(): void {
+        const wipe = () => Quickshell.execDetached(["cliphist", "wipe"]);
+        root.closeAll();
+        if (!PhoneConfig.enabled) return wipe();
+        DialogService.requestConfirmation({
+            titleText: I18nService.tr("Clear the clipboard history?"), messageText: I18nService.tr("Everything copied so far will be gone."),
+            iconText: "delete_sweep", confirmText: I18nService.tr("Clear"), isDestructive: true
+        }, wipe, null);
+    }
+
     readonly property var quickCommands: [
         { name: "Lock Screen", subtitle: "Session Action", id: "cmd-lock", icon: "lock", isPlugin: true, emoji: "", execute: () => { Session.lock(); root.closeAll(); } },
         { name: "Reboot System", subtitle: "Session Action", id: "cmd-reboot", icon: "restart_alt", isPlugin: true, emoji: "", execute: () => { Session.reboot(); root.closeAll(); } },
@@ -170,7 +313,7 @@ Singleton {
         { name: "Suspend", subtitle: "Session Action", id: "cmd-suspend", icon: "bedtime", isPlugin: true, emoji: "", execute: () => { Session.suspend(); root.closeAll(); } },
         { name: "Hibernate", subtitle: "Session Action", id: "cmd-hibernate", icon: "save", isPlugin: true, emoji: "", available: !PhoneConfig.enabled, execute: () => { Session.hibernate(); root.closeAll(); } },
         { name: "Clock and Calendar", subtitle: "Shell Interface", id: "cmd-dashboard", icon: "calendar_clock", isPlugin: true, emoji: "", execute: () => { GlobalStates.dashboardOpen = true; root.closeAll(); } },
-        { name: "Open Settings", subtitle: "Shell Interface", id: "cmd-settings", icon: "settings", isPlugin: true, emoji: "", execute: () => { GlobalStates.settingsOpen = true; root.closeAll(); } },
+        { name: "Open Settings", subtitle: "Shell Interface", id: "cmd-settings", icon: "settings", isPlugin: true, emoji: "", execute: () => { root.showSettings(); root.closeAll(); } },
         { name: "System Monitor", subtitle: "Shell Interface", id: "cmd-monitor", icon: "monitoring", isPlugin: true, emoji: "", execute: () => { GlobalStates.systemMonitorOpen = true; root.closeAll(); } },
         { name: "Workspace Overview", subtitle: "Shell Interface", id: "cmd-overview", icon: "grid_view", isPlugin: true, emoji: "", execute: () => { GlobalStates.overviewOpen = true; root.closeAll(); } },
         { name: "Customize", subtitle: "Shell Interface", id: "cmd-wallpaper", icon: "palette", isPlugin: true, emoji: "", execute: () => { SettingsPages.open("customize", ""); root.closeAll(); } },
@@ -180,10 +323,10 @@ Singleton {
         { name: (Config.ready && Config.options.quickSettings.caffeineActive) ? "Disable Keep Awake" : "Enable Keep Awake", subtitle: "System", id: "cmd-caffeine", icon: "coffee", isPlugin: true, emoji: "", keywords: ["keep awake","caffeine","prevent sleep","stay awake"], execute: () => { Config.options.quickSettings.caffeineActive = !Config.options.quickSettings.caffeineActive; root.closeAll(); } },
         { name: Notifications.mode === 2 ? "Disable Do Not Disturb" : "Enable Do Not Disturb", subtitle: "Notifications", id: "cmd-dnd", icon: "notifications_paused", isPlugin: true, emoji: "", keywords: ["do not disturb","dnd","notifications","silent"], execute: () => { Notifications.mode = Notifications.mode === 2 ? 0 : 2; root.closeAll(); } },
         { name: Hyprsunset.active ? "Disable Night Light" : "Enable Night Light", subtitle: "Appearance", id: "cmd-nightlight", icon: "nightlight", isPlugin: true, emoji: "", keywords: ["night light","night mode","hyprsunset","blue light"], execute: () => { Hyprsunset.toggle(); root.closeAll(); } },
-        { name: "Set Volume...", subtitle: "Type a number (0-100)", id: "cmd-vol-hint", icon: "volume_up", isPlugin: true, emoji: "", execute: () => { root.query = Config.options.search.commandPrefix + "vol "; } },
-        { name: "Set Brightness...", subtitle: "Type a number (0-100)", id: "cmd-bri-hint", icon: "light_mode", isPlugin: true, emoji: "", execute: () => { root.query = Config.options.search.commandPrefix + "bri "; } },
+        { name: "Set Volume...", subtitle: "Type a number (0-100)", id: "cmd-vol-hint", icon: "volume_up", isPlugin: true, emoji: "", keepOpen: true, execute: () => { root.query = Config.options.search.commandPrefix + "volume "; } },
+        { name: "Set Brightness...", subtitle: "Type a number (0-100)", id: "cmd-bri-hint", icon: "light_mode", isPlugin: true, emoji: "", keepOpen: true, execute: () => { root.query = Config.options.search.commandPrefix + "brightness "; } },
         { name: "Edit Config", subtitle: "Configuration File", id: "cmd-edit-config", icon: "edit_note", isPlugin: true, emoji: "", execute: () => { Quickshell.execDetached(["xdg-open", Directories.home.replace("file://", "") + "/.config/nandoroid/config.json"]); root.closeAll(); } },
-        { name: "Clear All Clipboard", subtitle: "Clipboard Action", id: "cmd-clip-wipe", icon: "delete_sweep", isPlugin: true, emoji: "", execute: () => { Quickshell.execDetached(["cliphist", "wipe"]); root.closeAll(); } },
+        { name: "Clear All Clipboard", subtitle: "Clipboard Action", id: "cmd-clip-wipe", icon: "delete_sweep", isPlugin: true, emoji: "", execute: () => root.wipeClipboard() },
         { name: "Clear Old Clipboard", subtitle: "Keep 100 newest", id: "cmd-clip-clear-old", icon: "mop", isPlugin: true, emoji: "", execute: () => { Quickshell.execDetached(["sh", "-c", "cliphist list | tail -n +101 | cliphist delete"]); root.closeAll(); } },
         { name: "Clear New Clipboard", subtitle: "Clear last 10 entries", id: "cmd-clip-clear-new", icon: "history", isPlugin: true, emoji: "", execute: () => { Quickshell.execDetached(["sh", "-c", "cliphist list | head -n 10 | cliphist delete"]); root.closeAll(); } },
         { name: "Restart Shell", subtitle: "Maintenance (Fast)", id: "cmd-shell-restart", icon: "refresh", isPlugin: true, emoji: "", execute: () => { Quickshell.execDetached([Directories.home.replace("file://", "") + "/.config/quickshell/nandoroid/scripts/restartshell.sh"]); root.closeAll(); } },
@@ -449,10 +592,13 @@ Singleton {
         id: fileSearchProc
         running: false
         property var results: []
+        property string found: "" // the words `results` are for
+        property string term: ""
         command: ["fd", "-i", "-t", "f", "--max-results", "20", "", "/home"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = this.text.trim().split("\n").filter(l => l.length > 0);
+                fileSearchProc.found = fileSearchProc.term;
                 fileSearchProc.results = lines.map(path => {
                     const parts = path.split("/");
                     const name = parts[parts.length - 1];
@@ -475,7 +621,10 @@ Singleton {
         function runSearch(term) {
             running = false;
             const home = FileUtils.trimFileProtocol(Directories.home.toString());
-            command = ["fd", "-i", "-t", "f", "--max-results", "20", term, home];
+            fileSearchProc.term = term;
+            // hyprphone: fd is not among the packages the phone gets
+            command = ["sh", "-c", 'if command -v fd >/dev/null; then exec fd -i -F -t f --max-results 20 -- "$1" "$2"; fi\n'
+                + 'find "$2" -name ".*" -prune -o -type f -iname "*$1*" -print 2>/dev/null | head -n 20', "sh", term, home];
             running = true;
         }
     }
@@ -704,6 +853,42 @@ Singleton {
         function onEnableUsageTrackingChanged() { triggerUpdate() }
     }
 
+    // how much an app is used, the last days counting more
+    function smartScore(id): real {
+        const usage = root.usageData[id];
+        let score = 0;
+        if (typeof usage === "number") {
+            score = usage;
+        } else if (usage && typeof usage === "object") {
+            let total = usage.total || 0;
+            let todayCount = 0;
+            let weekCount = 0;
+            const now = Date.now();
+            const oneDay = 24 * 60 * 60 * 1000;
+            const sevenDays = 7 * oneDay;
+            
+            if (Array.isArray(usage.history)) {
+                for (let i = 0; i < usage.history.length; i++) {
+                    const t = usage.history[i];
+                    if (now - t <= oneDay) todayCount++;
+                    if (now - t <= sevenDays) weekCount++;
+                }
+            }
+            score = (total * 1) + (weekCount * 5) + (todayCount * 10);
+        }
+        return score;
+    }
+
+    // hyprphone: the shell's own gallery, with the apps like Android's Photos
+    function screenshotsApp(): var {
+        const id = "hyprphone-screenshots";
+        return {
+            name: I18nService.tr("Screenshots"), subtitle: "", icon: "photo_library", id: id, isPlugin: true, emoji: "", category: "Graphics",
+            smartScore: root.smartScore(id), words: Rules.wordsFor("Screenshots"),
+            execute: () => { root.recordExecution(id); GlobalStates.screenshotGalleryOpen = true; }
+        };
+    }
+
     function updateAppModel() {
         const apps = Array.from(DesktopEntries.applications.values);
         if (apps.length === 0) return;
@@ -742,28 +927,6 @@ Singleton {
                 else if (id.includes("graphic") || id.includes("draw") || id.includes("paint") || id.includes("photo") || id.includes("gimp") || id.includes("inkscape")) category = "Graphics";
             }
 
-            const usage = root.usageData[app.id];
-            let smartScore = 0;
-            if (typeof usage === "number") {
-                smartScore = usage;
-            } else if (usage && typeof usage === "object") {
-                let total = usage.total || 0;
-                let todayCount = 0;
-                let weekCount = 0;
-                const now = Date.now();
-                const oneDay = 24 * 60 * 60 * 1000;
-                const sevenDays = 7 * oneDay;
-                
-                if (Array.isArray(usage.history)) {
-                    for (let i = 0; i < usage.history.length; i++) {
-                        const t = usage.history[i];
-                        if (now - t <= oneDay) todayCount++;
-                        if (now - t <= sevenDays) weekCount++;
-                    }
-                }
-                smartScore = (total * 1) + (weekCount * 5) + (todayCount * 10);
-            }
-
             return {
                 name: app.name,
                 icon: app.icon || "application-x-executable",
@@ -773,9 +936,11 @@ Singleton {
                 subtitle: app.id,
                 category: category,
                 emoji: "",
-                smartScore: smartScore
+                smartScore: root.smartScore(app.id),
+                // what else it is found by; an id without its "org." and ".desktop"
+                words: [app.genericName, ...Array.from(app.keywords ?? []), ...app.id.split(".").slice(app.id.includes(".") ? 1 : 0)]
             };
-        }).sort((a, b) => {
+        }).concat(PhoneConfig.enabled ? [root.screenshotsApp()] : []).sort((a, b) => {
             if (Config.options.search.enableUsageTracking && b.smartScore !== a.smartScore) return b.smartScore - a.smartScore;
             return a.name.localeCompare(b.name);
         });
@@ -880,6 +1045,8 @@ Singleton {
         const p = Config.options.search.settingsPrefix.toLowerCase();
         if (!q.startsWith(p)) return false;
         const after = q.slice(p.length).trim();
+        // on the phone "wall" is the beginning of "wallpaper", a word like any other
+        if (PhoneConfig.enabled) return /^[dl]?wall\s/.test(root.query.toLowerCase().slice(p.length));
         return after.startsWith("wall") || after.startsWith("dwall") || after.startsWith("lwall");
     }
 
@@ -1045,7 +1212,11 @@ Singleton {
         } else if (strippedQuery.startsWith(Config.options.search.commandPrefix)) {
             const cmdQuery = strippedQuery.slice(Config.options.search.commandPrefix.length).toLowerCase().trim();
             const cmdResults = [];
-            
+            if (PhoneConfig.enabled) {
+                return cmdQuery === "" ? root.phoneActions.slice().sort((a, b) => a.name.localeCompare(b.name))
+                    : root.levelResult(cmdQuery).concat(root.findActions(cmdQuery).map(f => f.result));
+            }
+
             if (cmdQuery.startsWith("vol ") || cmdQuery.startsWith("volume ")) {
                 const volStr = cmdQuery.replace("volume ", "").replace("vol ", "").trim();
                 const volNum = parseInt(volStr);
@@ -1140,6 +1311,10 @@ Singleton {
         } else if (strippedQuery.startsWith(Config.options.search.settingsPrefix)) {
             const settingsQuery = strippedQuery.slice(Config.options.search.settingsPrefix.length).trim();
             const lowerSettingsQuery = settingsQuery.toLowerCase();
+            if (PhoneConfig.enabled && !root.isWallMode && !/^b?color\s/.test(lowerSettingsQuery)) {
+                return lowerSettingsQuery === "" ? root.settingsItems.filter(i => i.result.subtitle === I18nService.tr("Settings")).map(i => i.result)
+                    : root.findSettings(lowerSettingsQuery).map(f => f.result);
+            }
             if (lowerSettingsQuery === "lwall" || lowerSettingsQuery.startsWith("lwall ")) {
                 results.push(...root.buildWallCommandResults(settingsQuery.slice(5).trim(), "lock"));
             } else if (lowerSettingsQuery === "dwall" || lowerSettingsQuery.startsWith("dwall ")) {
@@ -1213,7 +1388,7 @@ Singleton {
                 return a.name.localeCompare(b.name);
             });
             results.push(...fileResults);
-            if (fileSearchProc.results.length === 0 && strippedQuery.length > 1) {
+            if (fileSearchProc.results.length === 0 && strippedQuery.length > 1 && fileSearchProc.found.toLowerCase() !== fileQuery) {
                  results.push({
                     name: "Searching Files...", subtitle: "Please wait", id: "file-searching", icon: "search", isPlugin: true, emoji: "", execute: () => {}
                 });
@@ -1224,6 +1399,8 @@ Singleton {
             const loweredQuery = strippedQuery.toLowerCase();
             if (loweredQuery === "") {
                 // No query: already handled above (allApps)
+            } else if (PhoneConfig.enabled) {
+                return root.phoneResults(loweredQuery);
             } else {
                 // Fuzzy, typo-tolerant for apps (still respects smartScore)
                 const scoredApps = [];

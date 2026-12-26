@@ -31,6 +31,7 @@ The installer also builds `plugin/hpnav`, a Hyprland plugin that lets the app wi
 | Swipe up on the home screen, above the bottom edge | App drawer, moving with the finger |
 | Swipe up from the bottom edge on the home screen | Recents come in under the finger; let go past the tick (or flick) to keep them |
 | Swipe down on the open drawer, list at its top | Closes it |
+| Long press on an app in the dock, the drawer or its search | What can be done with it: its own shortcuts, a new window, pin, move, close, app info |
 | Swipe up from the bottom edge over an open panel | Closes the panel |
 | Swipe in from the left or right edge | Back; the arrow fills when lifting will go back, returning to the edge calls it off, a flick fires early |
 | Swipe down from the status bar | Notifications from the left half, Quick Settings from the right (or "Two swipes", see below); the sheet follows the finger |
@@ -216,6 +217,8 @@ working when the Quickshell shell crashes or hangs.
 - `config/shell/panels/StatusBar/` — bar is 54 px so the front camera (28 px hole, centred 27 px from the top; from LineageOS `device/oneplus/dodge`) sits inside it; the island pill is tall enough to hide the camera and the workspace dots leave the middle slot empty under it (`PhoneConfig.cameraCutout*`); the gradient fades with eased stops, and the text colour is picked from the strip of wallpaper actually under the bar.
 - `config/nandoroid/config.json` — dock on, shown only while the workspace has no tiled windows (empty or only floating); 4 workspace dots (2 on each side of the camera).
 - `config/shell/panels/Launcher/` — app drawer fills the screen below the status bar, with a handle, bigger icons and names only; it opens on the apps, not the keyboard, and a tap anywhere on the search pill focuses it and opens the keyboard (a tap beside the text line used to fall through and close the drawer).
+- `config/shell/panels/Dock/` — apps only. Until something is pinned or moved by hand it holds what a phone has there out of the installed apps: calls, messages, browser, files, terminal (`dockApps` in `core/functions/launcherSearch.js`). The Recents, screenshots and drawer buttons are off, Settings > Customize > Dock brings them back; the screenshots are an app in the drawer.
+- Search in the drawer finds apps, settings and actions by plain words, English or Russian (`WORDS` in the same file: add yours there). The chips under the field search files, the clipboard, emoji or the web; the old signs (`? ; : ! < >`) still work and choose the same chips.
 - `config/shell/services/OnScreenKeyboard.qml`, `services/GlobalFocusGrab.qml` — the shell side of hyprphone-kbd: whether it is up and how tall, and keeping panels open when the keyboard is tapped (a tap on another program's window ends Hyprland focus grabs).
 - `config/nandoroid/config.json` — phone preset: compact status bar (status icons / clock / battery), desktop clock/widgets/cava off, onboarding skipped.
 - `config/hypr/` — Lua config: auto-scaled monitor, new apps on their own desktops, shell autostart, hardware key binds, layer rules.
