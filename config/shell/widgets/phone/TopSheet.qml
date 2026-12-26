@@ -94,7 +94,7 @@ PanelWindow {
             // the faster the swipe down, the shorter it may be: 150 px at rest, 10 from 400 px/s
             const travel = (y - (DrawerPull.target !== "" ? DrawerPull.startY : 0)) * PhoneConfig.screenHeight;
             const down = -speed * PhoneConfig.screenHeight;
-            if (down > -200 && travel >= Math.max(10, 150 - 0.35 * down)) root.pulledOpen(DrawerPull.side > 0.5);
+            if (down > -200 && travel >= Math.max(10, 150 - 0.35 * down)) root.pulledOpen(DrawerPull.target !== "" ? DrawerPull.target === root.name : DrawerPull.side > 0.5);
             else root.settle();
         }
     }
