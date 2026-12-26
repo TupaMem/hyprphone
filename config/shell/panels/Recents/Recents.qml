@@ -208,6 +208,37 @@ Variants {
             }
         }
 
+        // ── The keyboard goes with the app ──
+        // It is part of the app's card (hpnav draws it there) as long as Recents is up, so the
+        // window keeps its size. Put away once the app is closed or left.
+        property string carried: ""
+        property string keyboardSent: ""
+        function driveKeyboard(): void {
+            const card = cards.itemAt(root.keys.indexOf(root.carried));
+            if (!card) return;
+            // not presence: the overlay fades out over an app that is already back, keyboard and all
+            const alpha = root.homing ? root.homeAlpha : 1 - Math.min(1, -card.lift / (card.height * 0.9));
+            const at = `hl.plugin.hpnav.kbd(${card.factor.toFixed(4)}, ${card.x.toFixed(1)}, `
+                + `${(root.areaTop + card.y + card.lift).toFixed(1)}, ${root.areaTop}, ${alpha.toFixed(3)})`;
+            if (at === root.keyboardSent) return;
+            root.keyboardSent = at;
+            Hyprland.dispatch(`function() ${at} end`);
+        }
+        function freeKeyboard(): void {
+            Hyprland.dispatch("function() hl.plugin.hpnav.kbdclear() end");
+        }
+        function dropKeyboard(): void {
+            root.carried = "";
+            OnScreenKeyboard.hide();
+            // hidden first: freed while still there, it would flash at its own place
+            keyboardGone.restart();
+        }
+        Timer { id: keyboardGone; interval: 400; onTriggered: root.freeKeyboard() }
+        FrameAnimation {
+            running: root.carried !== "" && root.shown
+            onTriggered: root.driveKeyboard()
+        }
+
         // ── Following the finger ──
         property real liftBase: 0
         // the task of a card that was caught on its way home
@@ -238,6 +269,9 @@ Variants {
                 root.handed = false;
                 root.bare = false;
                 root.liveSlot = root.slotOf(root.activeKey);
+                keyboardGone.stop();
+                root.carried = root.plugin && root.fromApp && OnScreenKeyboard.visible ? root.activeKey : "";
+                root.keyboardSent = "";
                 // along the edge the order stands, so the next swipe goes further back
                 if (!NavGesture.sideways) Tasks.use(root.activeDesktop);
                 const slot = root.slotOf(root.activeKey);
@@ -286,6 +320,12 @@ Variants {
         readonly property int switchTime: 230
         property real leftAt: 0
         function done(): void {
+            if (root.carried !== "") {
+                if (!root.homing && lift.to === 0 && Math.round(position.to) === root.keys.indexOf(root.carried)) {
+                    root.carried = "";
+                    root.freeKeyboard();
+                } else root.dropKeyboard();
+            }
             root.mode = "idle";
             root.shown = false;
             root.homing = false;
@@ -462,9 +502,11 @@ Variants {
         }
         function close(card: var): void {
             card.closing = true;
+            if (card.task === root.carried) root.dropKeyboard();
             Tasks.close(card.windows.map(w => w.address));
         }
         onKeysChanged: {
+            if (root.carried !== "" && root.keys.indexOf(root.carried) < 0) root.dropKeyboard();
             if (root.mode !== "open") return;
             position.glideTo(Math.max(0, Math.min(root.keys.length - 1, Math.round(position.to))));
             // the last card thrown away: nothing left to show
