@@ -37,6 +37,9 @@ Scope {
                 
                 exclusiveZone: {
                     if (!Config.ready || !visible) return 0;
+                    // hyprphone: over the home screen it stands at the edge (-1: nobody's room moves it),
+                    // not on top of a keyboard that is still leaving with its app
+                    if (PhoneConfig.enabled && (NavGesture.onScreen || !hasActiveWindows)) return -1;
                     const scale = (Config.options.dock.scale ?? 1.0) * Appearance.effectiveScale;
                     // Only reserve space if NOT auto-hiding and NOT showOnlyInDesktop
                     if (!Config.options.dock.showOnlyInDesktop && !Config.options.dock.autoHide) {
