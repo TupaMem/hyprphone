@@ -155,13 +155,8 @@ ColumnLayout {
                     property string presetWallpaper: ""
 
                     readonly property string cardDate: {
-                        try {
-                            const d = fileModified
-                            const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-                            return months[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear()
-                        } catch (e) {
-                            return I18nService.tr("Unknown date")
-                        }
+                        const d = fileModified;
+                        return isNaN(d) ? I18nService.tr("Unknown date") : I18nService.date(d, I18nService.tr("MMM d, yyyy"));
                     }
 
                     readonly property real cardRadius: 20 * Appearance.effectiveScale
@@ -288,7 +283,7 @@ ColumnLayout {
 
                             StyledText {
                                 Layout.fillWidth: true
-                                text: I18nService.tr("Saved ") + cardDate
+                                text: I18nService.tr("Saved %1").arg(cardDate)
                                 font.pixelSize: Appearance.font.pixelSize.small
                                 color: Appearance.colors.colSubtext
                             }

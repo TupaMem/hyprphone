@@ -3,6 +3,8 @@
 # NANDOROID Screen Recorder
 # Ported from 'ii' with adjustments for nandoroid paths
 
+. "$(dirname "$0")/../i18n.sh"
+
 CONFIG_FILE="$HOME/.config/quickshell/nandoroid/config.json"
 STATE_FILE="${HOME}/.local/state/quickshell/nandoroid_states.json"
 
@@ -76,7 +78,7 @@ mkdir -p "$RECORDING_DIR"
 cd "$RECORDING_DIR" || exit
 
 if pgrep wf-recorder > /dev/null; then
-    notify-send "Recording Stopped" "Video saved to $RECORDING_DIR" -a 'Recorder' -i media-record -t 5000 &
+    notify-send "$(t "Recording stopped")" "$(t "Saved to") ${RECORDING_DIR/#$HOME/\~}" -a "$(t "Screen record")" -i media-record -t 5000 &
     updatestate false
     pkill wf-recorder &
 else
@@ -93,7 +95,7 @@ else
             region="$MANUAL_REGION"
         else
             if ! region="$(slurp 2>&1)"; then
-                notify-send "Recording cancelled" "Selection was cancelled" -a 'Recorder' -i media-record -t 3000 & disown
+                notify-send "$(t "Recording cancelled")" "$(t "No region was selected")" -a "$(t "Screen record")" -i media-record -t 3000 & disown
                 updatestate false
                 exit 1
             fi

@@ -37,7 +37,7 @@ Singleton {
     function doRefresh() {
         var url = buildUrl()
         if (!url) {
-            root.errorMessage = "No base currency"
+            root.errorMessage = I18nService.tr("No base currency")
             return
         }
 
@@ -61,10 +61,10 @@ Singleton {
                         root.rates = out
                         root.errorMessage = ""
                     } catch (e) {
-                        root.errorMessage = "Parse error"
+                        root.errorMessage = I18nService.tr("Parse error")
                     }
                 } else {
-                    root.errorMessage = xhr.status === 0 ? "No network" : "HTTP " + xhr.status
+                    root.errorMessage = xhr.status === 0 ? I18nService.tr("No network") : "HTTP " + xhr.status
                 }
             }
         }

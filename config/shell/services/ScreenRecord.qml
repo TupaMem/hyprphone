@@ -15,10 +15,10 @@ Singleton {
     property int recordingMode: 0 // 0: Region (no audio), 1: Region (with audio), 2: Fullscreen (with audio)
 
     readonly property string modeLabel: {
-        if (recordingMode === 0) return "Region";
-        if (recordingMode === 1) return "Region + Audio";
-        if (recordingMode === 2) return "Screen + Audio";
-        return "Unknown";
+        if (recordingMode === 0) return I18nService.tr("Region");
+        if (recordingMode === 1) return I18nService.tr("Region + Audio");
+        if (recordingMode === 2) return I18nService.tr("Screen + Audio");
+        return I18nService.tr("Unknown");
     }
 
     function cycleMode() {

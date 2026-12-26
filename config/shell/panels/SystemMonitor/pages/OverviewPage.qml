@@ -70,7 +70,7 @@ Item {
                     ColumnLayout {
                         spacing: 1 * Appearance.effectiveScale
                         StyledText { text: I18nService.tr("PROCESSES"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.Medium; color: Appearance.colors.colSubtext }
-                        StyledText { text: `${SystemData.processCount} (${SystemData.threadCount} ` + I18nService.tr("threads") + `)`; font.pixelSize: Appearance.font.pixelSize.small; font.weight: Font.Medium; color: Appearance.m3colors.m3onSurface }
+                        StyledText { text: SystemData.processCount + " (" + I18nService.trn("%1 thread", "%1 threads", SystemData.threadCount) + ")"; font.pixelSize: Appearance.font.pixelSize.small; font.weight: Font.Medium; color: Appearance.m3colors.m3onSurface }
                     }
                 }
             }
@@ -104,7 +104,7 @@ Item {
                 GraphCard {
                     title: I18nService.tr("Memory")
                     value: Math.round(SystemData.memUsage * 100) + "%"
-                    subValue: `${SystemData.usedMemoryMB}MB / ${SystemData.totalMemoryMB}MB`
+                    subValue: `${I18nService.amount(SystemData.usedMemoryMB, 0, /*tr*/ "MB")} / ${I18nService.amount(SystemData.totalMemoryMB, 0, /*tr*/ "MB")}`
                     history: SystemData.memHistory
                     accentColor: "#8AB4F8"
                     Layout.fillWidth: true
@@ -112,8 +112,8 @@ Item {
 
                 GraphCard {
                     title: I18nService.tr("Network")
-                    value: (SystemData.networkRxRate / (1024 * 1024)).toFixed(2) + " MB/s"
-                    subValue: `↓${(SystemData.networkRxRate / 1024).toFixed(0)}KB/s ↑${(SystemData.networkTxRate / 1024).toFixed(0)}KB/s`
+                    value: I18nService.amount(SystemData.networkRxRate / (1024 * 1024), 2, /*tr*/ "MB/s")
+                    subValue: `↓${I18nService.amount(SystemData.networkRxRate / 1024, 0, /*tr*/ "KB/s")} ↑${I18nService.amount(SystemData.networkTxRate / 1024, 0, /*tr*/ "KB/s")}`
                     accentColor: "#81C995"
                     Layout.fillWidth: true
                     
@@ -160,8 +160,8 @@ Item {
 
                 GraphCard {
                     title: I18nService.tr("Disk I/O")
-                    value: (SystemData.diskTotalRate / (1024 * 1024)).toFixed(2) + " MB/s"
-                    subValue: `R:${(SystemData.diskReadRate / (1024 * 1024)).toFixed(1)}MB/s W:${(SystemData.diskWriteRate / (1024 * 1024)).toFixed(1)}MB/s`
+                    value: I18nService.amount(SystemData.diskTotalRate / (1024 * 1024), 2, /*tr*/ "MB/s")
+                    subValue: `R:${I18nService.amount(SystemData.diskReadRate / (1024 * 1024), 1, /*tr*/ "MB/s")} W:${I18nService.amount(SystemData.diskWriteRate / (1024 * 1024), 1, /*tr*/ "MB/s")}`
                     history: SystemData.diskReadHistory
                     accentColor: Appearance.m3colors.m3error
                     Layout.fillWidth: true

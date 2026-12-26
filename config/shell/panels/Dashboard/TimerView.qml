@@ -201,7 +201,7 @@ Item {
                         TimerService.setDuration(TimerService.setSeconds);
                         TimerService.pause();
                     }
-                    StyledToolTip { text: I18nService.tr("Restart") }
+                    StyledToolTip { text: I18nService.tr("Start again") }
                 }
             }
         }

@@ -275,13 +275,13 @@ ColumnLayout {
                         bgRadius: height / 2
                         model: SystemFonts.all
                         text: {
-                            if (!Config.ready) return I18nService.tr("Default");
+                            if (!Config.ready) return SystemFonts.byDefault;
                             const val = Config.options.appearance.atAGlance.fontFamily;
-                            return (val === "" || val === undefined) ? I18nService.tr("Default") : val;
+                            return (val === "" || val === undefined) ? SystemFonts.byDefault : val;
                         }
                         onAccepted: (val) => {
                             if (!Config.ready) return;
-                            Config.options.appearance.atAGlance.fontFamily = (val === "Default" ? "" : val);
+                            Config.options.appearance.atAGlance.fontFamily = (val === SystemFonts.byDefault ? "" : val);
                         }
                     }
                 }

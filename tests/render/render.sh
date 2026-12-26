@@ -16,12 +16,15 @@
 #   sudo tests/render/render.sh start          # sway + shell from this checkout
 #   sudo tests/render/render.sh shot NAME SCENE...   # e.g. shot after settings3 monitor0 dashboard session
 #   sudo tests/render/render.sh ipc TARGET FN  # any `quickshell ipc call`
+#   sudo tests/render/render.sh texts          # texts now on the screen that are cut off or run out of the window
+#   sudo tests/render/render.sh ipc hpdebug state dashboardTab '"alarm"'    # any property of GlobalStates
 #   sudo tests/render/render.sh run CMD...     # e.g. run notify-send Hello, run player.py
 #
 # Scenes: home, settings (category list), settingsN (page N, 0-9), monitorN,
 # about-main / about-update / about-dependency / about-credits,
 # wallpaper, and any IPC target with open/close (dashboard, session,
 # launcher, quicksettings, notifications, overview).
+# UI_LANG=ru_RU starts the shell in that language.
 # FAKE_PHONE=1 puts tests/fake-phone (nmcli, mmcli...) in front of the real tools, so the
 # quick settings show a phone with a SIM, Wi-Fi and a flashlight instead of a bare chroot.
 # Shots land in $OUT (default ./render-shots).
@@ -102,17 +105,39 @@ deploy() {
     local cfg="$R/home/phone/.config"
     rm -rf "$cfg/quickshell/nandoroid"; mkdir -p "$cfg/quickshell" "$cfg/nandoroid"
     cp -r "$REPO/config/shell" "$cfg/quickshell/nandoroid"
-    cp "$REPO/config/nandoroid/config.json" "$cfg/nandoroid/config.json"
-    # Preview-only IPC to jump straight to a Settings / System Monitor page.
-    python3 - "$cfg/quickshell/nandoroid/shell.qml" <<'PY'
+    jq --arg l "${UI_LANG:-auto}" '.language.ui = $l' "$REPO/config/nandoroid/config.json" > "$cfg/nandoroid/config.json"
+    # Preview-only IPC to jump straight to a Settings / System Monitor page and to look at the texts.
+    python3 - "$cfg/quickshell/nandoroid" <<'PY'
 import sys
-p = sys.argv[1]; s = open(p).read()
+def patch(name, old, new):
+    p = f"{sys.argv[1]}/{name}"; s = open(p).read()
+    assert old in s, name
+    open(p, "w").write(s.replace(old, new, 1))
+patch("core/GlobalStates.qml", "    property string dashboardTab", "    property var previewTexts: []\n    property string dashboardTab")
+patch("widgets/StyledText.qml", "    id: root\n", "    id: root\n    Component.onCompleted: GlobalStates.previewTexts.push(root)\n")
+p = f"{sys.argv[1]}/shell.qml"; s = open(p).read()
 anchor = '    IpcHandler {\n        target: "settings"'
 s = s.replace(anchor, '''    IpcHandler {
         target: "hpdebug"
         function settingsPage(i: int): void { GlobalStates.settingsPageIndex = (i + 1) % 10; GlobalStates.settingsPageIndex = i }
         function monitorPage(i: int): void { GlobalStates.systemMonitorIndex = i }
         function aboutView(v: string): void { GlobalStates.settingsAboutView = v }
+        function state(name: string, value: string): void { GlobalStates[name] = JSON.parse(value) }
+        // one line for each text that shows: what is wrong with it (cut, wide, out), tab, the text
+        function texts(): string {
+            const out = [];
+            for (const t of GlobalStates.previewTexts) {
+                try {
+                    const w = t.visible && t.text !== "" ? t.Window.window : null;
+                    if (!w || !w.visible) continue;
+                    const at = t.mapToItem(null, 0, 0), wide = t.width > 0 && t.contentWidth > t.width + 1;
+                    const shift = t.horizontalAlignment === Text.AlignHCenter ? (t.width - t.contentWidth) / 2 : 0;
+                    out.push([t.truncated ? "cut" : "", wide ? "wide" : "", at.x + shift < -1 || at.x + shift + t.contentWidth > w.width + 1 ? "out" : ""]
+                        .filter(x => x).join(",") + "\\t" + String(t.text).replace(/\\n/g, " "));
+                } catch (e) {} // gone
+            }
+            return out.join("\\n");
+        }
     }
 
 ''' + anchor, 1)
@@ -178,6 +203,7 @@ case "${1:-}" in
     mounts | deploy) "$1" ;; # for tests/motion
     shot) shift; shot "$@" ;;
     ipc) shift; ipc "$@" ;;
+    texts) in_root quickshell -c nandoroid ipc call hpdebug texts | grep -P '^\S' ;;
     run) shift; in_root "$@" ;;
     *) sed -n '2,25p' "$0"; exit 1 ;;
 esac

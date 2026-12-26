@@ -13,6 +13,8 @@ import Quickshell.Io
 /** The wallpaper screen: what is being picked, where from, and the previews. */
 Item {
     id: mainSelector
+    readonly property var scalingNames: /*tr*/ ["fill", "stretch", "fit", "cover"]
+    function scalingName(id) { return I18nService.capital(I18nService.tr(id)); }
 
     focus: true
     Keys.onEscapePressed: close()
@@ -493,10 +495,10 @@ Item {
                         id: scalingCombo
                         Layout.fillWidth: true
                         searchable: false
-                        text: Config.ready ? Config.options.wallpaperEngine.scaling.charAt(0).toUpperCase() + Config.options.wallpaperEngine.scaling.slice(1) : "Fill"
-                        model: ["Fill", "Stretch", "Fit", "Cover"]
+                        text: mainSelector.scalingName(Config.ready ? Config.options.wallpaperEngine.scaling : "fill")
+                        model: ["fill", "stretch", "fit", "cover"].map(mainSelector.scalingName)
                         onAccepted: (val) => {
-                            if (Config.ready) Config.options.wallpaperEngine.scaling = val.toLowerCase();
+                            if (Config.ready) Config.options.wallpaperEngine.scaling = mainSelector.scalingNames.find(n => mainSelector.scalingName(n) === val);
                         }
                     }
                 }
@@ -672,10 +674,10 @@ Item {
                         id: mpvScalingCombo
                         Layout.fillWidth: true
                         searchable: false
-                        text: Config.ready ? (Config.options.mpvpaper.scaling === "fill" ? "Fill" : "Fit") : "Fill"
-                        model: ["Fill", "Fit"]
+                        text: mainSelector.scalingName(Config.ready ? Config.options.mpvpaper.scaling : "fill")
+                        model: ["fill", "fit"].map(mainSelector.scalingName)
                         onAccepted: (val) => {
-                            if (Config.ready) Config.options.mpvpaper.scaling = val.toLowerCase();
+                            if (Config.ready) Config.options.mpvpaper.scaling = mainSelector.scalingNames.find(n => mainSelector.scalingName(n) === val);
                         }
                     }
                 }

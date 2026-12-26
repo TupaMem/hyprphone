@@ -18,30 +18,30 @@ ColumnLayout {
     }
 
     property var transitionOptions: [
-        { name: "Random", value: "random", icon: "shuffle" },
-        { name: "None", value: "", icon: "block" },
-        { name: "Material Shape", value: "materialshape", icon: "category" },
-        { name: "Circle", value: "circleSelect", icon: "circle" },
-        { name: "Circle Pit", value: "circlePit", icon: "blur_circular" },
-        { name: "Magic", value: "magic", icon: "auto_awesome" },
-        { name: "Doom", value: "Doom", icon: "whatshot" },
-        { name: "Peel", value: "Peel", icon: "layers" },
-        { name: "Fade", value: "transition", icon: "gradient" },
-        { name: "Pixelate", value: "pixelate", icon: "grain" },
-        { name: "Stripes", value: "stripes", icon: "texture_minus" },
-        { name: "CRT", value: "crt", icon: "tv" },
-        { name: "Dissolve", value: "dissolve", icon: "blur_on" },
-        { name: "Glitch", value: "glitch", icon: "bug_report" },
-        { name: "Ripple", value: "ripple", icon: "water" },
-        { name: "Shatter", value: "shatter", icon: "broken_image" }
+        { name: /*tr*/ "Random", value: "random", icon: "shuffle" },
+        { name: /*tr*/ "None", value: "", icon: "block" },
+        { name: /*tr*/ "Material Shape", value: "materialshape", icon: "category" },
+        { name: /*tr*/ "Circle", value: "circleSelect", icon: "circle" },
+        { name: /*tr*/ "Circle Pit", value: "circlePit", icon: "blur_circular" },
+        { name: /*tr*/ "Magic", value: "magic", icon: "auto_awesome" },
+        { name: /*tr*/ "Doom", value: "Doom", icon: "whatshot" },
+        { name: /*tr*/ "Peel", value: "Peel", icon: "layers" },
+        { name: /*tr*/ "Fade", value: "transition", icon: "gradient" },
+        { name: /*tr*/ "Pixelate", value: "pixelate", icon: "grain" },
+        { name: /*tr*/ "Stripes", value: "stripes", icon: "texture_minus" },
+        { name: /*tr*/ "CRT", value: "crt", icon: "tv" },
+        { name: /*tr*/ "Dissolve", value: "dissolve", icon: "blur_on" },
+        { name: /*tr*/ "Glitch", value: "glitch", icon: "bug_report" },
+        { name: /*tr*/ "Ripple", value: "ripple", icon: "water" },
+        { name: /*tr*/ "Shatter", value: "shatter", icon: "broken_image" }
     ]
 
     function displayForValue(v) {
         if (v === undefined) v = "random";
         for (let i = 0; i < root.transitionOptions.length; i++) {
-            if (root.transitionOptions[i].value === v) return root.transitionOptions[i].name;
+            if (root.transitionOptions[i].value === v) return I18nService.tr(root.transitionOptions[i].name);
         }
-        return "Random";
+        return I18nService.tr("Random");
     }
 
     SegmentedWrapper {
@@ -101,12 +101,12 @@ ColumnLayout {
                 id: transitionCombo
                 Layout.preferredWidth: 160 * Appearance.effectiveScale
                 bgRadius: height / 2
-                model: root.transitionOptions.map(o => o.name)
-                text: Config.ready ? root.displayForValue(Config.options.appearance.background.wallpaperTransition) : "Random"
+                model: root.transitionOptions.map(o => I18nService.tr(o.name))
+                text: Config.ready ? root.displayForValue(Config.options.appearance.background.wallpaperTransition) : I18nService.tr("Random")
                 onAccepted: (val) => {
                     if (!Config.ready) return;
                     for (let i = 0; i < root.transitionOptions.length; i++) {
-                        if (root.transitionOptions[i].name === val) {
+                        if (I18nService.tr(root.transitionOptions[i].name) === val) {
                             Config.options.appearance.background.wallpaperTransition = root.transitionOptions[i].value;
                             break;
                         }

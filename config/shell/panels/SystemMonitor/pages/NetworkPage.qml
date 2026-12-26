@@ -49,12 +49,12 @@ Item {
                         ColumnLayout {
                             spacing: 0
                             StyledText { text: I18nService.tr("DOWNLOAD"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.Medium; color: "#81C995" }
-                            StyledText { text: (SystemData.networkRxRate / (1024 * 1024)).toFixed(2) + " MB/s"; font.pixelSize: Appearance.font.pixelSize.normal; font.weight: Font.DemiBold; color: Appearance.m3colors.m3onSurface; font.family: Appearance.font.family.numbers }
+                            StyledText { text: I18nService.amount(SystemData.networkRxRate / (1024 * 1024), 2, /*tr*/ "MB/s"); font.pixelSize: Appearance.font.pixelSize.normal; font.weight: Font.DemiBold; color: Appearance.m3colors.m3onSurface; font.family: Appearance.font.family.numbers }
                         }
                         ColumnLayout {
                             spacing: 0
                             StyledText { text: I18nService.tr("UPLOAD"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.Medium; color: "#FF8A65" }
-                            StyledText { text: (SystemData.networkTxRate / (1024 * 1024)).toFixed(2) + " MB/s"; font.pixelSize: Appearance.font.pixelSize.normal; font.weight: Font.DemiBold; color: Appearance.m3colors.m3onSurface; horizontalAlignment: Text.AlignRight; font.family: Appearance.font.family.numbers }
+                            StyledText { text: I18nService.amount(SystemData.networkTxRate / (1024 * 1024), 2, /*tr*/ "MB/s"); font.pixelSize: Appearance.font.pixelSize.normal; font.weight: Font.DemiBold; color: Appearance.m3colors.m3onSurface; horizontalAlignment: Text.AlignRight; font.family: Appearance.font.family.numbers }
                         }
                     }
                 }

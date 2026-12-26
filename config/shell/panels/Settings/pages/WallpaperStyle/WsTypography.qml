@@ -171,7 +171,7 @@ ColumnLayout {
                                 spacing: 8 * Appearance.effectiveScale
 
                                 Text {
-                                    text: I18nService.tr("Preview")
+                                    text: I18nService.tr("Sample")
                                     font.family: Appearance.font.family.main
                                     font.pixelSize: Appearance.font.pixelSize.small
                                     font.weight: Font.Medium
@@ -212,7 +212,7 @@ ColumnLayout {
 
                             Text {
                                 Layout.fillWidth: true
-                                text: "The quick brown fox jumps over the lazy dog"
+                                text: I18nService.tr("The quick brown fox jumps over the lazy dog")
                                 font.family: root.activeFontName
                                 font.pixelSize: Appearance.font.pixelSize.larger
                                 color: Appearance.colors.colOnLayer1

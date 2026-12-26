@@ -220,7 +220,7 @@ ShellRoot {
 
     Process {
         id: avatarPickerProc
-        command: ["zenity", "--file-selection", "--title=Select Avatar", "--file-filter=Images | *.png *.jpg *.jpeg *.webp *.svg", "--modal"]
+        command: ["zenity", "--file-selection", "--title=" + I18nService.tr("Select Avatar"), "--file-filter=" + I18nService.tr("Images") + " | *.png *.jpg *.jpeg *.webp *.svg", "--modal"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const path = this.text.trim();

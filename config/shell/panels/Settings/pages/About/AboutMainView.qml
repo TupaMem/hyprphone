@@ -30,7 +30,7 @@ ColumnLayout {
                     Layout.preferredWidth: 1
                     title: I18nService.tr("Shell")
                     name: PhoneConfig.enabled ? "hyprphone" : "NAnDoroid"
-                    subText: I18nService.tr("Version ") + (version.startsWith("v") ? version.slice(1) : version)
+                    subText: I18nService.tr("Version %1").arg(version.startsWith("v") ? version.slice(1) : version)
                     accentColor: Appearance.colors.colPrimary
                     icon: "verified_user"
                     logoSource: "nandoroid-symbolic"
@@ -42,7 +42,7 @@ ColumnLayout {
                     Layout.preferredWidth: 1
                     title: I18nService.tr("Distro")
                     name: SystemInfo.distroName
-                    subText: I18nService.tr("Kernel ") + SystemInfo.kernel
+                    subText: I18nService.tr("Kernel %1").arg(SystemInfo.kernel)
                     accentColor: Appearance.m3colors.m3tertiary
                     icon: "terminal"
                     logoSource: SystemInfo.distroIcon || SystemInfo.logo
@@ -213,11 +213,11 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 2 * Appearance.effectiveScale
 
-                    InfoRow { label: I18nService.tr("Processor"); value: SystemInfo.cpu }
-                    InfoRow { label: "GPU"; value: SystemInfo.gpu }
-                    InfoRow { label: I18nService.tr("Memory"); value: SystemInfo.memory }
-                    InfoRow { label: I18nService.tr("Storage"); value: SystemInfo.storage }
-                    InfoRow { label: I18nService.tr("Displays"); value: HyprlandData.monitors.length + I18nService.tr(" connected") }
+                    InfoRow { label: I18nService.tr("Processor"); value: I18nService.tr(SystemInfo.cpu) }
+                    InfoRow { label: I18nService.tr("Graphics"); value: I18nService.tr(SystemInfo.gpu) }
+                    InfoRow { label: I18nService.tr("Memory"); value: I18nService.tr(SystemInfo.memory) }
+                    InfoRow { label: I18nService.tr("Storage"); value: I18nService.tr(SystemInfo.storage) }
+                    InfoRow { label: I18nService.tr("Displays"); value: I18nService.trn("%1 connected", "%1 connected", HyprlandData.monitors.length) }
                 }
             }
 

@@ -23,17 +23,12 @@ Item {
     readonly property int currentHour: DateTime.hours
     readonly property string dateString: {
         var dummy = DateTime.currentDate;
-        var lang = I18nService.languageCode || "en_US";
-        try {
-            return DateTime.now.toLocaleDateString(Qt.locale(lang), "dddd, MMMM d");
-        } catch (e) {
-            return Qt.formatDate(DateTime.now, "dddd, MMMM d");
-        }
+        return I18nService.date(DateTime.now, I18nService.tr("dddd, MMMM d"));
     }
     
     // State
     property var quotesData: ({})
-    property string currentGreeting: "Good day"
+    property string currentGreeting: I18nService.tr("Good day")
     property string _displayedQuote: ""
     property string _pendingQuote: ""
     property real _quoteContentOpacity: 1
@@ -161,7 +156,7 @@ Item {
         let desc = "";
         if (newNext) {
             if (newNext._isReminder) {
-                label = I18nService.tr("Reminder: ") + newNext.title + " \u00b7 " + newNext.time;
+                label = I18nService.tr("Reminder: %1").arg(newNext.title) + " \u00b7 " + newNext.time;
                 desc = newNext.description || "";
             } else {
                 let dayInfo = "";
@@ -171,12 +166,12 @@ Item {
                     const dayDiff = Math.round((end - start) / 86400000) + 1;
                     if (dayDiff > 1) {
                         const todayDiff = Math.round((new Date(nowDateStr + "T00:00:00") - start) / 86400000) + 1;
-                        dayInfo = " \u00b7 Day " + todayDiff + "/" + dayDiff;
+                        dayInfo = " \u00b7 " + I18nService.tr("day %1 of %2").arg(todayDiff).arg(dayDiff);
                     }
                 }
                 let timeStr = newNext.time;
                 if (newNext.endTime) timeStr += "\u2013" + newNext.endTime;
-                label = "Up next: " + newNext.title + dayInfo + " \u00b7 " + timeStr;
+                label = I18nService.tr("Up next: %1").arg(newNext.title) + dayInfo + " \u00b7 " + timeStr;
                 desc = newNext.description || "";
             }
         }
@@ -300,11 +295,11 @@ Item {
             currentGreeting = greetings[Math.floor(Math.random() * greetings.length)];
         } else {
             // Fallbacks while JSON is still loading
-            if (timePeriod === "morning") currentGreeting = "Good morning";
-            else if (timePeriod === "afternoon") currentGreeting = "Good afternoon";
-            else if (timePeriod === "evening") currentGreeting = "Good evening";
-            else if (timePeriod === "night") currentGreeting = "Good night";
-            else currentGreeting = "Solemn midnight";
+            if (timePeriod === "morning") currentGreeting = I18nService.tr("Good morning");
+            else if (timePeriod === "afternoon") currentGreeting = I18nService.tr("Good afternoon");
+            else if (timePeriod === "evening") currentGreeting = I18nService.tr("Good evening");
+            else if (timePeriod === "night") currentGreeting = I18nService.tr("Good night");
+            else currentGreeting = I18nService.tr("Solemn midnight");
         }
     }
 
@@ -326,7 +321,7 @@ Item {
 
         StyledText {
             visible: cfg.showGreeting
-            text: currentGreeting + "."
+            text: /[?!]$/.test(currentGreeting) ? currentGreeting : currentGreeting + "."
             font.pixelSize: Math.round(fontSize * 1.2 * Appearance.effectiveScale)
             font.family: fontFamily
             font.weight: Font.DemiBold

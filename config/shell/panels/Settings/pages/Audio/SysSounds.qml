@@ -362,9 +362,9 @@ ColumnLayout {
             soundPickerProc.running = true;
         }
         command: [
-            "zenity", "--file-selection", "--title=Select Sound",
-            "--file-filter=Audio | *.oga *.ogg *.wav *.mp3 *.flac *.m4a",
-            "--file-filter=All files | *"
+            "zenity", "--file-selection", "--title=" + I18nService.tr("Select Sound"),
+            "--file-filter=" + I18nService.tr("Audio") + " | *.oga *.ogg *.wav *.mp3 *.flac *.m4a",
+            "--file-filter=" + I18nService.tr("All files") + " | *"
         ]
         stdout: StdioCollector {
             onStreamFinished: {

@@ -22,7 +22,7 @@ ColumnLayout {
 
     Process {
         id: folderPickerProc
-        command: ["zenity", "--file-selection", "--directory", "--title=Select Wallpapers Directory", "--modal"]
+        command: ["zenity", "--file-selection", "--directory", "--title=" + I18nService.tr("Select Wallpaper Folder"), "--modal"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const path = this.text.trim();

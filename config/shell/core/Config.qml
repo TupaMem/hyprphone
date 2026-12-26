@@ -39,9 +39,9 @@ Singleton {
     readonly property string dateFormat: {
         if (!ready) return "ddd, dd/MM"
         switch (options.time.dateStyle) {
-            case "DMY": return "ddd, dd/MM"
-            case "MDY": return "ddd, MM/dd"
-            case "YMD": return "yyyy/MM/dd" 
+            case "DMY": return /*tr*/ "ddd, dd/MM"
+            case "MDY": return /*tr*/ "ddd, MM/dd"
+            case "YMD": return /*tr*/ "yyyy/MM/dd"
             default:    return "ddd, dd/MM"
         }
     }

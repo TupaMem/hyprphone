@@ -6,7 +6,7 @@ OsdToggleIndicator {
 
     property string profile: PowerProfileService.currentProfile
 
-    name: "Power Mode"
-    statusText: profile === "performance" ? "Performance" : (profile === "balanced" ? "Balanced" : "Power Saver")
+    name: I18nService.tr("Power Mode")
+    statusText: profile === "performance" ? I18nService.tr("Performance") : (profile === "balanced" ? I18nService.tr("Balanced") : I18nService.tr("Power Saver"))
     icon: profile === "performance" ? "speed" : (profile === "balanced" ? "balance" : "eco")
 }

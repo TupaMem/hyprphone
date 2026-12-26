@@ -172,7 +172,7 @@ Item {
                         StyledText {
                             text: {
                                 let v = CurrencyService.rates[CurrencyService.quote1] || 0.0;
-                                if (v > 0.0) return Math.round(v).toLocaleString(Qt.locale(), 'f', 0);
+                                if (v > 0.0) return I18nService.number(Math.round(v), 0);
                                 return CurrencyService.errorMessage || "...";
                             }
                             font.pixelSize: Appearance.font.pixelSize.small
@@ -200,7 +200,7 @@ Item {
                         StyledText {
                             text: {
                                 let v = CurrencyService.rates[CurrencyService.quote2] || 0.0;
-                                if (v > 0.0) return Math.round(v).toLocaleString(Qt.locale(), 'f', 0);
+                                if (v > 0.0) return I18nService.number(Math.round(v), 0);
                                 return CurrencyService.errorMessage || "...";
                             }
                             font.pixelSize: Appearance.font.pixelSize.small
@@ -322,7 +322,7 @@ Item {
                                     text: {
                                         if (CurrencyService.loading) return "...";
                                         if (rateVal === 0.0) return CurrencyService.errorMessage || "...";
-                                        return rateVal.toLocaleString(Qt.locale(), 'f', rateVal < 1000 ? 2 : 0);
+                                        return I18nService.number(rateVal, rateVal < 1000 ? 2 : 0);
                                     }
                                     font.pixelSize: Appearance.font.pixelSize.small
                                     font.weight: Font.Bold
@@ -357,7 +357,7 @@ Item {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: root.sizeMode === "1x1" ? "Config" : "Config Currencies"
+                    text: root.sizeMode === "1x1" ? I18nService.tr("Setup") : I18nService.tr("Choose currencies")
                     font.pixelSize: root.sizeMode === "1x1" ? Appearance.font.pixelSize.smaller : Appearance.font.pixelSize.small
                     font.weight: Font.Bold
                     color: Appearance.colors.colPrimary

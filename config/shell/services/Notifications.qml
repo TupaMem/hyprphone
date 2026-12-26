@@ -68,7 +68,7 @@ Singleton {
         const groups = {};
         for (let i = 0; i < list.length; i++) {
             const n = list[i];
-            const name = n.isRestartRequired ? "System" : (n.appName || "Unknown");
+            const name = n.isRestartRequired ? I18nService.tr("System") : (n.appName || I18nService.tr("Unknown"));
             if (!groups[name]) {
                 groups[name] = {
                     appName: name,
@@ -88,7 +88,7 @@ Singleton {
         const popupList = list.filter(n => n.popup);
         for (let i = 0; i < popupList.length; i++) {
             const n = popupList[i];
-            const name = n.isRestartRequired ? "System" : (n.appName || "Unknown");
+            const name = n.isRestartRequired ? I18nService.tr("System") : (n.appName || I18nService.tr("Unknown"));
             if (!groups[name]) {
                 groups[name] = {
                     appName: name,

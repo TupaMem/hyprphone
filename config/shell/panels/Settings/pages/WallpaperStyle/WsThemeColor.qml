@@ -139,7 +139,7 @@ ColumnLayout {
                         model: MatugenPreviewService.matugenSchemes
                         delegate: ColorCard {
                             Layout.fillWidth: true
-                            label: modelData.name
+                            label: I18nService.tr(modelData.name)
                             cardColors: {
                                 const key = "desktop_" + modelData.id;
                                 if (MatugenPreviewService.previews[key]) return MatugenPreviewService.previews[key];

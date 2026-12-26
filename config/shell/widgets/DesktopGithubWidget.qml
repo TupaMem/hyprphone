@@ -51,11 +51,11 @@ Item {
 
     readonly property string displayName: GitHubService.user.login
         ? ("@" + GitHubService.user.login)
-        : (GitHubService.loading ? "…" : "Not connected")
+        : (GitHubService.loading ? "…" : I18nService.tr("Not connected"))
 
     readonly property bool showStreak: GitHubService.streak > 0
     readonly property string streakValue: GitHubService.streak > 99 ? "99+" : ("" + GitHubService.streak)
-    readonly property string streakLabel: root.streakValue + " Streak"
+    readonly property string streakLabel: I18nService.trn("%1 day in a row", "%1 days in a row", GitHubService.streak)
 
     readonly property real gemScale: 0.65
     readonly property real heatRefScale: 0.70
@@ -140,9 +140,7 @@ Item {
     readonly property string monthYearLabel: {
         var now = new Date()
         var style = Config.ready && Config.options.time ? Config.options.time.dateStyle : "DMY"
-        return style === "YMD"
-            ? Qt.formatDate(now, "yyyy MMMM")
-            : Qt.formatDate(now, "MMMM yyyy")
+        return style === "YMD" ? now.getFullYear() + " " + I18nService.locale.standaloneMonthName(now.getMonth()) : I18nService.monthAndYear(now)
     }
 
     function heatColor(level, onSolid, ghost) {
@@ -158,7 +156,7 @@ Item {
         return ramp
     }
 
-    function fmt(n) { return n.toLocaleString(Qt.locale(), 'f', 0) }
+    function fmt(n) { return I18nService.number(n, 0) }
 
     function heatCellSize() {
         let gap = 3 * Appearance.effectiveScale
@@ -267,7 +265,7 @@ Item {
                                 Layout.alignment: Qt.AlignBaseline
                             }
                             StyledText {
-                                text: GitHubService.loading ? "…" : (root.showStreak ? (root.streakValue + " Streak") : root.fmt(GitHubService.totalStars))
+                                text: GitHubService.loading ? "…" : (root.showStreak ? (I18nService.trn("%1 day in a row", "%1 days in a row", GitHubService.streak)) : root.fmt(GitHubService.totalStars))
                                 font.pixelSize: root.showStreak ? Appearance.font.pixelSize.normal : 26 * Appearance.effectiveScale
                                 font.weight: Font.Bold
                                 color: root.accent
@@ -368,7 +366,7 @@ MaterialShape {
                         Layout.fillWidth: true
 
                         StyledText {
-                            text: (GitHubService.loading ? "…" : root.fmt(root.monthData.sum)) + " commit in"
+                            text: GitHubService.loading ? "…" : I18nService.trn("%1 commit", "%1 commits", root.monthData.sum)
                             font.pixelSize: Appearance.font.pixelSize.smallest
                             color: root.muted
                         }
@@ -407,7 +405,7 @@ MaterialShape {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: "Config"
+                    text: I18nService.tr("Setup")
                     font.pixelSize: Appearance.font.pixelSize.small
                     font.weight: Font.Bold
                     color: Appearance.colors.colPrimary
@@ -415,7 +413,7 @@ MaterialShape {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: "Username"
+                    text: I18nService.tr("Username")
                     font.pixelSize: Appearance.font.pixelSize.smallest
                     color: Appearance.m3colors.m3onSurface
                 }
@@ -436,7 +434,7 @@ MaterialShape {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: "Personal Access Token"
+                    text: I18nService.tr("Personal access token")
                     font.pixelSize: Appearance.font.pixelSize.smallest
                     color: Appearance.m3colors.m3onSurface
                 }

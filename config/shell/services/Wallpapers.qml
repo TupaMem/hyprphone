@@ -153,7 +153,7 @@ Singleton {
             onStreamFinished: {
                 // Look for actual fatal error markers (Matugen v4 specific fatal markers)
                 if (this.text.includes("Failed to generate base16 color schemes") || this.text.includes("Invalid PNG signature")) {
-                    root.sendNotification("Theming Error", "Failed to process wallpaper. The file might be corrupted.");
+                    root.sendNotification(I18nService.tr("Theming Error"), I18nService.tr("Failed to process wallpaper. The file might be corrupted."));
                 }
             }
         }
@@ -175,7 +175,7 @@ Singleton {
             onStreamFinished: {
                 // Ignore benign errors (missing unrelated files/commands)
                 if (this.text.includes("Failed to generate base16 color schemes")) {
-                    root.sendNotification("Theming Error", "Failed to generate theme from color.");
+                    root.sendNotification(I18nService.tr("Theming Error"), I18nService.tr("Failed to generate theme from color."));
                 }
             }
         }
@@ -244,7 +244,7 @@ Singleton {
         stderr: StdioCollector {
             onStreamFinished: {
                 if (this.text.includes("Failed to generate base16 color schemes") || this.text.includes("Invalid PNG signature")) {
-                    Wallpapers.sendNotification("Lockscreen Theming Error", "Failed to process lockscreen wallpaper.");
+                    Wallpapers.sendNotification(I18nService.tr("Theming Error"), I18nService.tr("Failed to process lockscreen wallpaper."));
                 }
             }
         }
@@ -668,7 +668,7 @@ Singleton {
     // --- Folder Picker ---
     Process {
         id: folderPickerProc
-        command: ["zenity", "--file-selection", "--directory", "--title=Select Wallpaper Folder", "--modal"]
+        command: ["zenity", "--file-selection", "--directory", "--title=" + I18nService.tr("Select Wallpaper Folder"), "--modal"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const path = this.text.trim();
@@ -702,7 +702,7 @@ Singleton {
     // --- Auto-Cycle Folder Picker ---
     Process {
         id: cycleFolderPickerProc
-        command: ["zenity", "--file-selection", "--directory", "--title=Select Wallpapers Directory", "--modal"]
+        command: ["zenity", "--file-selection", "--directory", "--title=" + I18nService.tr("Select Wallpaper Folder"), "--modal"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const path = this.text.trim();

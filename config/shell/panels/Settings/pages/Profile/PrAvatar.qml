@@ -36,7 +36,7 @@ ColumnLayout {
 
     Process {
         id: bannerPickerProc
-        command: ["zenity", "--file-selection", "--title=Select Banner Image", "--file-filter=Images | *.png *.jpg *.jpeg *.webp", "--modal"]
+        command: ["zenity", "--file-selection", "--title=" + I18nService.tr("Select Banner Image"), "--file-filter=" + I18nService.tr("Images") + " | *.png *.jpg *.jpeg *.webp", "--modal"]
         stdout: StdioCollector {
             id: bannerPickerOutput
         }
@@ -52,7 +52,7 @@ ColumnLayout {
 
     Process {
         id: iconPickerProc
-        command: ["zenity", "--file-selection", "--title=Select Custom Distro Icon", "--file-filter=Images & SVGs | *.png *.svg *.jpg *.jpeg *.webp", "--modal"]
+        command: ["zenity", "--file-selection", "--title=" + I18nService.tr("Select Custom Distro Icon"), "--file-filter=" + I18nService.tr("Images") + " | *.png *.svg *.jpg *.jpeg *.webp", "--modal"]
         stdout: StdioCollector {
             id: iconPickerOutput
         }
@@ -525,7 +525,7 @@ ColumnLayout {
                             text: {
                                 if (!Config.ready || !Config.options.bar) return I18nService.tr("Auto-detect")
                                 const current = Config.options.bar.distroIcon || ""
-                                if (current === "") return I18nService.tr("Auto-detect (") + (SystemInfo.distroIcon || "linux-symbolic") + ")"
+                                if (current === "") return I18nService.tr("Auto-detect (%1)").arg(SystemInfo.distroIcon || "linux-symbolic")
                                 return Functions.FileUtils.shortenHomePath(current)
                             }
                             font.pixelSize: Appearance.font.pixelSize.small

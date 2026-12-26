@@ -985,7 +985,7 @@ Item {
                             if (!slot) return "";
                             let raw = Config.options.appearance.lyrics.lyricsUseRomaji ? slot.romajiText : slot.originalText;
                             // Translate LyricsService status placeholder strings
-                            const statusKeys = ["No lyrics found", "No track playing", "Preparing lyrics..."];
+                            const statusKeys = /*tr*/ ["No lyrics found", "No track playing", "Preparing lyrics..."];
                             if (statusKeys.includes(raw)) return I18nService.tr(raw);
                             return raw;
                         }

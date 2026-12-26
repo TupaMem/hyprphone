@@ -281,7 +281,7 @@ MouseArea { // Notification group area
                             id: timeText
                             Layout.rightMargin: 10 * Appearance.effectiveScale
                             horizontalAlignment: Text.AlignLeft
-                            text: I18nService.tr(NotificationUtils.getFriendlyNotifTimeString(notificationGroup?.time))
+                            text: DateTime.ago(notificationGroup?.time)
                             font.pixelSize: Math.round(topRow.fontSize)
                             color: root.anyRestartRequired ? 
                                 Appearance.colors.colOnWarningContainer : 

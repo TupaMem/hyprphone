@@ -18,6 +18,6 @@ Column {
         MaterialSymbol { text: parent.icon; iconSize: 18 * Appearance.effectiveScale; fill: 1; color: Appearance.colors.colPrimary }
         StyledText { text: parent.text; font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colOnLayer0 }
     }
-    Line { visible: Privacy.microphoneActive; icon: "mic"; text: I18nService.tr("Microphone is being used by ") + Privacy.microphoneApp }
-    Line { visible: Privacy.screensharingActive; icon: "screen_share"; text: I18nService.tr("Screen is being shared by ") + Privacy.screensharingApp }
+    Line { visible: Privacy.microphoneActive; icon: "mic"; text: I18nService.tr("Microphone is being used by %1").arg(Privacy.microphoneApp) }
+    Line { visible: Privacy.screensharingActive; icon: "screen_share"; text: I18nService.tr("Screen is being shared by %1").arg(Privacy.screensharingApp) }
 }

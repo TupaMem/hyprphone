@@ -63,7 +63,8 @@ echo "ok:   phone patches wired"
 sh "$REPO/tests/ctl.sh" || fail=1
 sh "$REPO/tests/settings_pages.sh" || fail=1
 sh "$REPO/tests/app_info.sh" || fail=1
-if command -v node >/dev/null 2>&1; then node "$REPO/tests/quick_toggles.js" && node "$REPO/tests/launcher_search.js" || fail=1; fi
+if command -v node >/dev/null 2>&1; then node "$REPO/tests/quick_toggles.js" && node "$REPO/tests/launcher_search.js" && node "$REPO/tests/i18n.js" || fail=1; fi
+python3 "$REPO/tests/i18n.py" || fail=1
 # systemctl suspend makes NetworkManager drop Wi-Fi, DPMS hung this panel
 ! grep -vE '^ *#' "$REPO/config/shell/scripts/hyprphone-ctl.sh" | grep -qiE 'systemctl|dpms'
 

@@ -226,7 +226,7 @@ Singleton {
         snoozeTimer.interval = mins * 60000;
         snoozeTimer.restart();
         SnackbarService.show(
-            I18nService.tr("Snoozed until") + " " + root.snoozeUntil,
+            I18nService.tr("Snoozed until %1").arg(root.snoozeUntil),
             I18nService.tr("Stop"),
             () => root.stop()
         );

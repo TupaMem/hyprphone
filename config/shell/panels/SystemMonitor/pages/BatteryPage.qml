@@ -144,8 +144,8 @@ Flickable {
                         StyledText {
                             visible: (Battery.isCharging && Battery.timeToFull > 0) || (!Battery.isCharging && Battery.timeToEmpty > 0)
                             text: {
-                                if (Battery.isCharging && Battery.timeToFull > 0) return I18nService.tr("%1 mins until full").replace("%1", Math.round(Battery.timeToFull / 60));
-                                if (!Battery.isCharging && Battery.timeToEmpty > 0) return I18nService.tr("%1 mins remaining").replace("%1", Math.round(Battery.timeToEmpty / 60));
+                                if (Battery.isCharging && Battery.timeToFull > 0) return I18nService.tr("Full in %1").arg(DateTime.duration(Battery.timeToFull));
+                                if (!Battery.isCharging && Battery.timeToEmpty > 0) return I18nService.tr("%1 left").arg(DateTime.duration(Battery.timeToEmpty));
                                 return "";
                             }
                             font.pixelSize: Appearance.font.pixelSize.small
@@ -167,7 +167,7 @@ Flickable {
             StatCard {
                 Layout.fillWidth: true
                 label: I18nService.tr("Health")
-                value: Battery.health > 0 ? (Math.round(Battery.health) + "%") : "N/A"
+                value: Battery.health > 0 ? (Math.round(Battery.health) + "%") : I18nService.tr("Unknown")
                 icon: "favorite"
                 materialShape: MaterialShape.Shape.Cookie12Sided
             }
@@ -175,7 +175,7 @@ Flickable {
             StatCard {
                 Layout.fillWidth: true
                 label: I18nService.tr("Usage Rate")
-                value: Battery.energyRate > 0 ? (Battery.energyRate.toFixed(1) + " W") : "0.0 W"
+                value: I18nService.amount(Math.max(0, Battery.energyRate), 1, /*tr*/ "W")
                 icon: "bolt"
                 materialShape: MaterialShape.Shape.SoftBurst
             }
@@ -183,7 +183,7 @@ Flickable {
             StatCard {
                 Layout.fillWidth: true
                 label: I18nService.tr("Voltage")
-                value: Battery.voltage > 0 ? (Battery.voltage.toFixed(2) + " V") : "N/A"
+                value: Battery.voltage > 0 ? (I18nService.amount(Battery.voltage, 2, /*tr*/ "V")) : I18nService.tr("Unknown")
                 icon: "electric_bolt"
                 materialShape: MaterialShape.Shape.Clover4Leaf
             }
@@ -233,12 +233,12 @@ Flickable {
                     rowSpacing: 16 * Appearance.effectiveScale
                     columnSpacing: 32 * Appearance.effectiveScale
 
-                    TechInfo { label: I18nService.tr("Vendor"); value: Battery.vendor || I18nService.tr("Unknown") }
-                    TechInfo { label: I18nService.tr("Model"); value: Battery.model || I18nService.tr("Generic Battery") }
-                    TechInfo { label: I18nService.tr("Technology"); value: Battery.technology || I18nService.tr("Lithium-Ion") }
-                    TechInfo { label: I18nService.tr("Serial Number"); value: Battery.serial || I18nService.tr("Not Available") }
-                    TechInfo { label: I18nService.tr("Design Capacity"); value: (Battery.energyFullDesign || 0).toFixed(2) + " Wh" }
-                    TechInfo { label: I18nService.tr("Full Capacity"); value: (Battery.energyFull || 0).toFixed(2) + " Wh" }
+                    TechInfo { label: I18nService.tr("Vendor"); value: I18nService.tr(Battery.vendor || /*tr*/ "Unknown") }
+                    TechInfo { label: I18nService.tr("Model"); value: I18nService.tr(Battery.model || /*tr*/ "Generic Battery") }
+                    TechInfo { label: I18nService.tr("Technology"); value: I18nService.tr(Battery.technology || /*tr*/ "Lithium-Ion") }
+                    TechInfo { label: I18nService.tr("Serial Number"); value: I18nService.tr(Battery.serial || /*tr*/ "Not Available") }
+                    TechInfo { label: I18nService.tr("Design Capacity"); value: I18nService.amount(Battery.energyFullDesign || 0, 2, /*tr*/ "Wh") }
+                    TechInfo { label: I18nService.tr("Full Capacity"); value: I18nService.amount(Battery.energyFull || 0, 2, /*tr*/ "Wh") }
                 }
             }
         }

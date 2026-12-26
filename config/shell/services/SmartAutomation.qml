@@ -50,7 +50,7 @@ Singleton {
             if (Battery.isCritical && !Battery.isCharging) {
                 if (root._lastBatteryNotif !== "critical") {
                     root._lastBatteryNotif = "critical"
-                    root.sendNotification("Critical Battery", `Battery at ${Math.round(Battery.percentage * 100)}% — plug in now`)
+                    root.sendNotification(I18nService.tr("Critical Battery"), I18nService.tr("Battery at %1%. Plug it in now.").arg(Math.round(Battery.percentage * 100)))
                 }
             }
         }
@@ -58,7 +58,7 @@ Singleton {
             if (Battery.isLow && !Battery.isCritical && !Battery.isCharging) {
                 if (root._lastBatteryNotif !== "low") {
                     root._lastBatteryNotif = "low"
-                    root.sendNotification("Low Battery", `Battery at ${Math.round(Battery.percentage * 100)}%`)
+                    root.sendNotification(I18nService.tr("Low Battery"), I18nService.tr("Battery at %1%").arg(Math.round(Battery.percentage * 100)))
                 }
             } else if (!Battery.isLow && !Battery.isCritical) {
                 root._lastBatteryNotif = ""
@@ -72,9 +72,9 @@ Singleton {
     // --- Notifications only for Schedule DND ---
     onScheduleDndActiveChanged: {
         if (scheduleDndActive) {
-            sendNotification("Scheduled Focus Active", "Do Not Disturb has been enabled for your event.");
+            sendNotification(I18nService.tr("Scheduled Focus Active"), I18nService.tr("Do Not Disturb has been enabled for your event."));
         } else {
-            sendNotification("Scheduled Focus Ended", "Do Not Disturb has been disabled.");
+            sendNotification(I18nService.tr("Scheduled Focus Ended"), I18nService.tr("Do Not Disturb has been disabled."));
         }
     }
 
@@ -329,7 +329,7 @@ Singleton {
             const lastNotified00 = event.lastNotified00Date || "";
             if (lastNotified00 !== nowDateStr) {
                 if (!event.endDate || event.recurrence !== "once" || nowDateStr === event.date) {
-                    sendNotification("Today's Schedule", `Upcoming event: ${event.title} at ${event.time}`);
+                    sendNotification(I18nService.tr("Today's Schedule"), I18nService.tr("%1 at %2").arg(event.title).arg(event.time));
                     ScheduleService.updateEvent(event.id, { lastNotified00Date: nowDateStr });
                 }
             }
@@ -338,7 +338,7 @@ Singleton {
             const lastNotified1h = event.lastNotified1hDate || "";
             if (diffHours > 0 && diffHours <= 1.0 && lastNotified1h !== nowDateStr) {
                 if (!event.endDate || nowDateStr === event.date) {
-                    sendNotification("Starting Soon", `${event.title} starts in 1 hour (${event.time})`);
+                    sendNotification(I18nService.tr("Starting Soon"), I18nService.tr("%1 at %2").arg(event.title).arg(event.time));
                     ScheduleService.updateEvent(event.id, { lastNotified1hDate: nowDateStr });
                 }
             }
@@ -376,7 +376,7 @@ Singleton {
             if (rDate <= now && r.lastFiredDate !== nowDateStr) {
                 let body = r.text;
                 if (r.linkedTitle) body += " \u00b7 " + r.linkedTitle;
-                root.sendNotification("Reminder", body);
+                root.sendNotification(I18nService.tr("Reminder"), body);
                 ReminderService.updateReminder(r.id, { fired: true, lastFiredDate: nowDateStr });
             }
         });
@@ -392,7 +392,7 @@ Singleton {
             if (a.lastNotifiedKey === key) return;
             if (occ.getTime() - now.getTime() > 7200000) return;
             const label = (a.label && a.label !== "") ? a.label + " \u00b7 " : "";
-            root.sendAlarmNotification(a.id, key, "Upcoming Alarm", label + "Alarm set for " + a.time);
+            root.sendAlarmNotification(a.id, key, I18nService.tr("Upcoming Alarm"), label + I18nService.tr("Alarm set for %1").arg(a.time));
             AlarmService.updateAlarm(a.id, { lastNotifiedKey: key });
         });
 
@@ -457,7 +457,7 @@ Singleton {
                 "-t", "60000",
                 "-h", "string:nandoroid-alarm-id:" + alarmId,
                 "-h", "string:nandoroid-occurrence-key:" + occurrenceKey,
-                "-A", "dismiss=Dismiss",
+                "-A", "dismiss=" + I18nService.tr("Dismiss"),
                 title,
                 body
             ]
@@ -483,14 +483,14 @@ Singleton {
                 LOCAL_COMMIT=$(git rev-parse HEAD 2>/dev/null)
                 TAG_COMMIT=$(git rev-list -n 1 "$LATEST" 2>/dev/null)
                 if [ "$LOCAL_COMMIT" != "$TAG_COMMIT" ]; then
-                    echo "Update available ($LATEST)"
+                    echo "$LATEST"
                 fi
             else
                 git fetch origin main >/dev/null 2>&1
                 LOCAL=$(git rev-parse HEAD 2>/dev/null)
                 REMOTE=$(git rev-parse origin/main 2>/dev/null)
                 if [ "$LOCAL" != "$REMOTE" ] && [ -n "$LOCAL" ] && [ -n "$REMOTE" ]; then
-                    echo "New commits available on main"
+                    echo main
                 fi
             fi
         `]
@@ -498,7 +498,8 @@ Singleton {
             onStreamFinished: {
                 const msg = this.text.trim();
                 if (msg !== "") {
-                    root.sendNotification("Update Available", msg + ". Check Settings > About to update.");
+                    root.sendNotification(I18nService.tr("Update Available"), (msg === "main" ? I18nService.tr("There are new changes.") : I18nService.tr("Version %1 is out.").arg(msg))
+                        + " " + I18nService.tr("Settings > About installs it."));
                 }
             }
         }

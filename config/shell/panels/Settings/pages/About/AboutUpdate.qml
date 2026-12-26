@@ -810,7 +810,7 @@ ColumnLayout {
                         Layout.alignment: Qt.AlignRight
                         Layout.maximumWidth: 210 * hero.s
                         visible: updateRoot.lastCheckTs > 0
-                        text: I18nService.tr("Checked %1").arg(new Date(updateRoot.lastCheckTs).toLocaleString(Qt.locale(), Locale.ShortFormat))
+                        text: I18nService.tr("Checked %1").arg(new Date(updateRoot.lastCheckTs).toLocaleString(I18nService.locale, Locale.ShortFormat))
                         font.pixelSize: Appearance.font.pixelSize.smallest
                         color: Appearance.colors.colSubtext
                         horizontalAlignment: Text.AlignRight

@@ -38,7 +38,7 @@ Singleton {
     property real value: volume
 
     function friendlyDeviceName(node) {
-        return (node.nickname || node.description || qsTr("Unknown"));
+        return (node.nickname || node.description || I18nService.tr("Unknown"));
     }
     function appNodeDisplayName(node) {
         const name = (node.properties["application.name"] || node.description || node.name);

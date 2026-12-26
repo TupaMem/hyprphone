@@ -127,7 +127,7 @@ PanelWindow {
                         
                         StyledText {
                             anchors.centerIn: parent
-                            text: parent.modelData.name
+                            text: I18nService.tr(parent.modelData.name)
                             font.pixelSize: Appearance.font.pixelSize.small
                             color: parent.isSelected ? Appearance.colors.colOnPrimary : Appearance.m3colors.m3onSurface
                         }
@@ -162,7 +162,7 @@ PanelWindow {
                         
                         StyledText {
                             anchors.centerIn: parent
-                            text: parent.modelData.name
+                            text: I18nService.tr(parent.modelData.name)
                             font.pixelSize: Appearance.font.pixelSize.small
                             color: parent.isSelected ? Appearance.colors.colOnPrimary : Appearance.m3colors.m3onSurface
                         }

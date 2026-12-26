@@ -19,7 +19,8 @@ Singleton {
 
     component Toggle: QtObject {
         required property string type
-        property string name
+        property string key // the English name, by which the search knows it
+        readonly property string name: I18nService.tr(key)
         property string icon
         property string iconOff: icon
         property bool on: false
@@ -57,7 +58,7 @@ Singleton {
     readonly property list<Toggle> all: [
         // ── Connections ──
         Toggle {
-            type: "wifi"; name: I18nService.tr("Wi-Fi")
+            type: "wifi"; key: /*tr*/ "Wi-Fi"
             icon: "wifi"; iconOff: "wifi_off"
             on: Network.wifiEnabled
             status: on ? (Network.networkName || I18nService.tr("On")) : I18nService.tr("Off")
@@ -65,35 +66,35 @@ Singleton {
             run: () => Network.toggleWifi()
         },
         ControlToggle {
-            type: "mobileData"; control: "data"; name: I18nService.tr("Mobile data")
+            type: "mobileData"; control: "data"; key: /*tr*/ "Mobile data"
             icon: "signal_cellular_alt"; iconOff: "signal_cellular_off"
             status: on ? (MobileNetwork.tech || PhoneControls.detail("data") || I18nService.tr("On")) : I18nService.tr("Off")
         },
         Toggle {
-            type: "bluetooth"; name: I18nService.tr("Bluetooth")
+            type: "bluetooth"; key: /*tr*/ "Bluetooth"
             icon: "bluetooth"; iconOff: "bluetooth_disabled"
             on: BluetoothStatus.enabled
             reason: BluetoothStatus.available ? "" : I18nService.tr("No Bluetooth adapter")
-            status: BluetoothStatus.connected ? `${BluetoothStatus.activeDeviceCount} ${I18nService.tr("connected")}`
+            status: BluetoothStatus.connected ? I18nService.trn("%1 connected", "%1 connected", BluetoothStatus.activeDeviceCount)
                 : on ? I18nService.tr("On") : I18nService.tr("Off")
             page: "bluetooth"
             run: () => BluetoothStatus.toggle()
         },
         ControlToggle {
-            type: "hotspot"; control: "hotspot"; name: I18nService.tr("Hotspot")
+            type: "hotspot"; control: "hotspot"; key: /*tr*/ "Hotspot"
             icon: "wifi_tethering"; iconOff: "wifi_tethering_off"
             status: on ? (PhoneControls.detail("hotspot") || I18nService.tr("On")) : I18nService.tr("Off")
             page: "hotspot"
         },
         ControlToggle {
-            type: "airplane"; control: "airplane"; name: I18nService.tr("Airplane mode")
+            type: "airplane"; control: "airplane"; key: /*tr*/ "Airplane mode"
             icon: "flight"; iconOff: "flight"
         },
 
         // Drawn by PhoneMedia instead of an icon and a name; those are for the list of
         // tiles that can be added.
         Toggle {
-            type: "media"; name: I18nService.tr("Media player")
+            type: "media"; key: /*tr*/ "Media player"
             icon: "play_circle"
             on: MprisController.isPlaying
             run: () => MprisController.togglePlaying()
@@ -101,21 +102,21 @@ Singleton {
 
         // ── Phone ──
         ControlToggle {
-            type: "autoRotate"; control: "rotate"; name: I18nService.tr("Auto-rotate")
+            type: "autoRotate"; control: "rotate"; key: /*tr*/ "Auto-rotate"
             icon: "screen_rotation"; iconOff: "screen_lock_portrait"
             on: AutoRotate.active
             run: () => AutoRotate.toggle()
         },
         ControlToggle {
-            type: "flashlight"; control: "flashlight"; name: I18nService.tr("Flashlight")
+            type: "flashlight"; control: "flashlight"; key: /*tr*/ "Flashlight"
             icon: "flashlight_on"; iconOff: "flashlight_off"
         },
         ControlToggle {
-            type: "batterySaver"; control: "saver"; name: I18nService.tr("Battery saver")
+            type: "batterySaver"; control: "saver"; key: /*tr*/ "Battery saver"
             icon: "battery_saver"; iconOff: "battery_saver"
         },
         Toggle {
-            type: "dnd"; name: I18nService.tr("Do not disturb")
+            type: "dnd"; key: /*tr*/ "Do not disturb"
             icon: Notifications.mode === 1 ? "vibration" : "do_not_disturb_on"
             iconOff: "do_not_disturb_off"
             on: Notifications.mode > 0
@@ -124,33 +125,33 @@ Singleton {
             run: () => { Notifications.mode = Notifications.mode === 0 ? 2 : 0 }
         },
         Toggle {
-            type: "darkMode"; name: I18nService.tr("Dark theme")
+            type: "darkMode"; key: /*tr*/ "Dark theme"
             icon: "contrast"
             on: Config.options.appearance.background.darkmode
             run: () => Wallpapers.toggleDarkMode()
         },
         Toggle {
-            type: "nightLight"; name: I18nService.tr("Night light")
+            type: "nightLight"; key: /*tr*/ "Night light"
             icon: "bedtime"
             on: Hyprsunset.active
             page: "nightLight"
             run: () => Hyprsunset.toggle()
         },
         Toggle {
-            type: "caffeine"; name: I18nService.tr("Keep awake")
+            type: "caffeine"; key: /*tr*/ "Keep awake"
             icon: "coffee"
             on: Config.options.quickSettings.caffeineActive
             run: () => { Config.options.quickSettings.caffeineActive = !Config.options.quickSettings.caffeineActive }
         },
         Toggle {
-            type: "screenSnip"; name: I18nService.tr("Screenshot")
+            type: "screenSnip"; key: /*tr*/ "Screenshot"
             icon: "screenshot"
             status: ""
             closesPanel: true
             run: () => Screenshot.fullScreen(0)
         },
         Toggle {
-            type: "screenRecord"; name: I18nService.tr("Screen record")
+            type: "screenRecord"; key: /*tr*/ "Screen record"
             icon: on ? "stop_circle" : "screen_record"; iconOff: "screen_record"
             on: ScreenRecord.active
             status: on ? I18nService.tr("Tap to save") : I18nService.tr("Start")
@@ -160,7 +161,7 @@ Singleton {
 
         // ── Not in the default list ──
         Toggle {
-            type: "audioOutput"; name: I18nService.tr("Sound")
+            type: "audioOutput"; key: /*tr*/ "Sound"
             icon: "volume_up"; iconOff: "volume_off"
             on: !Audio.muted
             status: Audio.muted ? I18nService.tr("Muted") : I18nService.tr("On")
@@ -168,7 +169,7 @@ Singleton {
             run: () => Audio.toggleMute()
         },
         Toggle {
-            type: "audioInput"; name: I18nService.tr("Microphone")
+            type: "audioInput"; key: /*tr*/ "Microphone"
             icon: "mic"; iconOff: "mic_off"
             on: !Audio.microphoneMuted
             status: Audio.microphoneMuted ? I18nService.tr("Muted") : I18nService.tr("On")
@@ -176,7 +177,7 @@ Singleton {
             run: () => Audio.toggleMicMute()
         },
         Toggle {
-            type: "powerProfile"; name: I18nService.tr("Power profile")
+            type: "powerProfile"; key: /*tr*/ "Power profile"
             icon: PowerProfileService.currentProfile === "performance" ? "local_fire_department"
                 : PowerProfileService.currentProfile === "balanced" ? "balance" : "eco"
             on: PowerProfileService.currentProfile !== "daily"
@@ -187,34 +188,34 @@ Singleton {
             run: () => PowerProfileService.cycle()
         },
         Toggle {
-            type: "musicRecognition"; name: I18nService.tr("Identify music")
+            type: "musicRecognition"; key: /*tr*/ "Identify music"
             icon: "music_note"
             on: SongRec.running
             status: on ? I18nService.tr("Listening...") : I18nService.tr("Start")
             run: () => SongRec.toggleRunning()
         },
         Toggle {
-            type: "colorPicker"; name: I18nService.tr("Color Picker")
+            type: "colorPicker"; key: /*tr*/ "Color Picker"
             icon: "colorize"
             status: ""
             closesPanel: true
             run: () => Quickshell.execDetached(["hyprpicker", "-a"])
         },
         Toggle {
-            type: "gameMode"; name: I18nService.tr("Game Mode")
+            type: "gameMode"; key: /*tr*/ "Game Mode"
             icon: "gamepad"
             on: GameMode.active
             run: () => GameMode.toggle()
         },
         Toggle {
-            type: "warp"; name: I18nService.tr("WARP VPN")
+            type: "warp"; key: /*tr*/ "WARP VPN"
             icon: "cloud"; iconOff: "cloud_off"
             hidden: !Network.warpCLIInstalled
             on: Network.warpConnected
             run: () => Network.toggleWarp()
         },
         Toggle {
-            type: "easyEffects"; name: I18nService.tr("EasyEffects")
+            type: "easyEffects"; key: /*tr*/ "EasyEffects"
             icon: "graphic_eq"
             hidden: !EasyEffects.available
             on: EasyEffects.active

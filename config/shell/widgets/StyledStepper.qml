@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import "../core"
+import "../services"
 import "../core/functions" as Functions
 import "."
 import QtQuick
@@ -158,7 +159,7 @@ RowLayout {
     StepperButton {
         increase: false
         tooltip: root.decreaseTooltip !== "" ? root.decreaseTooltip
-            : "Decrease (min: " + root.minText + ")"
+            : I18nService.tr("Decrease (min: %1)").arg(root.minText)
     }
 
     Divider {}
@@ -215,7 +216,7 @@ RowLayout {
     StepperButton {
         increase: true
         tooltip: root.increaseTooltip !== "" ? root.increaseTooltip
-            : "Increase (max: " + root.maxText + ")"
+            : I18nService.tr("Increase (max: %1)").arg(root.maxText)
     }
 
     Connections {

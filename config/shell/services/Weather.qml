@@ -16,7 +16,7 @@ Singleton {
     property bool loading: false
     property var current: ({
         temp: "--",
-        condition: "Checking...",
+        condition: /*tr*/ "Checking...",
         icon: "cloudy",
         humidity: "--",
         windSpeed: "--",
@@ -380,7 +380,7 @@ Singleton {
         root.current = {
             temp: root.unit === "C" ? cur.temp_C : cur.temp_F,
             feelsLike: root.unit === "C" ? cur.FeelsLikeC : cur.FeelsLikeF,
-            condition: cur.weatherDesc[0].value,
+            condition: root.described(cur.weatherDesc),
             icon: mapWeatherIcon(cur.weatherCode, true),
             humidity: cur.humidity,
             windSpeed: root.unit === "C" ? cur.windspeedKmph : cur.windspeedMiles
@@ -408,7 +408,7 @@ Singleton {
                     time: formatHour(rawH),
                     temp: root.unit === "C" ? h.tempC : h.tempF,
                     icon: mapWeatherIcon(h.weatherCode, isDaytime(h.time)),
-                    condition: h.weatherDesc[0].value
+                    condition: root.described(h.weatherDesc)
                 });
             }
         }
@@ -419,7 +419,7 @@ Singleton {
             for (let i = 0; i < Math.min(data.weather.length, 3); i++) {
                 const d = data.weather[i];
                 dailyList.push({
-                    date: i === 0 ? "Today" : formatDate(d.date),
+                    date: i === 0 ? /*tr*/ "Today" : formatDate(d.date),
                     maxTemp: root.unit === "C" ? d.maxtempC : d.maxtempF,
                     minTemp: root.unit === "C" ? d.mintempC : d.mintempF,
                     icon: mapWeatherIcon(d.hourly[4]?.weatherCode || "113", true)
@@ -472,7 +472,7 @@ Singleton {
         if (daily && daily.time) {
             for (let i = 0; i < Math.min(daily.time.length, 3); i++) {
                 dailyList.push({
-                    date: i === 0 ? "Today" : formatDate(daily.time[i]),
+                    date: i === 0 ? /*tr*/ "Today" : formatDate(daily.time[i]),
                     maxTemp: Math.round(daily.temperature_2m_max[i]).toString(),
                     minTemp: Math.round(daily.temperature_2m_min[i]).toString(),
                     icon: mapWeatherIcon(wmoToWwo(daily.weather_code[i]), true)
@@ -496,21 +496,27 @@ Singleton {
         return 119;
     }
 
+    // wttr.in calls a clear night "Clear", which on a button of the shell is something else
+    function described(weatherDesc) {
+        const text = weatherDesc[0].value.trim();
+        return text === "Clear" ? "Clear Sky" : text;
+    }
+
     function wmoToDesc(wmo) {
         const map = {
-            0: "Clear Sky", 1: "Mainly Clear", 2: "Partly Cloudy", 3: "Overcast",
-            45: "Foggy", 48: "Rime Fog",
-            51: "Light Drizzle", 53: "Moderate Drizzle", 55: "Dense Drizzle",
-            56: "Light Freezing Drizzle", 57: "Dense Freezing Drizzle",
-            61: "Slight Rain", 63: "Moderate Rain", 65: "Heavy Rain",
-            66: "Light Freezing Rain", 67: "Heavy Freezing Rain",
-            71: "Slight Snowfall", 73: "Moderate Snowfall", 75: "Heavy Snowfall",
-            77: "Snow Grains",
-            80: "Slight Rain Showers", 81: "Moderate Rain Showers", 82: "Violent Rain Showers",
-            85: "Slight Snow Showers", 86: "Heavy Snow Showers",
-            95: "Thunderstorm", 96: "Thunderstorm with Hail", 99: "Thunderstorm with Heavy Hail"
+            0: /*tr*/ "Clear Sky", 1: /*tr*/ "Mainly Clear", 2: /*tr*/ "Partly Cloudy", 3: /*tr*/ "Overcast",
+            45: /*tr*/ "Foggy", 48: /*tr*/ "Rime Fog",
+            51: /*tr*/ "Light Drizzle", 53: /*tr*/ "Moderate Drizzle", 55: /*tr*/ "Dense Drizzle",
+            56: /*tr*/ "Light Freezing Drizzle", 57: /*tr*/ "Dense Freezing Drizzle",
+            61: /*tr*/ "Slight Rain", 63: /*tr*/ "Moderate Rain", 65: /*tr*/ "Heavy Rain",
+            66: /*tr*/ "Light Freezing Rain", 67: /*tr*/ "Heavy Freezing Rain",
+            71: /*tr*/ "Slight Snowfall", 73: /*tr*/ "Moderate Snowfall", 75: /*tr*/ "Heavy Snowfall",
+            77: /*tr*/ "Snow Grains",
+            80: /*tr*/ "Slight Rain Showers", 81: /*tr*/ "Moderate Rain Showers", 82: /*tr*/ "Violent Rain Showers",
+            85: /*tr*/ "Slight Snow Showers", 86: /*tr*/ "Heavy Snow Showers",
+            95: /*tr*/ "Thunderstorm", 96: /*tr*/ "Thunderstorm with Hail", 99: /*tr*/ "Thunderstorm with Heavy Hail"
         }
-        return map[wmo] || "Cloudy";
+        return map[wmo] || /*tr*/ "Cloudy";
     }
 
     function isDaytime(timeStr) {
@@ -535,8 +541,7 @@ Singleton {
 
     function formatDate(dateStr) {
         const date = new Date(dateStr);
-        const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-        return days[date.getDay()];
+        return I18nService.dateLine(date, "ddd");
     }
 
     function mapWeatherIcon(code, isDay) {

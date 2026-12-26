@@ -100,7 +100,7 @@ Item {
         if (!p)
             return dateStr || "";
 
-        return Qt.formatDate(new Date(p.y, p.m - 1, p.d), Config.ready ? Config.dateFormat : "ddd, dd/MM");
+        return I18nService.dateLine(new Date(p.y, p.m - 1, p.d), I18nService.tr(Config.dateFormat));
     }
 
     function _displayTime(timeStr) {
@@ -136,10 +136,7 @@ Item {
         if (!dateObj)
             return "";
 
-        const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-        const m = dateObj.getMonth();
-        const y = dateObj.getFullYear();
-        return I18nService.tr(monthNames[m]) + " " + y;
+        return I18nService.monthAndYear(dateObj);
     }
 
     function closePopup() {
@@ -286,7 +283,7 @@ Item {
                                 t += " - " + root._displayTime(modelData.endTime);
 
                             if (modelData.endDate && modelData.endDate !== modelData.date)
-                                t += " · " + I18nService.tr("End ") + root._displayDate(modelData.endDate);
+                                t += " · " + I18nService.tr("until %1").arg(root._displayDate(modelData.endDate));
 
                             if (modelData.recurrence !== "once")
                                 t += " · " + root._recurrenceLabel(modelData.recurrence);

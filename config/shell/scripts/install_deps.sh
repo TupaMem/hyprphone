@@ -12,7 +12,8 @@ if [ -z "$HYPRPHONE_DEPS_TERM" ] && [ ! -t 1 ]; then
             *) exec "$t" -e bash "$0" "$@" ;;
         esac
     done
-    notify-send "Dependency Check" "No terminal found (kitty, foot or alacritty)" 2>/dev/null
+    . "$(dirname "$0")/i18n.sh"
+    notify-send "$(t "Dependency Check")" "$(t "No terminal found (kitty, foot or alacritty)")" 2>/dev/null
     exit 1
 fi
 

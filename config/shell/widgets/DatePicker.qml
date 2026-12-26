@@ -90,27 +90,13 @@ Item {
 
     function __getMonthYearHeader(dateObj) {
         if (!dateObj) return ""
-        const monthNames = [
-            "January", "February", "March", "April", "May", "June",
-            "July", "August", "September", "October", "November", "December"
-        ]
-        const m = dateObj.getMonth()
-        const y = dateObj.getFullYear()
-        return I18nService.tr(monthNames[m]) + " " + y
+        return I18nService.monthAndYear(dateObj)
     }
 
     function __formatHeaderDate(dateStr) {
         let p = root.__parseAnyDate(dateStr)
         if (!p) return I18nService.tr("Select Date")
-        const dayNames = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
-        const monthNames = [
-            "January", "February", "March", "April", "May", "June",
-            "July", "August", "September", "October", "November", "December"
-        ]
-        const d = new Date(p.year, p.month - 1, p.day)
-        const dayShort = I18nService.tr(dayNames[d.getDay()])
-        const monthName = I18nService.tr(monthNames[p.month - 1])
-        return dayShort + ", " + monthName + " " + p.day
+        return I18nService.dateLine(new Date(p.year, p.month - 1, p.day), I18nService.tr("ddd, MMMM d"))
     }
 
     function __daysInMonth(year, month) {
@@ -130,7 +116,7 @@ Item {
     function __errorText() {
         const fmt = root.dateStyle === "YMD" ? "YYYY/MM/DD" : (root.dateStyle === "MDY" ? "MM/DD/YYYY" : "DD/MM/YYYY")
         const digits = root.inputText.replace(/\D/g, '')
-        if (digits.length < 8) return I18nService.tr("Complete the date: ") + fmt
+        if (digits.length < 8) return I18nService.tr("Complete the date: %1").arg(fmt)
         return I18nService.tr("Invalid date")
     }
 

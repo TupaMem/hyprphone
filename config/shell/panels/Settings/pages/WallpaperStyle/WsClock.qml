@@ -216,7 +216,7 @@ ColumnLayout {
                         Layout.alignment: Qt.AlignRight
                         spacing: 2 * Appearance.effectiveScale
                         Repeater {
-                            model: ["primary", "secondary", "tertiary", "error", "surface", "onSurface", "onLayer1"]
+                            model: /*tr*/ ["primary", "secondary", "tertiary", "error", "surface", "onSurface", "onLayer1"]
                             delegate: ColorPickerButton {
                                 required property string modelData
                                 colorString: modelData
@@ -281,7 +281,7 @@ ColumnLayout {
                         Layout.alignment: Qt.AlignRight
                         spacing: 2 * Appearance.effectiveScale
                         Repeater {
-                            model: ["left", "center", "right"]
+                            model: /*tr*/ ["left", "center", "right"]
                             delegate: SegmentedButton {
                                 required property string modelData
                                 iconName: "format_align_" + modelData
@@ -337,10 +337,10 @@ ColumnLayout {
                     Row {
                         Layout.alignment: Qt.AlignRight; spacing: 2 * Appearance.effectiveScale
                         Repeater {
-                            model: ["none", "shape", "cookie", "sine"]
+                            model: /*tr*/ ["none", "shape", "cookie", "sine"]
                             delegate: SegmentedButton {
                                 required property string modelData
-                                buttonText: modelData.charAt(0).toUpperCase() + modelData.slice(1)
+                                buttonText: I18nService.capital(I18nService.tr(modelData))
                                 isHighlighted: Config.ready && advancedPanel.analogCfg.backgroundStyle === modelData
                                 onClicked: advancedPanel.analogCfg.backgroundStyle = modelData
                             }
@@ -382,10 +382,10 @@ ColumnLayout {
                     Row {
                         visible: Config.ready && advancedPanel.analogCfg.showMarks; Layout.alignment: Qt.AlignRight; spacing: 2 * Appearance.effectiveScale
                         Repeater {
-                            model: ["none", "dots", "full", "numbers"]
+                            model: /*tr*/ ["none", "dots", "full", "numbers"]
                             delegate: SegmentedButton {
                                 required property string modelData
-                                buttonText: modelData.charAt(0).toUpperCase() + modelData.slice(1); isHighlighted: Config.ready && advancedPanel.analogCfg.dialStyle === modelData; onClicked: advancedPanel.analogCfg.dialStyle = modelData
+                                buttonText: I18nService.capital(I18nService.tr(modelData)); isHighlighted: Config.ready && advancedPanel.analogCfg.dialStyle === modelData; onClicked: advancedPanel.analogCfg.dialStyle = modelData
                             }
                         }
                     }
@@ -393,10 +393,10 @@ ColumnLayout {
                     Row {
                         Layout.alignment: Qt.AlignRight; spacing: 2 * Appearance.effectiveScale
                         Repeater {
-                            model: ["none", "classic", "hollow", "fill"]
+                            model: /*tr*/ ["none", "classic", "hollow", "fill"]
                             delegate: SegmentedButton {
                                 required property string modelData
-                                buttonText: modelData.charAt(0).toUpperCase() + modelData.slice(1); isHighlighted: Config.ready && advancedPanel.analogCfg.hourHandStyle === modelData; onClicked: advancedPanel.analogCfg.hourHandStyle = modelData
+                                buttonText: I18nService.capital(I18nService.tr(modelData)); isHighlighted: Config.ready && advancedPanel.analogCfg.hourHandStyle === modelData; onClicked: advancedPanel.analogCfg.hourHandStyle = modelData
                             }
                         }
                     }
@@ -404,10 +404,10 @@ ColumnLayout {
                     Row {
                         Layout.alignment: Qt.AlignRight; spacing: 2 * Appearance.effectiveScale
                         Repeater {
-                            model: ["none", "classic", "thin", "medium", "bold"]
+                            model: /*tr*/ ["none", "classic", "thin", "medium", "bold"]
                             delegate: SegmentedButton {
                                 required property string modelData
-                                buttonText: modelData.charAt(0).toUpperCase() + modelData.slice(1); isHighlighted: Config.ready && advancedPanel.analogCfg.minuteHandStyle === modelData; onClicked: advancedPanel.analogCfg.minuteHandStyle = modelData
+                                buttonText: I18nService.capital(I18nService.tr(modelData)); isHighlighted: Config.ready && advancedPanel.analogCfg.minuteHandStyle === modelData; onClicked: advancedPanel.analogCfg.minuteHandStyle = modelData
                             }
                         }
                     }
@@ -415,10 +415,10 @@ ColumnLayout {
                     Row {
                         Layout.alignment: Qt.AlignRight; spacing: 2 * Appearance.effectiveScale
                         Repeater {
-                            model: ["none", "classic", "line", "dot"]
+                            model: /*tr*/ ["none", "classic", "line", "dot"]
                             delegate: SegmentedButton {
                                 required property string modelData
-                                buttonText: modelData.charAt(0).toUpperCase() + modelData.slice(1); isHighlighted: Config.ready && advancedPanel.analogCfg.secondHandStyle === modelData; onClicked: advancedPanel.analogCfg.secondHandStyle = modelData
+                                buttonText: I18nService.capital(I18nService.tr(modelData)); isHighlighted: Config.ready && advancedPanel.analogCfg.secondHandStyle === modelData; onClicked: advancedPanel.analogCfg.secondHandStyle = modelData
                             }
                         }
                     }
@@ -426,10 +426,10 @@ ColumnLayout {
                     Row {
                         Layout.alignment: Qt.AlignRight; spacing: 2 * Appearance.effectiveScale
                         Repeater {
-                            model: ["none", "bubble", "border", "rect"]
+                            model: /*tr*/ ["none", "bubble", "border", "rect"]
                             delegate: SegmentedButton {
                                 required property string modelData
-                                buttonText: modelData.charAt(0).toUpperCase() + modelData.slice(1); isHighlighted: Config.ready && advancedPanel.analogCfg.dateStyle === modelData; onClicked: advancedPanel.analogCfg.dateStyle = modelData
+                                buttonText: I18nService.capital(I18nService.tr(modelData)); isHighlighted: Config.ready && advancedPanel.analogCfg.dateStyle === modelData; onClicked: advancedPanel.analogCfg.dateStyle = modelData
                             }
                         }
                     }
@@ -447,7 +447,7 @@ ColumnLayout {
                         Layout.alignment: Qt.AlignRight
                         spacing: 2 * Appearance.effectiveScale
                         Repeater {
-                            model: ["primary", "secondary", "tertiary", "error", "surface", "onSurface", "onLayer1"]
+                            model: /*tr*/ ["primary", "secondary", "tertiary", "error", "surface", "onSurface", "onLayer1"]
                             delegate: ColorPickerButton {
                                 required property string modelData
                                 colorString: modelData
@@ -462,7 +462,7 @@ ColumnLayout {
                         Layout.alignment: Qt.AlignRight
                         spacing: 2 * Appearance.effectiveScale
                         Repeater {
-                            model: ["primary", "secondary", "tertiary", "error", "surface", "onSurface", "onLayer1"]
+                            model: /*tr*/ ["primary", "secondary", "tertiary", "error", "surface", "onSurface", "onLayer1"]
                             delegate: ColorPickerButton {
                                 required property string modelData
                                 colorString: modelData
@@ -477,7 +477,7 @@ ColumnLayout {
                         Layout.alignment: Qt.AlignRight
                         spacing: 2 * Appearance.effectiveScale
                         Repeater {
-                            model: ["primary", "secondary", "tertiary", "error", "surface", "onSurface", "onLayer1"]
+                            model: /*tr*/ ["primary", "secondary", "tertiary", "error", "surface", "onSurface", "onLayer1"]
                             delegate: ColorPickerButton {
                                 required property string modelData
                                 colorString: modelData
@@ -533,7 +533,7 @@ ColumnLayout {
                         Layout.alignment: Qt.AlignRight
                         spacing: 2 * Appearance.effectiveScale
                         Repeater {
-                            model: ["primary", "secondary", "tertiary", "error", "surface", "onSurface", "onLayer1"]
+                            model: /*tr*/ ["primary", "secondary", "tertiary", "error", "surface", "onSurface", "onLayer1"]
                             delegate: ColorPickerButton {
                                 required property string modelData
                                 colorString: modelData
@@ -548,7 +548,7 @@ ColumnLayout {
                         Layout.alignment: Qt.AlignRight
                         spacing: 2 * Appearance.effectiveScale
                         Repeater {
-                            model: ["primary", "secondary", "tertiary", "error", "surface", "onSurface", "onLayer1"]
+                            model: /*tr*/ ["primary", "secondary", "tertiary", "error", "surface", "onSurface", "onLayer1"]
                             delegate: ColorPickerButton {
                                 required property string modelData
                                 colorString: modelData
@@ -563,7 +563,7 @@ ColumnLayout {
                         Layout.alignment: Qt.AlignRight
                         spacing: 2 * Appearance.effectiveScale
                         Repeater {
-                            model: ["left", "center", "right"]
+                            model: /*tr*/ ["left", "center", "right"]
                             delegate: SegmentedButton {
                                 required property string modelData
                                 iconName: "format_align_" + modelData
@@ -610,7 +610,7 @@ ColumnLayout {
                         Layout.alignment: Qt.AlignRight
                         spacing: 2 * Appearance.effectiveScale
                         Repeater {
-                            model: ["primary", "secondary", "tertiary", "error", "surface", "onSurface", "onLayer1"]
+                            model: /*tr*/ ["primary", "secondary", "tertiary", "error", "surface", "onSurface", "onLayer1"]
                             delegate: ColorPickerButton {
                                 required property string modelData
                                 colorString: modelData
@@ -625,7 +625,7 @@ ColumnLayout {
                         Layout.alignment: Qt.AlignRight
                         spacing: 2 * Appearance.effectiveScale
                         Repeater {
-                            model: ["primary", "secondary", "tertiary", "error", "surface", "onSurface", "onLayer1"]
+                            model: /*tr*/ ["primary", "secondary", "tertiary", "error", "surface", "onSurface", "onLayer1"]
                             delegate: ColorPickerButton {
                                 required property string modelData
                                 colorString: modelData
@@ -640,7 +640,7 @@ ColumnLayout {
                         Layout.alignment: Qt.AlignRight
                         spacing: 2 * Appearance.effectiveScale
                         Repeater {
-                            model: ["left", "center", "right"]
+                            model: /*tr*/ ["left", "center", "right"]
                             delegate: SegmentedButton {
                                 required property string modelData
                                 iconName: "format_align_" + modelData
@@ -687,7 +687,7 @@ ColumnLayout {
                         Layout.alignment: Qt.AlignRight
                         spacing: 2 * Appearance.effectiveScale
                         Repeater {
-                            model: ["primary", "secondary", "tertiary", "error", "surface", "onSurface", "onLayer1"]
+                            model: /*tr*/ ["primary", "secondary", "tertiary", "error", "surface", "onSurface", "onLayer1"]
                             delegate: ColorPickerButton {
                                 required property string modelData
                                 colorString: modelData
@@ -702,7 +702,7 @@ ColumnLayout {
                         Layout.alignment: Qt.AlignRight
                         spacing: 2 * Appearance.effectiveScale
                         Repeater {
-                            model: ["primaryContainer", "secondaryContainer", "tertiaryContainer", "surfaceContainerHigh", "surfaceContainerLowest"]
+                            model: /*tr*/ ["primaryContainer", "secondaryContainer", "tertiaryContainer", "surfaceContainerHigh", "surfaceContainerLowest"]
                             delegate: ColorPickerButton {
                                 required property string modelData
                                 colorString: modelData
@@ -800,14 +800,14 @@ ColumnLayout {
                         model: SystemFonts.all
                         text: {
                             if (fontsCol.pixelFontLocked) return "Google Sans Flex";
-                            if (!Config.ready) return "Default";
+                            if (!Config.ready) return SystemFonts.byDefault;
                             const val = clockStyleSection.activeContext === "desktop" ? Config.options.appearance.clockFonts.desktopTimeFont : Config.options.appearance.clockFonts.lockscreenTimeFont;
-                            return (val === "" || val === undefined) ? "Default" : val;
+                            return (val === "" || val === undefined) ? SystemFonts.byDefault : val;
                         }
                         onAccepted: (val) => {
                             if (!Config.ready) return;
-                            if (clockStyleSection.activeContext === "desktop") Config.options.appearance.clockFonts.desktopTimeFont = (val === "Default" ? "" : val);
-                            else Config.options.appearance.clockFonts.lockscreenTimeFont = (val === "Default" ? "" : val);
+                            if (clockStyleSection.activeContext === "desktop") Config.options.appearance.clockFonts.desktopTimeFont = (val === SystemFonts.byDefault ? "" : val);
+                            else Config.options.appearance.clockFonts.lockscreenTimeFont = (val === SystemFonts.byDefault ? "" : val);
                         }
                     }
                 }
@@ -842,14 +842,14 @@ ColumnLayout {
                         Layout.preferredWidth: 200 * Appearance.effectiveScale
                         model: SystemFonts.all
                         text: {
-                            if (!Config.ready) return "Default";
+                            if (!Config.ready) return SystemFonts.byDefault;
                             const val = clockStyleSection.activeContext === "desktop" ? Config.options.appearance.clockFonts.desktopDateFont : Config.options.appearance.clockFonts.lockscreenDateFont;
-                            return (val === "" || val === undefined) ? "Default" : val;
+                            return (val === "" || val === undefined) ? SystemFonts.byDefault : val;
                         }
                         onAccepted: (val) => {
                             if (!Config.ready) return;
-                            if (clockStyleSection.activeContext === "desktop") Config.options.appearance.clockFonts.desktopDateFont = (val === "Default" ? "" : val);
-                            else Config.options.appearance.clockFonts.lockscreenDateFont = (val === "Default" ? "" : val);
+                            if (clockStyleSection.activeContext === "desktop") Config.options.appearance.clockFonts.desktopDateFont = (val === SystemFonts.byDefault ? "" : val);
+                            else Config.options.appearance.clockFonts.lockscreenDateFont = (val === SystemFonts.byDefault ? "" : val);
                         }
                     }
                 }

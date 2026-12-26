@@ -23,38 +23,7 @@ Singleton {
     readonly property int minutes: (clock.date ?? new Date()).getMinutes()
     readonly property int seconds: (clock.date ?? new Date()).getSeconds()
 
-    readonly property var _shortDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-    readonly property var _longDays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-    readonly property var _shortMonths: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    readonly property var _longMonths: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-
-    readonly property string currentDate: {
-        const d = clock.date ?? new Date()
-        const dayIdx = d.getDay()
-        const monthIdx = d.getMonth()
-
-        const shortDay = I18nService.tr(_shortDays[dayIdx])
-        const longDay = I18nService.tr(_longDays[dayIdx])
-        const shortMonth = I18nService.tr(_shortMonths[monthIdx])
-        const longMonth = I18nService.tr(_longMonths[monthIdx])
-
-        const dd = d.getDate().toString().padStart(2, "0")
-        const mm = (monthIdx + 1).toString().padStart(2, "0")
-        const yyyy = d.getFullYear().toString()
-        const yy = yyyy.slice(-2)
-
-        const rawFmt = Config.ready ? Config.dateFormat : "ddd, dd/MM"
-
-        return rawFmt
-            .replace(/dddd/g, longDay)
-            .replace(/ddd/g, shortDay)
-            .replace(/dd/g, dd)
-            .replace(/MMMM/g, longMonth)
-            .replace(/MMM/g, shortMonth)
-            .replace(/MM/g, mm)
-            .replace(/yyyy/g, yyyy)
-            .replace(/yy/g, yy)
-    }
+    readonly property string currentDate: I18nService.dateLine(clock.date ?? new Date(), I18nService.tr(Config.dateFormat))
 
     readonly property string currentTime: {
         const h = root.hours
@@ -78,8 +47,29 @@ Singleton {
         return h12.toString().padStart(2, "0") + ":" + m.toString().padStart(2, "0") + " " + (h >= 12 ? "pm" : "am")
     }
 
+    // "2 d 3 h 5 min"; what is zero is left out
+    function duration(seconds: real): string {
+        const d = Math.floor(seconds / 86400), h = Math.floor(seconds % 86400 / 3600), m = Math.floor(seconds % 3600 / 60);
+        const parts = [];
+        if (d > 0) parts.push(I18nService.tr("%1 d").arg(d));
+        if (h > 0) parts.push(I18nService.tr("%1 h").arg(h));
+        if (m > 0 || parts.length === 0) parts.push(I18nService.tr("%1 min").arg(m));
+        return parts.join(" ");
+    }
+
+    // When something came, for a list: "now", "5 min", "3 h", "yesterday", then the date
+    function ago(timestamp: var): string {
+        if (!timestamp) return "";
+        const then = new Date(timestamp), now = new Date(), ms = now.getTime() - then.getTime();
+        if (ms < 60000) return I18nService.tr("Now");
+        if (then.toDateString() === now.toDateString())
+            return ms < 3600000 ? I18nService.tr("%1 min").arg(Math.floor(ms / 60000)) : I18nService.tr("%1 h").arg(Math.floor(ms / 3600000));
+        if (then.toDateString() === new Date(now.getTime() - 86400000).toDateString()) return I18nService.tr("Yesterday");
+        return I18nService.date(then, I18nService.tr("MMMM d"));
+    }
+
     // Uptime calculation from /proc/uptime
-    property string uptime: "0m"
+    property string uptime: duration(0)
 
     Timer {
         interval: 10000
@@ -90,14 +80,7 @@ Singleton {
             fileUptime.reload()
             const text = fileUptime.text()
             const secs = Number(text.split(" ")[0] ?? 0)
-            const d = Math.floor(secs / 86400)
-            const h = Math.floor((secs % 86400) / 3600)
-            const m = Math.floor((secs % 3600) / 60)
-            let fmt = ""
-            if (d > 0) fmt += `${d}d`
-            if (h > 0) fmt += `${fmt ? ", " : ""}${h}h`
-            if (m > 0 || !fmt) fmt += `${fmt ? ", " : ""}${m}m`
-            root.uptime = fmt
+            root.uptime = root.duration(secs);
         }
     }
 

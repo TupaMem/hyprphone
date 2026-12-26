@@ -28,7 +28,7 @@ Item {
 
     readonly property string distroOrUptime: {
         const descMode = Config.ready && Config.options.profile ? (Config.options.profile.descriptionText || "::distro::") : "::distro::"
-        if (descMode === "::uptime::") return I18nService.tr("Up ") + DateTime.uptime
+        if (descMode === "::uptime::") return I18nService.tr("Up %1").arg(DateTime.uptime)
         return SystemInfo.distroName || "Linux"
     }
     readonly property string dateText: DateTime.currentDate

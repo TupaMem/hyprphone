@@ -18,7 +18,7 @@ Item {
     
     anchors.fill: parent
     
-    property string panelTitle: "Audio Output"
+    property string panelTitle: /*tr*/ "Audio Output"
     property string panelIcon: "volume_up"
     property bool isSink: true
     

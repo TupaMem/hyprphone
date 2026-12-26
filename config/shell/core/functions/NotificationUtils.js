@@ -94,36 +94,6 @@ function findSuitableMaterialSymbol(summary) {
     return defaultType;
 }
 
-function getFriendlyNotifTimeString(timestamp) {
-    if (!timestamp) return '';
-    var messageTime = new Date(timestamp);
-    var now = new Date();
-    var diffMs = now.getTime() - messageTime.getTime();
-
-    // Less than 1 minute
-    if (diffMs < 60000)
-        return 'Now';
-
-    // Same day - show relative time
-    if (messageTime.toDateString() === now.toDateString()) {
-        var diffMinutes = Math.floor(diffMs / 60000);
-        var diffHours = Math.floor(diffMs / 3600000);
-
-        if (diffHours > 0) {
-            return diffHours + "h";
-        } else {
-            return diffMinutes + "m";
-        }
-    }
-
-    // Yesterday
-    if (messageTime.toDateString() === new Date(now.getTime() - 86400000).toDateString())
-        return 'Yesterday';
-
-    // Older dates
-    return Qt.formatDateTime(messageTime, "MMMM dd");
-}
-
 function processNotificationBody(body, appName) {
     if (body === undefined || body === null) return "";
     var processedBody = String(body);

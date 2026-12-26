@@ -89,9 +89,9 @@ SettingPage {
 
         Fact { visible: Battery.health > 0; title: I18nService.tr("Health"); value: `${Math.round(Battery.health)}%` }
         Fact { visible: Battery.cycles > 0; title: I18nService.tr("Charge cycles"); value: Battery.cycles }
-        Fact { visible: Battery.energyFull > 0; title: I18nService.tr("Full charge"); value: `${Battery.energyFull.toFixed(1)} Wh` }
-        Fact { visible: Math.abs(Battery.energyRate) > 0.01; title: Battery.isCharging ? I18nService.tr("Charging with") : I18nService.tr("Using"); value: `${Math.abs(Battery.energyRate).toFixed(1)} W` }
-        Fact { visible: Battery.voltage > 0; title: I18nService.tr("Voltage"); value: `${Battery.voltage.toFixed(2)} V` }
+        Fact { visible: Battery.energyFull > 0; title: I18nService.tr("Full charge"); value: `${I18nService.amount(Battery.energyFull, 1, /*tr*/ "Wh")}` }
+        Fact { visible: Math.abs(Battery.energyRate) > 0.01; title: Battery.isCharging ? I18nService.tr("Charging with") : I18nService.tr("Using"); value: `${I18nService.amount(Math.abs(Battery.energyRate), 1, /*tr*/ "W")}` }
+        Fact { visible: Battery.voltage > 0; title: I18nService.tr("Voltage"); value: `${I18nService.amount(Battery.voltage, 2, /*tr*/ "V")}` }
     }
 
     component Fact: SettingRow {

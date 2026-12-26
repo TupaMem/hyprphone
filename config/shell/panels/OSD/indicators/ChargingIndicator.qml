@@ -6,7 +6,7 @@ OsdToggleIndicator {
 
     property bool isPluggedIn: Battery.isPluggedIn
 
-    name: "Power"
-    statusText: isPluggedIn ? "Charging" : "Discharging"
+    name: I18nService.tr("Power")
+    statusText: isPluggedIn ? I18nService.tr("Charging") : I18nService.tr("Discharging")
     icon: Battery.materialSymbol
 }

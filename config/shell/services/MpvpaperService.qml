@@ -186,12 +186,12 @@ print(json.dumps(out))
                 root.loading = false;
                 try {
                     const data = JSON.parse(this.text);
-                    if (data.length === 0) root.errorMessage = "No videos found";
+                    if (data.length === 0) root.errorMessage = I18nService.tr("No videos found");
                     else {
                         for (let item of data) root.allResults.append(item);
                         root.updateFilteredResults();
                     }
-                } catch (e) { root.errorMessage = "Error parsing video data"; }
+                } catch (e) { root.errorMessage = I18nService.tr("Could not read the wallpaper list"); }
             }
         }
     }
@@ -293,7 +293,7 @@ print(json.dumps(out))
                 root.frameVersion = root.frameVersion + 1;
                 Wallpapers.generateColors(root.framePath);
             } else {
-                Wallpapers.sendNotification("Live Wallpaper Warning", "Failed to extract theme frame. Colors may be stale.");
+                Wallpapers.sendNotification(I18nService.tr("Live Wallpaper Warning"), I18nService.tr("Failed to extract theme frame. Colors may be stale."));
             }
             root.isApplying = false;
             CavaService.restart();
@@ -356,7 +356,7 @@ print(json.dumps(out))
         applyTimer.stop();
         applyFinishFailsafe.stop();
 
-        Wallpapers.sendNotification("Live Wallpaper Error", "Failed to apply video wallpaper. Falling back to a random static wallpaper.");
+        Wallpapers.sendNotification(I18nService.tr("Live Wallpaper Error"), I18nService.tr("Failed to apply live wallpaper. Falling back to a random static wallpaper."));
 
         root.stopInternal();
 

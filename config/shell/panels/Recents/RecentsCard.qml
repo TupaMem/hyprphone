@@ -53,7 +53,7 @@ Item {
     // the apps on the card, the one used last first
     readonly property var apps: [...new Set([root.main?.class, ...root.windows.map(w => w.class)])].filter(c => !!c)
     function appName(id: string): string {
-        if (id === "org.quickshell") return root.windows.find(w => w.class === id)?.title ?? "";
+        if (id === "org.quickshell") return I18nService.tr(root.windows.find(w => w.class === id)?.title ?? ""); // Settings, System Monitor
         return TaskbarApps.resolveEntry(id)?.name ?? root.windows.find(w => w.class === id)?.title ?? id;
     }
 

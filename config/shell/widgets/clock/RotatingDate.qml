@@ -15,7 +15,7 @@ Item {
     property real angleStep: 12 * Math.PI / 180
     property string dateText: {
         const _ = DateTime.currentDate; // reactive
-        return new Date().toLocaleDateString(Qt.locale(I18nService.languageCode), "ddd dd");
+        return I18nService.date(new Date(), "ddd dd");
     }
 
     readonly property bool timeIndicators: Config.options.appearance.clock.analog.timeIndicators

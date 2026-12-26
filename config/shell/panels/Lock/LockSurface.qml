@@ -153,7 +153,7 @@ FocusScope {
             }
             StyledText {
                 Layout.alignment: Qt.AlignHCenter
-                text: Qt.locale(I18nService.languageCode).toString(DateTime.clock.date, "dddd, d MMMM")
+                text: I18nService.dateLine(DateTime.clock.date, "dddd, d MMMM")
                 font.pixelSize: Appearance.font.pixelSize.large
                 font.family: Appearance.font.family.lockscreenDateFont
                 color: "white"

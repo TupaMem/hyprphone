@@ -109,7 +109,7 @@ Item {
                     }
 
                     StyledText {
-                        text: Weather.loading ? I18nService.tr("Updating...") : I18nService.tr(Weather.current.condition || "Unknown")
+                        text: Weather.loading ? I18nService.tr("Updating...") : I18nService.tr(Weather.current.condition || /*tr*/ "Unknown")
                         font.pixelSize: Appearance.font.pixelSize.smallest
                         font.weight: Font.Medium
                         color: root.contentColor
@@ -183,7 +183,7 @@ Item {
 
                     StyledText {
                         Layout.fillWidth: true
-                        text: Weather.loading ? I18nService.tr("Updating...") : I18nService.tr(Weather.current.condition || "Unknown")
+                        text: Weather.loading ? I18nService.tr("Updating...") : I18nService.tr(Weather.current.condition || /*tr*/ "Unknown")
                         font.pixelSize: Appearance.font.pixelSize.normal
                         font.weight: Font.DemiBold
                         color: root.contentColor
@@ -273,7 +273,7 @@ Item {
 
                     StyledText {
                         Layout.fillWidth: true
-                        text: Weather.loading ? I18nService.tr("Updating...") : I18nService.tr(Weather.current.condition || "Unknown")
+                        text: Weather.loading ? I18nService.tr("Updating...") : I18nService.tr(Weather.current.condition || /*tr*/ "Unknown")
                         font.pixelSize: Appearance.font.pixelSize.large
                         font.family: Appearance.font.family.title
                         font.weight: Font.DemiBold

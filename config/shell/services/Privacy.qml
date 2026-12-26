@@ -19,7 +19,7 @@ Singleton {
             if ((node.type & PwNodeType.AudioInStream) === PwNodeType.AudioInStream) {
                 if (!looksLikeSystemVirtualMic(node)) {
                     if (node.audio && node.audio.muted) continue;
-                    return node.properties["application.name"] || node.name || "Unknown App";
+                    return node.properties["application.name"] || node.name || I18nService.tr("Unknown App");
                 }
             }
         }
@@ -37,7 +37,7 @@ Singleton {
         });
 
         if (activeLink && activeLink.target && activeLink.target.properties) {
-            return activeLink.target.properties["application.name"] || activeLink.target.name || "Unknown App";
+            return activeLink.target.properties["application.name"] || activeLink.target.name || I18nService.tr("Unknown App");
         }
         return "";
     }

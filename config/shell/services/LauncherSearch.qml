@@ -201,16 +201,16 @@ Singleton {
         "cmd-easyeffects", "cmd-musicrec", "cmd-clip-clear-old", "cmd-clip-clear-new", "tool-picker", "tool-record-full"]
     readonly property var phoneActions: {
         const tiles = QuickToggles.all.filter(t => !t.hidden && t.type !== "media").map(t => ({
-            name: t.name, subtitle: t.statusText || I18nService.tr("Action"), id: "tile-" + t.type, icon: t.on ? t.icon : t.iconOff, isPlugin: true, emoji: "",
+            name: t.name, key: t.key, subtitle: t.statusText || I18nService.tr("Action"), id: "tile-" + t.type, icon: t.on ? t.icon : t.iconOff, isPlugin: true, emoji: "",
             keepOpen: !t.closesPanel, // the line says what became of it
             execute: () => root.runTile(t)
         }));
         const commands = root.quickCommands.concat(root.quickTools)
             .filter(c => c.available !== false && !root.notOnPhone.includes(c.id));
-        return [{
-            name: "Power menu", subtitle: "Restart, power off, log out", id: "cmd-power", icon: "power_settings_new", isPlugin: true, emoji: "",
+        return root.named([{
+            name: /*tr*/ "Power menu", subtitle: /*tr*/ "Restart, power off, log out", id: "cmd-power", icon: "power_settings_new", isPlugin: true, emoji: "",
             execute: () => { GlobalStates.sessionOpen = true; root.closeAll(); }
-        }].concat(tiles, commands);
+        }]).concat(tiles, commands);
     }
     function runTile(tile): void {
         if (!tile.available) SnackbarService.showInert(`${tile.name}: ${tile.reason}`);
@@ -220,7 +220,7 @@ Singleton {
     // [{ item, rank }], best first
     function findActions(q: string): var {
         return Rules.find(q, root.phoneActions.map(a => ({
-            names: [a.name, I18nService.tr(a.name)], words: [...(a.keywords ?? []), ...Rules.wordsFor(a.name)], result: a
+            names: [a.key, a.name], words: [...(a.keywords ?? []), ...Rules.wordsFor(a.key)], result: a
         }))).map(f => ({ rank: f.rank, result: f.item.result }));
     }
     // the pages of Settings and the sections in them
@@ -235,7 +235,7 @@ Singleton {
                 names: whole ? [name, page.name] : [name, I18nService.tr(name)],
                 words: words.concat(Rules.wordsFor(name)),
                 result: {
-                    name: whole ? page.name : name, subtitle: whole ? I18nService.tr("Settings") : `${I18nService.tr("Settings")} · ${page.name}`,
+                    name: whole ? page.name : I18nService.tr(name), subtitle: whole ? I18nService.tr("Settings") : `${I18nService.tr("Settings")} · ${page.name}`,
                     id: "settings-" + key, icon: page.icon, isPlugin: true, emoji: "",
                     execute: () => {
                         SearchRegistry.pendingJump = { pageIndex: SettingsPages.indexOf(page.id), query: name };
@@ -305,55 +305,60 @@ Singleton {
         }, wipe, null);
     }
 
-    readonly property var quickCommands: [
-        { name: "Lock Screen", subtitle: "Session Action", id: "cmd-lock", icon: "lock", isPlugin: true, emoji: "", execute: () => { Session.lock(); root.closeAll(); } },
-        { name: "Reboot System", subtitle: "Session Action", id: "cmd-reboot", icon: "restart_alt", isPlugin: true, emoji: "", execute: () => { Session.reboot(); root.closeAll(); } },
-        { name: "Power Off", subtitle: "Session Action", id: "cmd-poweroff", icon: "power_settings_new", isPlugin: true, emoji: "", execute: () => { Session.poweroff(); root.closeAll(); } },
-        { name: "Log Out", subtitle: "Exit Hyprland", id: "cmd-logout", icon: "logout", isPlugin: true, emoji: "", execute: () => { Session.logout(); root.closeAll(); } },
-        { name: "Suspend", subtitle: "Session Action", id: "cmd-suspend", icon: "bedtime", isPlugin: true, emoji: "", execute: () => { Session.suspend(); root.closeAll(); } },
-        { name: "Hibernate", subtitle: "Session Action", id: "cmd-hibernate", icon: "save", isPlugin: true, emoji: "", available: !PhoneConfig.enabled, execute: () => { Session.hibernate(); root.closeAll(); } },
-        { name: "Clock and Calendar", subtitle: "Shell Interface", id: "cmd-dashboard", icon: "calendar_clock", isPlugin: true, emoji: "", execute: () => { GlobalStates.dashboardOpen = true; root.closeAll(); } },
-        { name: "Open Settings", subtitle: "Shell Interface", id: "cmd-settings", icon: "settings", isPlugin: true, emoji: "", execute: () => { root.showSettings(); root.closeAll(); } },
-        { name: "System Monitor", subtitle: "Shell Interface", id: "cmd-monitor", icon: "monitoring", isPlugin: true, emoji: "", execute: () => { GlobalStates.systemMonitorOpen = true; root.closeAll(); } },
-        { name: "Workspace Overview", subtitle: "Shell Interface", id: "cmd-overview", icon: "grid_view", isPlugin: true, emoji: "", execute: () => { GlobalStates.overviewOpen = true; root.closeAll(); } },
-        { name: "Customize", subtitle: "Shell Interface", id: "cmd-wallpaper", icon: "palette", isPlugin: true, emoji: "", execute: () => { SettingsPages.open("customize", ""); root.closeAll(); } },
-        { name: "Bluetooth Settings", subtitle: "Shell Interface", id: "cmd-bluetooth", icon: "bluetooth", isPlugin: true, emoji: "", execute: () => { SettingsPages.open("bluetooth", ""); root.closeAll(); } },
-        { name: "Network Settings", subtitle: "Shell Interface", id: "cmd-network", icon: "wifi", isPlugin: true, emoji: "", execute: () => { SettingsPages.open("network", ""); root.closeAll(); } },
-        { name: (Config.ready && Config.options.appearance.background.darkmode) ? "Disable Dark Mode" : "Enable Dark Mode", subtitle: "Appearance", id: "cmd-dark", icon: "dark_mode", isPlugin: true, emoji: "", keywords: ["dark mode","light mode","theme","appearance"], execute: () => { Wallpapers.toggleDarkMode(); root.closeAll(); } },
-        { name: (Config.ready && Config.options.quickSettings.caffeineActive) ? "Disable Keep Awake" : "Enable Keep Awake", subtitle: "System", id: "cmd-caffeine", icon: "coffee", isPlugin: true, emoji: "", keywords: ["keep awake","caffeine","prevent sleep","stay awake"], execute: () => { Config.options.quickSettings.caffeineActive = !Config.options.quickSettings.caffeineActive; root.closeAll(); } },
-        { name: Notifications.mode === 2 ? "Disable Do Not Disturb" : "Enable Do Not Disturb", subtitle: "Notifications", id: "cmd-dnd", icon: "notifications_paused", isPlugin: true, emoji: "", keywords: ["do not disturb","dnd","notifications","silent"], execute: () => { Notifications.mode = Notifications.mode === 2 ? 0 : 2; root.closeAll(); } },
-        { name: Hyprsunset.active ? "Disable Night Light" : "Enable Night Light", subtitle: "Appearance", id: "cmd-nightlight", icon: "nightlight", isPlugin: true, emoji: "", keywords: ["night light","night mode","hyprsunset","blue light"], execute: () => { Hyprsunset.toggle(); root.closeAll(); } },
-        { name: "Set Volume...", subtitle: "Type a number (0-100)", id: "cmd-vol-hint", icon: "volume_up", isPlugin: true, emoji: "", keepOpen: true, execute: () => { root.query = Config.options.search.commandPrefix + "volume "; } },
-        { name: "Set Brightness...", subtitle: "Type a number (0-100)", id: "cmd-bri-hint", icon: "light_mode", isPlugin: true, emoji: "", keepOpen: true, execute: () => { root.query = Config.options.search.commandPrefix + "brightness "; } },
-        { name: "Edit Config", subtitle: "Configuration File", id: "cmd-edit-config", icon: "edit_note", isPlugin: true, emoji: "", execute: () => { Quickshell.execDetached(["xdg-open", Directories.home.replace("file://", "") + "/.config/nandoroid/config.json"]); root.closeAll(); } },
-        { name: "Clear All Clipboard", subtitle: "Clipboard Action", id: "cmd-clip-wipe", icon: "delete_sweep", isPlugin: true, emoji: "", execute: () => root.wipeClipboard() },
-        { name: "Clear Old Clipboard", subtitle: "Keep 100 newest", id: "cmd-clip-clear-old", icon: "mop", isPlugin: true, emoji: "", execute: () => { Quickshell.execDetached(["sh", "-c", "cliphist list | tail -n +101 | cliphist delete"]); root.closeAll(); } },
-        { name: "Clear New Clipboard", subtitle: "Clear last 10 entries", id: "cmd-clip-clear-new", icon: "history", isPlugin: true, emoji: "", execute: () => { Quickshell.execDetached(["sh", "-c", "cliphist list | head -n 10 | cliphist delete"]); root.closeAll(); } },
-        { name: "Restart Shell", subtitle: "Maintenance (Fast)", id: "cmd-shell-restart", icon: "refresh", isPlugin: true, emoji: "", execute: () => { Quickshell.execDetached([Directories.home.replace("file://", "") + "/.config/quickshell/nandoroid/scripts/restartshell.sh"]); root.closeAll(); } },
-        { name: "Restart Shell (Fix Tray)", subtitle: "Maintenance (Deep)", id: "cmd-shell-restart-fix", icon: "build", isPlugin: true, emoji: "", execute: () => { Quickshell.execDetached([Directories.home.replace("file://", "") + "/.config/quickshell/nandoroid/scripts/restart_fix.sh"]); root.closeAll(); } },
-        // ── Toggles (parity with QuickSettings) ──
-        { name: Network.wifiEnabled ? "Disable Wi-Fi" : "Enable Wi-Fi", subtitle: "Network", id: "cmd-wifi", icon: "wifi", isPlugin: true, emoji: "", keywords: ["wifi","wireless","enable wifi","disable wifi","turn on wifi","turn off wifi"], execute: () => { Network.toggleWifi(); root.closeAll(); } },
-        { name: BluetoothStatus.enabled ? "Disable Bluetooth" : "Enable Bluetooth", subtitle: "Network", id: "cmd-bluetooth-toggle", icon: "bluetooth", isPlugin: true, emoji: "", keywords: ["bluetooth","enable bluetooth","disable bluetooth","bt"], execute: () => { BluetoothStatus.toggle(); root.closeAll(); } },
-        { name: Network.warpConnected ? "Disconnect WARP VPN" : "Connect WARP VPN", subtitle: "Cloudflare WARP", id: "cmd-warp", icon: "cloud", isPlugin: true, emoji: "", available: Network.warpCLIInstalled, keywords: ["warp","vpn","cloudflare","warp vpn","cloudflare warp","connect warp","disconnect warp"], execute: () => { Network.toggleWarp(); root.closeAll(); } },
-        { name: Audio.muted ? "Unmute Audio Output" : "Mute Audio Output", subtitle: "Audio", id: "cmd-audio-output", icon: "volume_up", isPlugin: true, emoji: "", keywords: ["audio","mute audio","unmute audio","mute output","speaker","volume mute"], execute: () => { Audio.toggleMute(); root.closeAll(); } },
-        { name: Audio.microphoneMuted ? "Unmute Microphone" : "Mute Microphone", subtitle: "Audio", id: "cmd-audio-input", icon: "mic", isPlugin: true, emoji: "", keywords: ["microphone","mic","mute mic","unmute mic","mute microphone","audio input"], execute: () => { Audio.toggleMicMute(); root.closeAll(); } },
-        { name: "Switch Power Profile", subtitle: "System", id: "cmd-power-profile", icon: "bolt", isPlugin: true, emoji: "", keywords: ["power profile","performance","balanced","power saving","battery profile"], execute: () => { PowerProfileService.cycle(); root.closeAll(); } },
-        { name: GameMode.active ? "Disable Game Mode" : "Enable Game Mode", subtitle: "System", id: "cmd-gamemode", icon: "gamepad", isPlugin: true, emoji: "", keywords: ["game mode","gamemode","gaming"], execute: () => { GameMode.toggle(); root.closeAll(); } },
-        { name: EasyEffects.active ? "Disable EasyEffects" : "Enable EasyEffects", subtitle: "Audio", id: "cmd-easyeffects", icon: "graphic_eq", isPlugin: true, emoji: "", available: EasyEffects.available, keywords: ["easyeffects","easy effects","equalizer","audio effects"], execute: () => { EasyEffects.toggle(); root.closeAll(); } },
-        { name: ConservationMode.active ? "Disable Conservation Mode" : "Enable Conservation Mode", subtitle: "System", id: "cmd-conservation", icon: "battery_charging_80", isPlugin: true, emoji: "", available: ConservationMode.available, keywords: ["conservation","conservation mode","battery conservation","lenovo"], execute: () => { ConservationMode.toggle(); root.closeAll(); } },
-        { name: SongRec.running ? "Stop Music Recognition" : "Start Music Recognition", subtitle: "Audio", id: "cmd-musicrec", icon: "music_note", isPlugin: true, emoji: "", keywords: ["music recognition","songrec","shazam","identify music","recognize music"], execute: () => { SongRec.toggleRunning(); root.closeAll(); } }
-    ]
+    // The names below stay in English as `key`, for the search; what is shown is translated
+    function named(list: var): var {
+        return list.map(c => Object.assign({}, c, { key: c.name, name: I18nService.tr(c.name), subtitle: I18nService.tr(c.subtitle) }));
+    }
 
-    readonly property var quickTools: [
-        { name: "Screen Snip", subtitle: "Tool", id: "tool-snip", icon: "content_cut", isPlugin: true, emoji: "", execute: () => { root.closeAll(); General.delayedAction(300, () => RegionService.screenshot()); } },
-        { name: "Color Picker", subtitle: "Tool", id: "tool-picker", icon: "colorize", isPlugin: true, emoji: "", execute: () => { root.closeAll(); General.delayedAction(300, () => Quickshell.execDetached(["hyprpicker", "-a"])); } },
-        { name: "OCR", subtitle: "Tool", id: "tool-ocr", icon: "text_snippet", isPlugin: true, emoji: "", execute: () => { root.closeAll(); General.delayedAction(300, () => RegionService.ocr()); } },
-        { name: "QR Scanner", subtitle: "Tool", id: "tool-qr", icon: "qr_code_scanner", isPlugin: true, emoji: "", execute: () => { root.closeAll(); General.delayedAction(300, () => RegionService.qrcode()); } },
-        { name: "Lens Search", subtitle: "Tool", id: "tool-lens", icon: "image_search", isPlugin: true, emoji: "", execute: () => { root.closeAll(); General.delayedAction(300, () => RegionService.search()); } },
-        { name: "Screen Record", subtitle: "Tool", id: "tool-record", icon: "videocam", isPlugin: true, emoji: "", execute: () => { root.closeAll(); General.delayedAction(300, () => RegionService.record()); } },
-        { name: "Record w/ Sound", subtitle: "Tool", id: "tool-record-sound", icon: "mic", isPlugin: true, emoji: "", execute: () => { root.closeAll(); General.delayedAction(300, () => RegionService.recordWithSound()); } },
-        { name: "Record Fullscreen", subtitle: "Tool", id: "tool-record-full", icon: "fullscreen", isPlugin: true, emoji: "", execute: () => { root.closeAll(); General.delayedAction(300, () => RegionService.recordFullscreenWithSound()); } }
-    ]
+    readonly property var quickCommands: root.named([
+        { name: /*tr*/ "Lock Screen", subtitle: /*tr*/ "Session Action", id: "cmd-lock", icon: "lock", isPlugin: true, emoji: "", execute: () => { Session.lock(); root.closeAll(); } },
+        { name: /*tr*/ "Reboot System", subtitle: /*tr*/ "Session Action", id: "cmd-reboot", icon: "restart_alt", isPlugin: true, emoji: "", execute: () => { Session.reboot(); root.closeAll(); } },
+        { name: /*tr*/ "Power Off", subtitle: /*tr*/ "Session Action", id: "cmd-poweroff", icon: "power_settings_new", isPlugin: true, emoji: "", execute: () => { Session.poweroff(); root.closeAll(); } },
+        { name: /*tr*/ "Log Out", subtitle: /*tr*/ "Exit Hyprland", id: "cmd-logout", icon: "logout", isPlugin: true, emoji: "", execute: () => { Session.logout(); root.closeAll(); } },
+        { name: /*tr*/ "Suspend", subtitle: /*tr*/ "Session Action", id: "cmd-suspend", icon: "bedtime", isPlugin: true, emoji: "", execute: () => { Session.suspend(); root.closeAll(); } },
+        { name: /*tr*/ "Hibernate", subtitle: /*tr*/ "Session Action", id: "cmd-hibernate", icon: "save", isPlugin: true, emoji: "", available: !PhoneConfig.enabled, execute: () => { Session.hibernate(); root.closeAll(); } },
+        { name: /*tr*/ "Clock and Calendar", subtitle: /*tr*/ "Shell Interface", id: "cmd-dashboard", icon: "calendar_clock", isPlugin: true, emoji: "", execute: () => { GlobalStates.dashboardOpen = true; root.closeAll(); } },
+        { name: /*tr*/ "Open Settings", subtitle: /*tr*/ "Shell Interface", id: "cmd-settings", icon: "settings", isPlugin: true, emoji: "", execute: () => { root.showSettings(); root.closeAll(); } },
+        { name: /*tr*/ "System Monitor", subtitle: /*tr*/ "Shell Interface", id: "cmd-monitor", icon: "monitoring", isPlugin: true, emoji: "", execute: () => { GlobalStates.systemMonitorOpen = true; root.closeAll(); } },
+        { name: /*tr*/ "Workspace Overview", subtitle: /*tr*/ "Shell Interface", id: "cmd-overview", icon: "grid_view", isPlugin: true, emoji: "", execute: () => { GlobalStates.overviewOpen = true; root.closeAll(); } },
+        { name: /*tr*/ "Customize", subtitle: /*tr*/ "Shell Interface", id: "cmd-wallpaper", icon: "palette", isPlugin: true, emoji: "", execute: () => { SettingsPages.open("customize", ""); root.closeAll(); } },
+        { name: /*tr*/ "Bluetooth Settings", subtitle: /*tr*/ "Shell Interface", id: "cmd-bluetooth", icon: "bluetooth", isPlugin: true, emoji: "", execute: () => { SettingsPages.open("bluetooth", ""); root.closeAll(); } },
+        { name: /*tr*/ "Network Settings", subtitle: /*tr*/ "Shell Interface", id: "cmd-network", icon: "wifi", isPlugin: true, emoji: "", execute: () => { SettingsPages.open("network", ""); root.closeAll(); } },
+        { name: (Config.ready && Config.options.appearance.background.darkmode) ? /*tr*/ "Disable Dark Mode" : /*tr*/ "Enable Dark Mode", subtitle: /*tr*/ "Appearance", id: "cmd-dark", icon: "dark_mode", isPlugin: true, emoji: "", keywords: ["dark mode","light mode","theme","appearance"], execute: () => { Wallpapers.toggleDarkMode(); root.closeAll(); } },
+        { name: (Config.ready && Config.options.quickSettings.caffeineActive) ? /*tr*/ "Disable Keep Awake" : /*tr*/ "Enable Keep Awake", subtitle: /*tr*/ "System", id: "cmd-caffeine", icon: "coffee", isPlugin: true, emoji: "", keywords: ["keep awake","caffeine","prevent sleep","stay awake"], execute: () => { Config.options.quickSettings.caffeineActive = !Config.options.quickSettings.caffeineActive; root.closeAll(); } },
+        { name: Notifications.mode === 2 ? /*tr*/ "Disable Do Not Disturb" : /*tr*/ "Enable Do Not Disturb", subtitle: /*tr*/ "Notifications", id: "cmd-dnd", icon: "notifications_paused", isPlugin: true, emoji: "", keywords: ["do not disturb","dnd","notifications","silent"], execute: () => { Notifications.mode = Notifications.mode === 2 ? 0 : 2; root.closeAll(); } },
+        { name: Hyprsunset.active ? /*tr*/ "Disable Night Light" : /*tr*/ "Enable Night Light", subtitle: /*tr*/ "Appearance", id: "cmd-nightlight", icon: "nightlight", isPlugin: true, emoji: "", keywords: ["night light","night mode","hyprsunset","blue light"], execute: () => { Hyprsunset.toggle(); root.closeAll(); } },
+        { name: /*tr*/ "Set Volume...", subtitle: /*tr*/ "Type a number (0-100)", id: "cmd-vol-hint", icon: "volume_up", isPlugin: true, emoji: "", keepOpen: true, execute: () => { root.query = Config.options.search.commandPrefix + "volume "; } },
+        { name: /*tr*/ "Set Brightness...", subtitle: /*tr*/ "Type a number (0-100)", id: "cmd-bri-hint", icon: "light_mode", isPlugin: true, emoji: "", keepOpen: true, execute: () => { root.query = Config.options.search.commandPrefix + "brightness "; } },
+        { name: /*tr*/ "Edit Config", subtitle: /*tr*/ "Configuration File", id: "cmd-edit-config", icon: "edit_note", isPlugin: true, emoji: "", execute: () => { Quickshell.execDetached(["xdg-open", Directories.home.replace("file://", "") + "/.config/nandoroid/config.json"]); root.closeAll(); } },
+        { name: /*tr*/ "Clear All Clipboard", subtitle: /*tr*/ "Clipboard Action", id: "cmd-clip-wipe", icon: "delete_sweep", isPlugin: true, emoji: "", execute: () => root.wipeClipboard() },
+        { name: /*tr*/ "Clear Old Clipboard", subtitle: /*tr*/ "Keep 100 newest", id: "cmd-clip-clear-old", icon: "mop", isPlugin: true, emoji: "", execute: () => { Quickshell.execDetached(["sh", "-c", "cliphist list | tail -n +101 | cliphist delete"]); root.closeAll(); } },
+        { name: /*tr*/ "Clear New Clipboard", subtitle: /*tr*/ "Clear last 10 entries", id: "cmd-clip-clear-new", icon: "history", isPlugin: true, emoji: "", execute: () => { Quickshell.execDetached(["sh", "-c", "cliphist list | head -n 10 | cliphist delete"]); root.closeAll(); } },
+        { name: /*tr*/ "Restart Shell", subtitle: /*tr*/ "Maintenance (Fast)", id: "cmd-shell-restart", icon: "refresh", isPlugin: true, emoji: "", execute: () => { Quickshell.execDetached([Directories.home.replace("file://", "") + "/.config/quickshell/nandoroid/scripts/restartshell.sh"]); root.closeAll(); } },
+        { name: /*tr*/ "Restart Shell (Fix Tray)", subtitle: /*tr*/ "Maintenance (Deep)", id: "cmd-shell-restart-fix", icon: "build", isPlugin: true, emoji: "", execute: () => { Quickshell.execDetached([Directories.home.replace("file://", "") + "/.config/quickshell/nandoroid/scripts/restart_fix.sh"]); root.closeAll(); } },
+        // ── Toggles (parity with QuickSettings) ──
+        { name: Network.wifiEnabled ? /*tr*/ "Disable Wi-Fi" : /*tr*/ "Enable Wi-Fi", subtitle: /*tr*/ "Network", id: "cmd-wifi", icon: "wifi", isPlugin: true, emoji: "", keywords: ["wifi","wireless","enable wifi","disable wifi","turn on wifi","turn off wifi"], execute: () => { Network.toggleWifi(); root.closeAll(); } },
+        { name: BluetoothStatus.enabled ? /*tr*/ "Disable Bluetooth" : /*tr*/ "Enable Bluetooth", subtitle: /*tr*/ "Network", id: "cmd-bluetooth-toggle", icon: "bluetooth", isPlugin: true, emoji: "", keywords: ["bluetooth","enable bluetooth","disable bluetooth","bt"], execute: () => { BluetoothStatus.toggle(); root.closeAll(); } },
+        { name: Network.warpConnected ? /*tr*/ "Disconnect WARP VPN" : /*tr*/ "Connect WARP VPN", subtitle: /*tr*/ "Cloudflare WARP", id: "cmd-warp", icon: "cloud", isPlugin: true, emoji: "", available: Network.warpCLIInstalled, keywords: ["warp","vpn","cloudflare","warp vpn","cloudflare warp","connect warp","disconnect warp"], execute: () => { Network.toggleWarp(); root.closeAll(); } },
+        { name: Audio.muted ? /*tr*/ "Unmute Audio Output" : /*tr*/ "Mute Audio Output", subtitle: /*tr*/ "Audio", id: "cmd-audio-output", icon: "volume_up", isPlugin: true, emoji: "", keywords: ["audio","mute audio","unmute audio","mute output","speaker","volume mute"], execute: () => { Audio.toggleMute(); root.closeAll(); } },
+        { name: Audio.microphoneMuted ? /*tr*/ "Unmute Microphone" : /*tr*/ "Mute Microphone", subtitle: /*tr*/ "Audio", id: "cmd-audio-input", icon: "mic", isPlugin: true, emoji: "", keywords: ["microphone","mic","mute mic","unmute mic","mute microphone","audio input"], execute: () => { Audio.toggleMicMute(); root.closeAll(); } },
+        { name: /*tr*/ "Switch Power Profile", subtitle: /*tr*/ "System", id: "cmd-power-profile", icon: "bolt", isPlugin: true, emoji: "", keywords: ["power profile","performance","balanced","power saving","battery profile"], execute: () => { PowerProfileService.cycle(); root.closeAll(); } },
+        { name: GameMode.active ? /*tr*/ "Disable Game Mode" : /*tr*/ "Enable Game Mode", subtitle: /*tr*/ "System", id: "cmd-gamemode", icon: "gamepad", isPlugin: true, emoji: "", keywords: ["game mode","gamemode","gaming"], execute: () => { GameMode.toggle(); root.closeAll(); } },
+        { name: EasyEffects.active ? /*tr*/ "Disable EasyEffects" : /*tr*/ "Enable EasyEffects", subtitle: /*tr*/ "Audio", id: "cmd-easyeffects", icon: "graphic_eq", isPlugin: true, emoji: "", available: EasyEffects.available, keywords: ["easyeffects","easy effects","equalizer","audio effects"], execute: () => { EasyEffects.toggle(); root.closeAll(); } },
+        { name: ConservationMode.active ? /*tr*/ "Disable Conservation Mode" : /*tr*/ "Enable Conservation Mode", subtitle: /*tr*/ "System", id: "cmd-conservation", icon: "battery_charging_80", isPlugin: true, emoji: "", available: ConservationMode.available, keywords: ["conservation","conservation mode","battery conservation","lenovo"], execute: () => { ConservationMode.toggle(); root.closeAll(); } },
+        { name: SongRec.running ? /*tr*/ "Stop Music Recognition" : /*tr*/ "Start Music Recognition", subtitle: /*tr*/ "Audio", id: "cmd-musicrec", icon: "music_note", isPlugin: true, emoji: "", keywords: ["music recognition","songrec","shazam","identify music","recognize music"], execute: () => { SongRec.toggleRunning(); root.closeAll(); } }
+    ])
+
+    readonly property var quickTools: root.named([
+        { name: /*tr*/ "Screen Snip", subtitle: /*tr*/ "Tool", id: "tool-snip", icon: "content_cut", isPlugin: true, emoji: "", execute: () => { root.closeAll(); General.delayedAction(300, () => RegionService.screenshot()); } },
+        { name: /*tr*/ "Color Picker", subtitle: /*tr*/ "Tool", id: "tool-picker", icon: "colorize", isPlugin: true, emoji: "", execute: () => { root.closeAll(); General.delayedAction(300, () => Quickshell.execDetached(["hyprpicker", "-a"])); } },
+        { name: /*tr*/ "OCR", subtitle: /*tr*/ "Tool", id: "tool-ocr", icon: "text_snippet", isPlugin: true, emoji: "", execute: () => { root.closeAll(); General.delayedAction(300, () => RegionService.ocr()); } },
+        { name: /*tr*/ "QR Scanner", subtitle: /*tr*/ "Tool", id: "tool-qr", icon: "qr_code_scanner", isPlugin: true, emoji: "", execute: () => { root.closeAll(); General.delayedAction(300, () => RegionService.qrcode()); } },
+        { name: /*tr*/ "Lens Search", subtitle: /*tr*/ "Tool", id: "tool-lens", icon: "image_search", isPlugin: true, emoji: "", execute: () => { root.closeAll(); General.delayedAction(300, () => RegionService.search()); } },
+        { name: /*tr*/ "Screen Record", subtitle: /*tr*/ "Tool", id: "tool-record", icon: "videocam", isPlugin: true, emoji: "", execute: () => { root.closeAll(); General.delayedAction(300, () => RegionService.record()); } },
+        { name: /*tr*/ "Record w/ Sound", subtitle: /*tr*/ "Tool", id: "tool-record-sound", icon: "mic", isPlugin: true, emoji: "", execute: () => { root.closeAll(); General.delayedAction(300, () => RegionService.recordWithSound()); } },
+        { name: /*tr*/ "Record Fullscreen", subtitle: /*tr*/ "Tool", id: "tool-record-full", icon: "fullscreen", isPlugin: true, emoji: "", execute: () => { root.closeAll(); General.delayedAction(300, () => RegionService.recordFullscreenWithSound()); } }
+    ])
 
     readonly property var matugenSchemes: MatugenPreviewService.matugenSchemes
 
@@ -502,8 +507,8 @@ Singleton {
             matched = scored.map(x => x.s);
             if (matched.length === 0) {
                 out.push({
-                    name: "No matching scheme",
-                    subtitle: 'Try "' + Config.options.search.settingsPrefix + 'color content" or "' + Config.options.search.settingsPrefix + 'color tonal spot"',
+                    name: I18nService.tr("No matching scheme"),
+                    subtitle: I18nService.tr("Try %1").arg('"' + Config.options.search.settingsPrefix + 'color tonal spot"'),
                     id: "color-none", icon: "palette", isPlugin: true, emoji: "", execute: () => {}
                 });
                 return out;
@@ -511,8 +516,8 @@ Singleton {
         }
         if (matched.length === 0) {
             out.push({
-                name: "No matching scheme",
-                subtitle: 'Try "' + Config.options.search.settingsPrefix + 'color content" or "' + Config.options.search.settingsPrefix + 'color tonal spot"',
+                name: I18nService.tr("No matching scheme"),
+                subtitle: I18nService.tr("Try %1").arg('"' + Config.options.search.settingsPrefix + 'color tonal spot"'),
                 id: "color-none", icon: "palette", isPlugin: true, emoji: "", execute: () => {}
             });
             return out;
@@ -522,8 +527,8 @@ Singleton {
             const key = "desktop_" + s.id;
             const preview = MatugenPreviewService.previews[key] || [];
             out.push({
-                name: s.name,
-                subtitle: (isCurrent ? "Current scheme · " : "") + s.id,
+                name: I18nService.tr(s.name),
+                subtitle: (isCurrent ? I18nService.tr("Current") + " · " : "") + s.id,
                 id: "color-" + s.id, icon: "palette", isPlugin: true, emoji: "",
                 isColor: true, colorPreview: preview,
                 execute: () => { Wallpapers.applyScheme(s.id); root.closeAll(); }
@@ -546,8 +551,8 @@ Singleton {
             list = scored.map(x => x.c);
             if (list.length === 0) {
                 out.push({
-                    name: "No matching basic color",
-                    subtitle: 'Try "' + Config.options.search.settingsPrefix + 'bcolor dracula"',
+                    name: I18nService.tr("No matching basic color"),
+                    subtitle: I18nService.tr("Try %1").arg('"' + Config.options.search.settingsPrefix + 'bcolor dracula"'),
                     id: "bcolor-none", icon: "palette", isPlugin: true, emoji: "", execute: () => {}
                 });
                 return out;
@@ -557,7 +562,7 @@ Singleton {
             const isCurrent = Config.ready && !Config.options.appearance.background.matugen && Config.options.appearance.background.matugenThemeFile === c.file;
             out.push({
                 name: c.name,
-                subtitle: (isCurrent ? "Current · " : "") + c.file,
+                subtitle: (isCurrent ? I18nService.tr("Current") + " · " : "") + c.file,
                 id: "bcolor-" + c.file, icon: "palette", isPlugin: true, emoji: "",
                 isBasicColor: true, colorPreview: c.colors,
                 execute: () => {
@@ -802,7 +807,7 @@ Singleton {
     }
 
     readonly property var categories: {
-        const cats = new Set(["All"]);
+        const cats = new Set([/*tr*/ "All"]);
         allApps.forEach(app => {
             if (app.category && app.category !== "Application" && app.category !== "Other") {
                 cats.add(app.category);
@@ -811,7 +816,7 @@ Singleton {
         const sortedCats = Array.from(cats).sort((a, b) => {
             if (a === "All") return -1;
             if (b === "All") return 1;
-            return a.localeCompare(b);
+            return I18nService.tr(a).localeCompare(I18nService.tr(b));
         });
         if (allApps.some(app => app.category === "Other")) sortedCats.push("Other");
         return sortedCats;
@@ -899,19 +904,19 @@ Singleton {
         }
         
         const mapped = Array.from(uniqueApps.values()).map(app => {
-            let category = "Other";
+            let category = /*tr*/ "Other";
             
             if (app.categories && Array.isArray(app.categories)) {
                 const cats = app.categories;
-                if (cats.includes("Game")) category = "Games";
-                else if (cats.includes("Development")) category = "Development";
-                else if (cats.includes("Office")) category = "Office";
-                else if (cats.includes("Network") || cats.includes("WebBrowser")) category = "Internet";
-                else if (cats.includes("AudioVideo") || cats.includes("Audio") || cats.includes("Video")) category = "Multimedia";
-                else if (cats.includes("Settings")) category = "Settings";
-                else if (cats.includes("System")) category = "System";
-                else if (cats.includes("Graphics")) category = "Graphics";
-                else if (cats.includes("Utility")) category = "Utility";
+                if (cats.includes("Game")) category = /*tr*/ "Games";
+                else if (cats.includes("Development")) category = /*tr*/ "Development";
+                else if (cats.includes("Office")) category = /*tr*/ "Office";
+                else if (cats.includes("Network") || cats.includes("WebBrowser")) category = /*tr*/ "Internet";
+                else if (cats.includes("AudioVideo") || cats.includes("Audio") || cats.includes("Video")) category = /*tr*/ "Multimedia";
+                else if (cats.includes("Settings")) category = /*tr*/ "Settings";
+                else if (cats.includes("System")) category = /*tr*/ "System";
+                else if (cats.includes("Graphics")) category = /*tr*/ "Graphics";
+                else if (cats.includes("Utility")) category = /*tr*/ "Utility";
             }
             
             if (category === "Other") {
@@ -1134,7 +1139,7 @@ Singleton {
             if (mathExpr.length > 0) {
                 mathProc.calculate(mathExpr);
                 results.push({
-                    name: "Math Result",
+                    name: I18nService.tr("Math Result"),
                     subtitle: mathExpr + " = " + (mathProc.result || "..."),
                     id: "math-result", icon: "calculate", isPlugin: true, emoji: "",
                     execute: () => { Quickshell.clipboardText = mathProc.result; SnackbarService.show(I18nService.tr("Result copied to clipboard")); root.closeAll(); }
@@ -1144,7 +1149,7 @@ Singleton {
             const webQuery = strippedQuery.slice(Config.options.search.webPrefix.length).trim();
             if (webQuery.length > 0) {
                 results.push({
-                    name: "Search Web", subtitle: webQuery, id: "web-search", icon: "public", isPlugin: true, emoji: "",
+                    name: I18nService.tr("Search Web"), subtitle: webQuery, id: "web-search", icon: "public", isPlugin: true, emoji: "",
                     execute: () => { Qt.openUrlExternally("https://www.google.com/search?q=" + encodeURIComponent(webQuery)); root.closeAll(); }
                 });
             }
@@ -1154,7 +1159,7 @@ Singleton {
             for (const item of emojiList) {
                 if (item.name.includes(emojiQuery) || emojiQuery === "") {
                     emojiResults.push({
-                        name: item.name, subtitle: item.category || "Emoji", emoji: item.emoji, category: "Emoji", id: "emoji-" + item.name, icon: "face", isPlugin: true,
+                        name: item.name, subtitle: I18nService.tr(item.category || "Emoji"), emoji: item.emoji, category: "Emoji", id: "emoji-" + item.name, icon: "face", isPlugin: true,
                         execute: () => { root.useEmoji(item); }
                     });
                 }
@@ -1184,7 +1189,7 @@ Singleton {
                     }
                     clipResults.push({
                         name: displayName,
-                        subtitle: entryObj.isImage ? "Image" : "",
+                        subtitle: entryObj.isImage ? I18nService.tr("Image") : "",
                         rawValue: entry, id: "clip-" + entryObj.id, icon: entryObj.isImage ? "image" : "content_paste",
                         isPlugin: true, isImage: entryObj.isImage, imagePath: thumbPath, emoji: "",
                         execute: () => {
@@ -1222,7 +1227,7 @@ Singleton {
                 const volNum = parseInt(volStr);
                 if (!isNaN(volNum) && volNum >= 0 && volNum <= 100) {
                     cmdResults.push({
-                        name: "Set Volume to " + volNum + "%", subtitle: "Audio Action", id: "cmd-vol-" + volNum, icon: "volume_up", isPlugin: true, emoji: "",
+                        name: I18nService.tr("Set volume to %1%").arg(volNum), subtitle: I18nService.tr("Audio"), id: "cmd-vol-" + volNum, icon: "volume_up", isPlugin: true, emoji: "",
                         execute: () => { 
                             Audio.setVolume(volNum / 100);
                             root.closeAll(); 
@@ -1236,7 +1241,7 @@ Singleton {
                 const briNum = parseInt(briStr);
                 if (!isNaN(briNum) && briNum >= 0 && briNum <= 100) {
                     cmdResults.push({
-                        name: "Set Brightness to " + briNum + "%", subtitle: "Display Action", id: "cmd-bri-" + briNum, icon: "light_mode", isPlugin: true, emoji: "",
+                        name: I18nService.tr("Set brightness to %1%").arg(briNum), subtitle: I18nService.tr("Display"), id: "cmd-bri-" + briNum, icon: "light_mode", isPlugin: true, emoji: "",
                         execute: () => { 
                             const focusedName = Hyprland.focusedMonitor?.name;
                             const monitor = Brightness.getMonitorByName(focusedName);
@@ -1281,7 +1286,7 @@ Singleton {
                 const scored = [];
                 for (const cmd of allCommandsAndTools) {
                     if (cmd.available === false) continue;
-                    const haystacks = [cmd.name, cmd.subtitle, cmd.id];
+                    const haystacks = [cmd.key, cmd.name, cmd.subtitle, cmd.id];
                     if (cmd.keywords) haystacks.push(...cmd.keywords);
                     const score = root.bestFuzzyScore(cmdQuery, haystacks);
                     if (score >= 0) scored.push({ cmd, score });
@@ -1299,7 +1304,7 @@ Singleton {
             } else {
                 const scored = [];
                 for (const tool of root.quickTools) {
-                    const haystacks = [tool.name, tool.subtitle, tool.id];
+                    const haystacks = [tool.key, tool.name, tool.subtitle, tool.id];
                     if (tool.keywords) haystacks.push(...tool.keywords);
                     const score = root.bestFuzzyScore(toolQuery, haystacks);
                     if (score >= 0) scored.push({ tool, score });
@@ -1341,8 +1346,8 @@ Singleton {
                 const allSettings = SearchRegistry.getAllResults();
                 for (const res of allSettings) {
                     results.push({
-                        name: res.title + " · " + res.matchedString,
-                        subtitle: res.matchedString,
+                        name: res.title + " · " + I18nService.tr(res.matchedString),
+                        subtitle: I18nService.tr(res.matchedString),
                         id: "settings-all-" + res.pageIndex + "-" + res.matchedString,
                         icon: "settings",
                         isPlugin: true,
@@ -1359,7 +1364,7 @@ Singleton {
                 for (const res of settingsResults) {
                     results.push({
                         name: res.title,
-                        subtitle: res.matchedString,
+                        subtitle: I18nService.tr(res.matchedString),
                         id: "settings-" + res.pageIndex + "-" + res.matchedString,
                         icon: "settings",
                         isPlugin: true,
@@ -1373,7 +1378,7 @@ Singleton {
                 }
                 if (settingsResults.length === 0) {
                     results.push({
-                        name: "No settings found", subtitle: "Try a different search term", id: "settings-none", icon: "search_off", isPlugin: true, emoji: "", execute: () => {}
+                        name: I18nService.tr("No settings found"), subtitle: I18nService.tr("Try a different search term"), id: "settings-none", icon: "search_off", isPlugin: true, emoji: "", execute: () => {}
                     });
                 }
             }
@@ -1390,7 +1395,7 @@ Singleton {
             results.push(...fileResults);
             if (fileSearchProc.results.length === 0 && strippedQuery.length > 1 && fileSearchProc.found.toLowerCase() !== fileQuery) {
                  results.push({
-                    name: "Searching Files...", subtitle: "Please wait", id: "file-searching", icon: "search", isPlugin: true, emoji: "", execute: () => {}
+                    name: I18nService.tr("Searching Files..."), subtitle: I18nService.tr("Please wait"), id: "file-searching", icon: "search", isPlugin: true, emoji: "", execute: () => {}
                 });
             }
         }

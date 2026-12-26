@@ -74,19 +74,19 @@ Singleton {
                         }
                     } catch (e) {
                         console.error("[Wallhaven] Parse error:", e);
-                        root.errorMessage = "Failed to parse response";
+                        root.errorMessage = I18nService.tr("Failed to parse response");
                     }
                 } else if (xhr.status === 429) {
-                    root.errorMessage = "Too many requests. Please wait...";
+                    root.errorMessage = I18nService.tr("Too many requests. Please wait...");
                 } else {
-                    root.errorMessage = "Server error (" + xhr.status + ")";
+                    root.errorMessage = I18nService.tr("Server error (%1)").arg(xhr.status);
                 }
                 root.searchFinished();
             }
         };
         xhr.onerror = function() {
             root.loading = false;
-            root.errorMessage = "Network error. Check connection.";
+            root.errorMessage = I18nService.tr("Network error. Check connection.");
             root.searchFinished();
         };
         xhr.send();
@@ -117,9 +117,9 @@ Singleton {
                 // File exists
                 if (apply) {
                     applyWallpaper();
-                    SnackbarService.show("Already existed. Wallpaper applied!");
+                    SnackbarService.show(I18nService.tr("Wallpaper applied"));
                 } else {
-                    SnackbarService.show("Already downloaded: " + fileName);
+                    SnackbarService.show(I18nService.tr("Already downloaded: %1").arg(fileName));
                 }
                 checkProc.destroy();
             } else {
@@ -130,12 +130,12 @@ Singleton {
                 });
                 p.exited.connect((code) => {
                     if (code !== 0) {
-                        SnackbarService.show("Download failed.");
+                        SnackbarService.show(I18nService.tr("Download failed"));
                     } else if (apply) {
                         applyWallpaper();
-                        SnackbarService.show("Wallpaper applied successfully!");
+                        SnackbarService.show(I18nService.tr("Wallpaper applied"));
                     } else {
-                        SnackbarService.show("Downloaded: " + fileName, "Set as wallpaper", applyWallpaper);
+                        SnackbarService.show(I18nService.tr("Downloaded: %1").arg(fileName), I18nService.tr("Set as wallpaper"), applyWallpaper);
                     }
                     p.destroy();
                 });

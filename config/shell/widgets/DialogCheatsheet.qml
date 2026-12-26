@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../core"
+import "../services"
 import "../widgets"
 
 /**
@@ -15,7 +16,7 @@ Item {
 
     property var shortcuts: [] // Array of { key: "A", action: "Do something" }
     // Customizable header — for prefix cheatsheet etc.
-    property string titleText: "Keyboard Shortcuts"
+    property string titleText: I18nService.tr("Keyboard Shortcuts")
     property string iconName: "keyboard"
     // Layout mode: 1 = single column (legacy, default), 2 = two columns (compact, for prefixes)
     property int columns: 1
@@ -154,7 +155,7 @@ Item {
                     root.closed();
                 }
                 contentItem: StyledText {
-                    text: "Close"
+                    text: I18nService.tr("Close")
                     font.pixelSize: Appearance.font.pixelSize.small
                     font.weight: Font.DemiBold
                     color: Appearance.m3colors.m3primary

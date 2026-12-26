@@ -8,14 +8,14 @@ Singleton {
     id: root
 
     readonly property var matugenSchemes: [
-        { id: "scheme-content",     name: "Content",     colors: [] },
-        { id: "scheme-expressive",  name: "Expressive",  colors: [] },
-        { id: "scheme-fidelity",    name: "Fidelity",    colors: [] },
-        { id: "scheme-fruit-salad", name: "Fruit Salad", colors: [] },
-        { id: "scheme-monochrome",  name: "Monochrome",  colors: [] },
-        { id: "scheme-neutral",     name: "Neutral",     colors: [] },
-        { id: "scheme-rainbow",     name: "Rainbow",     colors: [] },
-        { id: "scheme-tonal-spot",  name: "Tonal Spot",  colors: [] }
+        { id: "scheme-content",     name: /*tr*/ "Content",     colors: [] },
+        { id: "scheme-expressive",  name: /*tr*/ "Expressive",  colors: [] },
+        { id: "scheme-fidelity",    name: /*tr*/ "Fidelity",    colors: [] },
+        { id: "scheme-fruit-salad", name: /*tr*/ "Fruit Salad", colors: [] },
+        { id: "scheme-monochrome",  name: /*tr*/ "Monochrome",  colors: [] },
+        { id: "scheme-neutral",     name: /*tr*/ "Neutral",     colors: [] },
+        { id: "scheme-rainbow",     name: /*tr*/ "Rainbow",     colors: [] },
+        { id: "scheme-tonal-spot",  name: /*tr*/ "Tonal Spot",  colors: [] }
     ]
 
     // Theme list, read live from the theme files themselves (the single
@@ -80,7 +80,7 @@ Singleton {
         stderr: StdioCollector {
             onStreamFinished: {
                 if (this.text.length > 50 && (this.text.includes("Failed to generate base16 color schemes") || this.text.includes("Invalid PNG signature"))) {
-                    root.sendNotification("Preview Error", "Failed to generate preview for this wallpaper.");
+                    root.sendNotification(I18nService.tr("Preview Error"), I18nService.tr("Failed to generate preview for this wallpaper."));
                 }
             }
         }

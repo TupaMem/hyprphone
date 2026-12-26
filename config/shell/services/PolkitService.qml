@@ -21,12 +21,12 @@ Singleton {
     }
 
     readonly property string cleanPrompt: {
-        if (!root.flow) return qsTr("Password");
+        if (!root.flow) return I18nService.tr("Password");
         let prompt = root.flow.inputPrompt.trim();
         if (prompt.endsWith(":")) prompt = prompt.slice(0, -1);
         
         const usePasswordChars = !root.flow.responseVisible;
-        return prompt || (usePasswordChars ? qsTr("Password") : qsTr("Input"));
+        return prompt || (usePasswordChars ? I18nService.tr("Password") : I18nService.tr("Answer"));
     }
 
     function cancel() {

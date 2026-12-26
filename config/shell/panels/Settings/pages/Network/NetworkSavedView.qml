@@ -15,7 +15,7 @@ import Quickshell
                     spacing: 24 * Appearance.effectiveScale
 
                     StyledText {
-                        text: I18nService.tr("You have ") + Network.savedConnections.length + I18nService.tr(" saved networks")
+                        text: I18nService.trn("%1 saved network", "%1 saved networks", Network.savedConnections.length)
                         font.pixelSize: Appearance.font.pixelSize.normal
                         color: Appearance.colors.colSubtext
                     }
@@ -155,7 +155,7 @@ import Quickshell
                                                 target: Network
                                                 function onPasswordRecovered(password) {
                                                     if (savedInner.expanded) {
-                                                        savedPassLabel.text = I18nService.tr("Password: ") + password;
+                                                        savedPassLabel.text = I18nService.tr("Password: %1").arg(password);
                                                     }
                                                 }
                                             }

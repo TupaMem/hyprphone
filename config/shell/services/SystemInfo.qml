@@ -113,7 +113,7 @@ Singleton {
                     }
                     if (data.memory) {
                         const totalGB = (data.memory.total || 0) / (1024 * 1024);
-                        hwData.memory = totalGB.toFixed(1) + " GB";
+                        hwData.memory = I18nService.amount(totalGB, 1, /*tr*/ "GB");
                     }
                     if (data.diskmounts) {
                         const rootDisk = data.diskmounts.find(m => m.mount === "/" || m.mountpoint === "/");

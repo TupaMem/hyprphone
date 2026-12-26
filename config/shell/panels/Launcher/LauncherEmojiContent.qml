@@ -22,16 +22,16 @@ ColumnLayout {
 
     function emojiTabIcon(category) {
         const icons = {
-            "Recent": "history",
-            "Smileys & Emotion": "mood",
-            "People & Body": "face",
-            "Animals & Nature": "pets",
-            "Food & Drink": "restaurant",
-            "Travel & Places": "explore",
-            "Activities": "sports_soccer",
-            "Objects": "lightbulb",
-            "Symbols": "tag",
-            "Flags": "flag"
+            /*tr*/ "Recent": "history",
+            /*tr*/ "Smileys & Emotion": "mood",
+            /*tr*/ "People & Body": "face",
+            /*tr*/ "Animals & Nature": "pets",
+            /*tr*/ "Food & Drink": "restaurant",
+            /*tr*/ "Travel & Places": "explore",
+            /*tr*/ "Activities": "sports_soccer",
+            /*tr*/ "Objects": "lightbulb",
+            /*tr*/ "Symbols": "tag",
+            /*tr*/ "Flags": "flag"
         };
         return icons[category] || "mood";
     }
@@ -141,7 +141,7 @@ ColumnLayout {
     function jumpToSection(label) {
         LauncherSearch.selectedEmojiCategory = label;
         root.isKeyboardNavigation = false;
-        const target = label === "Recent" ? "Recent Emoji" : label;
+        const target = label === "Recent" ? /*tr*/ "Recent Emoji" : label;
         const model = root.emojiView.model;
         for (let i = 0; i < model.length; i++) {
             if (model[i].type === "header" && model[i].label === target) {
@@ -324,7 +324,7 @@ ColumnLayout {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     visible: rowData.type === "header"
-                    text: rowData.type === "header" ? rowData.label : ""
+                    text: rowData.type === "header" ? I18nService.tr(rowData.label) : ""
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     font.weight: Font.DemiBold
                     color: Appearance.m3colors.m3primary

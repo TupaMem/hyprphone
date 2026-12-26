@@ -379,12 +379,12 @@ print(json.dumps(wallpapers))
                 root.loading = false;
                 try {
                     const data = JSON.parse(this.text);
-                    if (data.length === 0) root.errorMessage = "No wallpapers found";
+                    if (data.length === 0) root.errorMessage = I18nService.tr("No wallpapers found");
                     else { 
                         for (let item of data) root.allResults.append(item); 
                         root.updateFilteredResults();
                     }
-                } catch (e) { root.errorMessage = "Error parsing wallpaper data"; }
+                } catch (e) { root.errorMessage = I18nService.tr("Could not read the wallpaper list"); }
             }
         }
     }
@@ -433,7 +433,7 @@ print(json.dumps(wallpapers))
         applyFinishFailsafe.stop();
         
         // Notify user
-        Wallpapers.sendNotification("Live Wallpaper Error", "Failed to apply live wallpaper. Falling back to a random static wallpaper.");
+        Wallpapers.sendNotification(I18nService.tr("Live Wallpaper Error"), I18nService.tr("Failed to apply live wallpaper. Falling back to a random static wallpaper."));
         
         // Clean up
         root.stopInternal();

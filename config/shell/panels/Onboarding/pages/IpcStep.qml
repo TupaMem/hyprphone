@@ -46,30 +46,30 @@ ColumnLayout {
 
     // Curated primary IPC items list with readable names
     readonly property var allIpcItems: [
-        { name: "Toggle App Launcher", target: "launcher", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call launcher toggle" },
-        { name: "Toggle Notification Center", target: "notifications", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call notifications toggle" },
-        { name: "Toggle Quick Settings", target: "quicksettings", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call quicksettings toggle" },
-        { name: "Toggle System Monitor", target: "systemmonitor", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call systemmonitor toggle" },
-        { name: "Toggle Workspace Overview", target: "overview", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call overview toggle" },
-        { name: "Toggle Session Menu", target: "session", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call session toggle" },
-        { name: "Toggle Dashboard", target: "dashboard", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call dashboard toggle" },
-        { name: "Toggle Settings Window", target: "settings", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call settings toggle" },
-        { name: "Toggle Wallpaper Selector", target: "wallpaper", method: "toggle", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call wallpaper toggle" },
-        { name: "Select Desktop Wallpaper", target: "wallpaper", method: "openDesktop", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call wallpaper openDesktop" },
-        { name: "Select Lockscreen Wallpaper", target: "wallpaper", method: "openLock", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call wallpaper openLock" },
-        { name: "Lock Screen", target: "lock", method: "lock", category: "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call lock lock" },
+        { name: /*tr*/ "Toggle App Launcher", target: "launcher", method: "toggle", category: /*tr*/ "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call launcher toggle" },
+        { name: /*tr*/ "Toggle Notification Center", target: "notifications", method: "toggle", category: /*tr*/ "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call notifications toggle" },
+        { name: /*tr*/ "Toggle Quick Settings", target: "quicksettings", method: "toggle", category: /*tr*/ "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call quicksettings toggle" },
+        { name: /*tr*/ "Toggle System Monitor", target: "systemmonitor", method: "toggle", category: /*tr*/ "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call systemmonitor toggle" },
+        { name: /*tr*/ "Toggle Workspace Overview", target: "overview", method: "toggle", category: /*tr*/ "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call overview toggle" },
+        { name: /*tr*/ "Toggle Session Menu", target: "session", method: "toggle", category: /*tr*/ "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call session toggle" },
+        { name: /*tr*/ "Toggle Dashboard", target: "dashboard", method: "toggle", category: /*tr*/ "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call dashboard toggle" },
+        { name: /*tr*/ "Toggle Settings Window", target: "settings", method: "toggle", category: /*tr*/ "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call settings toggle" },
+        { name: /*tr*/ "Toggle Wallpaper Selector", target: "wallpaper", method: "toggle", category: /*tr*/ "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call wallpaper toggle" },
+        { name: /*tr*/ "Select Desktop Wallpaper", target: "wallpaper", method: "openDesktop", category: /*tr*/ "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call wallpaper openDesktop" },
+        { name: /*tr*/ "Select Lockscreen Wallpaper", target: "wallpaper", method: "openLock", category: /*tr*/ "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call wallpaper openLock" },
+        { name: /*tr*/ "Lock Screen", target: "lock", method: "lock", category: /*tr*/ "Sidebar & Panels", cmd: "quickshell -c nandoroid ipc call lock lock" },
 
-        { name: "Take Region Screenshot", target: "region", method: "screenshot", category: "Region Tools", cmd: "quickshell -c nandoroid ipc call region screenshot" },
-        { name: "Google Lens Region Search", target: "region", method: "search", category: "Region Tools", cmd: "quickshell -c nandoroid ipc call region search" },
-        { name: "OCR Screen Text", target: "region", method: "ocr", category: "Region Tools", cmd: "quickshell -c nandoroid ipc call region ocr" },
-        { name: "Scan Region QR Code", target: "region", method: "qrcode", category: "Region Tools", cmd: "quickshell -c nandoroid ipc call region qrcode" },
-        { name: "Record Selected Region", target: "region", method: "record", category: "Region Tools", cmd: "quickshell -c nandoroid ipc call region record" },
-        { name: "Record Region + Audio", target: "region", method: "recordWithSound", category: "Region Tools", cmd: "quickshell -c nandoroid ipc call region recordWithSound" },
-        { name: "Record Fullscreen + Audio", target: "region", method: "recordFullscreenWithSound", category: "Region Tools", cmd: "quickshell -c nandoroid ipc call region recordFullscreenWithSound" },
+        { name: /*tr*/ "Take Region Screenshot", target: "region", method: "screenshot", category: /*tr*/ "Region Tools", cmd: "quickshell -c nandoroid ipc call region screenshot" },
+        { name: /*tr*/ "Google Lens Region Search", target: "region", method: "search", category: /*tr*/ "Region Tools", cmd: "quickshell -c nandoroid ipc call region search" },
+        { name: /*tr*/ "OCR Screen Text", target: "region", method: "ocr", category: /*tr*/ "Region Tools", cmd: "quickshell -c nandoroid ipc call region ocr" },
+        { name: /*tr*/ "Scan Region QR Code", target: "region", method: "qrcode", category: /*tr*/ "Region Tools", cmd: "quickshell -c nandoroid ipc call region qrcode" },
+        { name: /*tr*/ "Record Selected Region", target: "region", method: "record", category: /*tr*/ "Region Tools", cmd: "quickshell -c nandoroid ipc call region record" },
+        { name: /*tr*/ "Record Region + Audio", target: "region", method: "recordWithSound", category: /*tr*/ "Region Tools", cmd: "quickshell -c nandoroid ipc call region recordWithSound" },
+        { name: /*tr*/ "Record Fullscreen + Audio", target: "region", method: "recordFullscreenWithSound", category: /*tr*/ "Region Tools", cmd: "quickshell -c nandoroid ipc call region recordFullscreenWithSound" },
 
-        { name: "Increase Display Brightness", target: "brightness", method: "increase", category: "Media & System", cmd: "quickshell -c nandoroid ipc call brightness increase" },
-        { name: "Decrease Display Brightness", target: "brightness", method: "decrease", category: "Media & System", cmd: "quickshell -c nandoroid ipc call brightness decrease" },
-        { name: "Select Wallpaper Accent Color", target: "wallpaper", method: "pickAccent", category: "Media & System", cmd: "quickshell -c nandoroid ipc call wallpaper pickAccent" }
+        { name: /*tr*/ "Increase Display Brightness", target: "brightness", method: "increase", category: /*tr*/ "Media & System", cmd: "quickshell -c nandoroid ipc call brightness increase" },
+        { name: /*tr*/ "Decrease Display Brightness", target: "brightness", method: "decrease", category: /*tr*/ "Media & System", cmd: "quickshell -c nandoroid ipc call brightness decrease" },
+        { name: /*tr*/ "Select Wallpaper Accent Color", target: "wallpaper", method: "pickAccent", category: /*tr*/ "Media & System", cmd: "quickshell -c nandoroid ipc call wallpaper pickAccent" }
     ]
 
     readonly property var filteredIpcItems: {
@@ -125,7 +125,7 @@ ColumnLayout {
             Layout.preferredHeight: 36 * Appearance.effectiveScale
 
             Repeater {
-                model: ["All", "Sidebar & Panels", "Region Tools", "Media & System"]
+                model: /*tr*/ ["All", "Sidebar & Panels", "Region Tools", "Media & System"]
                 delegate: SegmentedButton {
                     required property string modelData
                     isHighlighted: root.activeCategory === modelData

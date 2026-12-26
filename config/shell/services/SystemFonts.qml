@@ -9,8 +9,12 @@ import "../core"
 Singleton {
     id: root
 
-    property var all: ["Default"]
-    property var mono: ["Default"]
+    // The first line of the lists; saved as ""
+    readonly property string byDefault: I18nService.tr("Default")
+    property var _all: []
+    property var _mono: []
+    readonly property var all: [root.byDefault].concat(root._all)
+    readonly property var mono: [root.byDefault].concat(root._mono)
 
     // Symbol/icon/emoji font families to hide from the font selectors
     property var excludedFonts: [
@@ -51,10 +55,10 @@ Singleton {
             try {
                 const data = JSON.parse(text());
                 if (data.all && Array.isArray(data.all)) {
-                    root.all = ["Default"].concat(root.filterFonts(data.all));
+                    root._all = root.filterFonts(data.all);
                 }
                 if (data.mono && Array.isArray(data.mono)) {
-                    root.mono = ["Default"].concat(root.filterFonts(data.mono));
+                    root._mono = root.filterFonts(data.mono);
                 }
             } catch (e) {
                 console.error("[SystemFonts] Error parsing fonts.json:", e);

@@ -67,11 +67,11 @@ ColumnLayout {
         let label = "";
         let tooltip = "";
         if (isConflict) {
-            label = " (Hidden)";
-            tooltip = "Active Window is automatically hidden in Centered mode when System Monitor is on the same side.";
+            label = " (" + I18nService.tr("Hidden") + ")";
+            tooltip = I18nService.tr("Active Window is automatically hidden in Centered mode when System Monitor is on the same side.");
         } else if (isOverflow) {
-            label = " (Exceeds Limit)";
-            tooltip = "This module will not display because it exceeds the capacity limit for Centered mode.";
+            label = " (" + I18nService.tr("Exceeds Limit") + ")";
+            tooltip = I18nService.tr("This module will not display because it exceeds the capacity limit for Centered mode.");
         }
 
         return { isConflict: isConflict, isOverflow: isOverflow, labelSuffix: label, tooltipText: tooltip };

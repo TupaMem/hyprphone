@@ -200,15 +200,15 @@ Singleton {
                         root.applyUser(d)
                         root.errorMessage = ""
                     } else {
-                        root.errorMessage = d.message || "User not found"
+                        root.errorMessage = d.message || I18nService.tr("User not found")
                     }
                 } catch (e) {
-                    root.errorMessage = "Parse error"
+                    root.errorMessage = I18nService.tr("Parse error")
                 }
             } else if (code === 22) {
                 root.setHttpError()
             } else {
-                root.errorMessage = "No network"
+                root.errorMessage = I18nService.tr("No network")
             }
         }
     }
@@ -258,15 +258,15 @@ Singleton {
                             }
                         }
                     } else {
-                        root.errorMessage = arr.message || "Parse error"
+                        root.errorMessage = arr.message || I18nService.tr("Parse error")
                     }
                 } catch (e) {
-                    root.errorMessage = "Parse error"
+                    root.errorMessage = I18nService.tr("Parse error")
                 }
             } else if (code === 22) {
                 root.setHttpError()
             } else {
-                root.errorMessage = "No network"
+                root.errorMessage = I18nService.tr("No network")
             }
         }
     }
@@ -305,7 +305,7 @@ Singleton {
                     }
                     var u = data.data && data.data.user
                     if (!u) {
-                        root.errorMessage = "User not found"
+                        root.errorMessage = I18nService.tr("User not found")
                         root.clearHeatmap()
                         return
                     }
@@ -325,13 +325,13 @@ Singleton {
                     root.buildContributionGrid()
                     root.errorMessage = ""
                 } catch (e) {
-                    root.errorMessage = "Parse error"
+                    root.errorMessage = I18nService.tr("Parse error")
                 }
             } else if (code === 22) {
                 root.setHttpError()
                 root.clearHeatmap()
             } else {
-                root.errorMessage = "No network"
+                root.errorMessage = I18nService.tr("No network")
                 root.clearHeatmap()
             }
         }
@@ -409,7 +409,7 @@ Singleton {
             root.totalStars = 0
             root.totalForks = 0
             root.clearHeatmap()
-            root.errorMessage = "No username"
+            root.errorMessage = I18nService.tr("No username")
             root.loading = false
             return
         }

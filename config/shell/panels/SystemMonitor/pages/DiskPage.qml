@@ -51,7 +51,7 @@ Item {
                     ColumnLayout {
                         StyledText { text: I18nService.tr("Total Throughput"); font.pixelSize: Appearance.font.pixelSize.small; color: Appearance.m3colors.m3onSurfaceVariant }
                         StyledText { 
-                            text: ((SystemData.diskReadRate + SystemData.diskWriteRate) / (1024 * 1024)).toFixed(2) + " MB/s"
+                            text: I18nService.amount((SystemData.diskReadRate + SystemData.diskWriteRate) / (1024 * 1024), 2, /*tr*/ "MB/s")
                             font.pixelSize: Appearance.font.pixelSize.huge
                             font.family: Appearance.font.family.numbers
                             font.weight: Font.DemiBold
@@ -74,7 +74,7 @@ Item {
                         spacing: 2 * Appearance.effectiveScale
                         StyledText { text: I18nService.tr("READ"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.Medium; color: Appearance.colors.colSubtext }
                         StyledText { 
-                            text: (SystemData.diskReadRate / (1024 * 1024)).toFixed(2) + " MB/s"
+                            text: I18nService.amount(SystemData.diskReadRate / (1024 * 1024), 2, /*tr*/ "MB/s")
                             font.family: Appearance.font.family.numbers
                             font.pixelSize: Appearance.font.pixelSize.small
                             font.weight: Font.Medium
@@ -88,7 +88,7 @@ Item {
                         spacing: 2 * Appearance.effectiveScale
                         StyledText { text: I18nService.tr("WRITE"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.Medium; color: Appearance.colors.colSubtext }
                         StyledText { 
-                            text: (SystemData.diskWriteRate / (1024 * 1024)).toFixed(2) + " MB/s"
+                            text: I18nService.amount(SystemData.diskWriteRate / (1024 * 1024), 2, /*tr*/ "MB/s")
                             font.family: Appearance.font.family.numbers
                             font.pixelSize: Appearance.font.pixelSize.small
                             font.weight: Font.Medium
@@ -180,7 +180,7 @@ Item {
                         }
                         Item { Layout.fillWidth: true }
                         StyledText {
-                            text: (used / (1024*1024*1024)).toFixed(1) + " GB / " + (total / (1024*1024*1024)).toFixed(1) + " GB"
+                            text: I18nService.amount(used / (1024*1024*1024), 1, /*tr*/ "GB") + " / " + I18nService.amount(total / (1024*1024*1024), 1, /*tr*/ "GB")
                             font.family: Appearance.font.family.numbers
                             font.pixelSize: Appearance.font.pixelSize.smaller
                             color: Appearance.colors.colSubtext

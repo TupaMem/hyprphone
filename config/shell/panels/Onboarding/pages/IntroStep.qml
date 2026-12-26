@@ -118,7 +118,7 @@ Item {
                     color: Appearance.colors.colSubtext
                 }
                 StyledText {
-                    text: "Use ← / → to navigate, Enter to continue, Esc to close"
+                    text: I18nService.tr("Use ← / → to navigate, Enter to continue, Esc to close")
                     font.pixelSize: Math.round(11 * Appearance.effectiveScale)
                     color: Appearance.colors.colSubtext
                 }

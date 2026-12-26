@@ -6,11 +6,11 @@ OsdToggleIndicator {
 
     property string layout: HyprlandData.activeWorkspace?.tiledLayout || "dwindle"
 
-    name: "Window Layout"
+    name: I18nService.tr("Window Layout")
     statusText: {
-        if (layout === "dwindle") return "Dwindle";
-        if (layout === "master") return "Master";
-        if (layout === "scrolling") return "Scrolling";
+        if (layout === "dwindle") return I18nService.tr("Dwindle");
+        if (layout === "master") return I18nService.tr("Master");
+        if (layout === "scrolling") return I18nService.tr("Scrolling");
         return layout.charAt(0).toUpperCase() + layout.slice(1);
     }
     icon: {

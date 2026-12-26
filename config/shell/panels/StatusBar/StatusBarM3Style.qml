@@ -93,8 +93,8 @@ Item {
         function formatSpeed(bytes) {
             const k = 1024;
             const mt = 1024 * 1024;
-            if (bytes >= mt) return (bytes / mt).toFixed(1) + " MB/s";
-            return (bytes / k).toFixed(1) + " KB/s";
+            if (bytes >= mt) return I18nService.amount(bytes / mt, 1, /*tr*/ "MB/s");
+            return I18nService.amount(bytes / k, 1, /*tr*/ "KB/s");
         }
 
         RowLayout {

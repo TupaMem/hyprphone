@@ -96,8 +96,8 @@ Item {
                 }
                 StyledText {
                     text: root.searchQuery.trim() !== "" 
-                        ? root.filteredProcesses.length + " " + I18nService.tr("of") + " " + (SystemData.processCount > 0 ? SystemData.processCount : root.filteredProcesses.length) + " " + I18nService.tr("processes")
-                        : (SystemData.processCount > 0 ? SystemData.processCount : root.filteredProcesses.length) + " " + I18nService.tr("running processes")
+                        ? I18nService.tr("%1 of %2 processes").arg(root.filteredProcesses.length).arg(SystemData.processCount > 0 ? SystemData.processCount : root.filteredProcesses.length)
+                        : I18nService.trn("%1 process running", "%1 processes running", SystemData.processCount > 0 ? SystemData.processCount : root.filteredProcesses.length)
                     font.pixelSize: Appearance.font.pixelSize.normal
                     color: Appearance.colors.colSubtext
                 }
@@ -294,7 +294,7 @@ Item {
                     // Memory Column (width synced with sort header 128)
                     StyledText {
                         readonly property real memMB: modelData.memoryKB / 1024
-                        text: memMB >= 1024 ? (memMB / 1024).toFixed(2) + " GB" : memMB.toFixed(1) + " MB"
+                        text: memMB >= 1024 ? I18nService.amount(memMB / 1024, 2, /*tr*/ "GB") : I18nService.amount(memMB, 1, /*tr*/ "MB")
                         font.family: Appearance.font.family.numbers
                         Layout.preferredWidth: (PhoneConfig.enabled ? 80 : 128) * Appearance.effectiveScale
                         horizontalAlignment: Text.AlignRight

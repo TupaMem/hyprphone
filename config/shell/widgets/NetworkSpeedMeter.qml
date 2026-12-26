@@ -22,13 +22,13 @@ ColumnLayout {
         const mt = 1024 * 1024;
         
         if (root.currentUnit === "MB") {
-            return (bytes / mt).toFixed(1) + " MB/s";
+            return I18nService.amount(bytes / mt, 1, /*tr*/ "MB/s");
         } else if (root.currentUnit === "KB") {
-            if (bytes >= mt) return (bytes / mt).toFixed(1) + " MB/s";
-            return (bytes / k).toFixed(1) + " KB/s";
+            if (bytes >= mt) return I18nService.amount(bytes / mt, 1, /*tr*/ "MB/s");
+            return I18nService.amount(bytes / k, 1, /*tr*/ "KB/s");
         } else {
-            if (bytes >= mt) return (bytes / mt).toFixed(1) + " MB/s";
-            if (bytes >= k) return (bytes / k).toFixed(1) + " KB/s";
+            if (bytes >= mt) return I18nService.amount(bytes / mt, 1, /*tr*/ "MB/s");
+            if (bytes >= k) return I18nService.amount(bytes / k, 1, /*tr*/ "KB/s");
             return Math.floor(bytes) + " B/s";
         }
     }

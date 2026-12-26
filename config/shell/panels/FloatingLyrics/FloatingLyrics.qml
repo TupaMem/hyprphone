@@ -102,7 +102,7 @@ PanelWindow {
                         horizontalAlignment: Text.AlignHCenter
                         text: {
                             let raw = Config.options.appearance.lyrics.lyricsUseRomaji ? modelData.romajiText : modelData.originalText;
-                            const statusKeys = ["No lyrics found", "No track playing", "Preparing lyrics..."];
+                            const statusKeys = /*tr*/ ["No lyrics found", "No track playing", "Preparing lyrics..."];
                             if (statusKeys.includes(raw)) return I18nService.tr(raw);
                             return raw;
                         }

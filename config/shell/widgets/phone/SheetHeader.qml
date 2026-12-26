@@ -15,18 +15,18 @@ RowLayout {
 
     function duration(seconds) {
         const h = Math.floor(seconds / 3600), m = Math.round(seconds % 3600 / 60);
-        return h > 0 ? `${h} ${I18nService.tr("h")} ${m} ${I18nService.tr("min")}` : `${m} ${I18nService.tr("min")}`;
+        return (h > 0 ? I18nService.tr("%1 h").arg(h) + " " : "") + I18nService.tr("%1 min").arg(m);
     }
     readonly property string batteryText: {
         const percent = Battery.percentageText;
         if (Battery.isCharging)
-            return Battery.timeToFull > 0 ? `${percent}, ${I18nService.tr("full in")} ${duration(Battery.timeToFull)}` : `${percent}, ${I18nService.tr("charging")}`;
-        return Battery.timeToEmpty > 0 ? `${percent}, ${duration(Battery.timeToEmpty)} ${I18nService.tr("left")}` : percent;
+            return Battery.timeToFull > 0 ? I18nService.tr("%1, full in %2").arg(percent).arg(duration(Battery.timeToFull)) : I18nService.tr("%1, charging").arg(percent);
+        return Battery.timeToEmpty > 0 ? I18nService.tr("%1, %2 left").arg(percent).arg(duration(Battery.timeToEmpty)) : percent;
     }
 
     StyledText {
         Layout.fillWidth: true
-        text: Qt.locale(I18nService.languageCode).toString(DateTime.clock.date, "dddd, d MMMM")
+        text: I18nService.dateLine(DateTime.clock.date, "dddd, d MMMM")
         font.pixelSize: root.dateSize
         font.weight: Font.Medium
         color: Appearance.colors.colOnLayer0

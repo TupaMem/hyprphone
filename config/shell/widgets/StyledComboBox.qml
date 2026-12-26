@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import "../core"
+import "../services"
 import "../core/functions" as Functions
 import "."
 
@@ -18,7 +19,7 @@ Item {
     id: root
     property string text: ""
     property var model: []
-    property string placeholder: "Select or type..."
+    property string placeholder: I18nService.tr("Select or type...")
     property bool searchable: true
     property bool isOpened: false
     property bool isFiltering: false // Only filter when user starts typing
@@ -411,7 +412,7 @@ Item {
             Qt.callLater(() => {
                 let idx = -1;
                 for (let i = 0; i < filteredModel.length; i++) {
-                    let val = root.text === "" ? "Default" : root.text;
+                    let val = root.text === "" ? I18nService.tr("Default") : root.text;
                     if (filteredModel[i] === val || filteredModel[i] === root.text) {
                         idx = i;
                         break;

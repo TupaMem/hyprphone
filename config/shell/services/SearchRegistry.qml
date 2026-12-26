@@ -15,20 +15,32 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../core"
+import "../core/functions/launcherSearch.js" as Rules
 import "."
 
 Item {
     id: root
 
     property string currentSearch: ""
-    property var sections: []
+    // Read from the pages of Settings, in English; `sections` adds how it is said on the screen
+    property var indexed: []
+    property var _found: []
+    readonly property var sections: root.indexed.map(s => {
+        const tokens = new Set();
+        for (const word of [s.canonical, ...s.aliases, ...s.contentStrings])
+            for (const said of [word, I18nService.tr(word)]) root.tokenize(said).forEach(t => tokens.add(t));
+        return {
+            pageIndex: s.pageIndex, canonical: s.canonical, aliases: s.aliases.concat(Rules.wordsFor(s.canonical)), tokens: Array.from(tokens),
+            translatedTitle: I18nService.tr(s.title), translatedCanonical: I18nService.tr(s.canonical)
+        };
+    })
     property bool isIndexing: pageFile.currentIndex < pageFile.files.length && pageFile.files.length > 0
     // Requested jump from the launcher: { pageIndex, query }.
     // Settings.qml consumes it to switch pages and trigger the SearchHandler highlight.
     property var pendingJump: null
 
     function startIndexing() {
-        sections = []
+        root._found = [];
         const files = [];
         SettingsPages.list.forEach((page, i) => page.files.forEach(f => files.push({ file: SettingsPages.dir + f, pageIndex: i })));
         pageFile.startIndex(files);
@@ -59,15 +71,15 @@ Item {
                 root.indexQmlFile(content, files[currentIndex].pageIndex);
             }
             currentIndex++
-            if (currentIndex < files.length) {
-                Qt.callLater(() => loadNext())
-            }
+            if (currentIndex < files.length) Qt.callLater(() => loadNext());
+            else root.indexed = root._found;
         }
         
         onLoadFailed: (error) => {
             console.error("[SearchRegistry] Failed to load file:", path, "Error:", error);
             currentIndex++;
             if (currentIndex < files.length) Qt.callLater(() => loadNext());
+            else root.indexed = root._found;
         }
     }
 
@@ -91,7 +103,7 @@ Item {
         }
 
         // 3. Find all searchable strings
-        let propRegex = /(?:title|text|buttonText|placeholderText|mainText|label|name|description|hint|headerText)\s*:\s*(?:(?:I18nService\.tr|qsTr|qsTranslate)\s*\(\s*)?["']([^"']+)["']/g
+        let propRegex = /(?:title|text|buttonText|placeholderText|mainText|label|name|description|hint|headerText)\s*:\s*(?:I18nService\.tr\s*\(\s*|\/\*tr\*\/\s*)?["']([^"']+)["']/g
         let propMatch
         let allStrings = []
         while ((propMatch = propRegex.exec(qmlText)) !== null) {
@@ -115,27 +127,11 @@ Item {
         return SettingsPages.list[index]?.canonical ?? "Unknown";
     }
 
-    function registerSection(data) {
-        let tokens = new Set()
-        
-        // Add canonical, aliases, and content to tokens
-        tokenize(data.canonical).forEach(t => tokens.add(t))
-        data.aliases.forEach(a => tokenize(a).forEach(t => tokens.add(t)))
-        
-        // contentStrings help finding the portal even if user doesn't type canonical name
-        data.contentStrings.forEach(s => tokenize(s).forEach(t => tokens.add(t)))
-        
-        data.tokens = Array.from(tokens)
-        data.translatedTitle = qsTr(data.title)
-        
-        let newSections = sections.slice()
-        newSections.push(data)
-        sections = newSections
-    }
+    function registerSection(data) { root._found.push(data); }
 
     function tokenize(text) {
         if (!text) return []
-        return text.toLowerCase().split(/[^a-z0-9_]+/).filter(t => t.length >= 2)
+        return Rules.plain(text).split(/[^a-z0-9_\u0400-\u04ff]+/).filter(t => t.length >= 2)
     }
 
     function levenshtein(a, b) {
@@ -155,7 +151,7 @@ Item {
 
     function getResultsRanked(query) {
         if (!query || query.trim() === "") return []
-        query = query.toLowerCase().trim()
+        query = Rules.plain(query)
         let queryTokens = tokenize(query)
         
         let results = []
@@ -163,13 +159,14 @@ Item {
             let score = 0
             
             // Priority 1: Canonical match
-            if (section.canonical.toLowerCase() === query) score += 10000
-            else if (section.canonical.toLowerCase().includes(query)) score += 5000
+            const names = [Rules.plain(section.canonical), Rules.plain(section.translatedCanonical)]
+            if (names.includes(query)) score += 10000
+            else if (names.some(n => n.includes(query))) score += 5000
             
             // Priority 2: Alias match
             section.aliases.forEach(a => {
-                if (a.toLowerCase() === query) score += 8000
-                else if (a.toLowerCase().includes(query)) score += 4000
+                if (Rules.plain(a) === query) score += 8000
+                else if (Rules.plain(a).includes(query)) score += 4000
             })
             
             // Priority 3: Token match

@@ -179,7 +179,7 @@ Item {
                 appIcon: Notifications.activePopup?.appIcon || (islandStateOverride !== "" ? "chat" : "")
                 appName: Notifications.activePopup?.appName || ""
                 image: Notifications.activePopup?.image || ""
-                summary: Notifications.activePopup?.summary || (islandStateOverride !== "" ? "New Message" : "")
+                summary: Notifications.activePopup?.summary || (islandStateOverride !== "" ? I18nService.tr("New Message") : "")
                 urgency: Notifications.activePopup?.urgency || "normal"
                 color: "transparent"
             }
@@ -251,7 +251,7 @@ Item {
                 }
             }
             StyledText {
-                id: mediaArtistLabel; text: I18nService.tr(MprisController.trackArtist || "Unknown Artist")
+                id: mediaArtistLabel; text: MprisController.trackArtist || I18nService.tr("Unknown Artist")
                 visible: islandState === "media"; opacity: parent.parent.width > (30 * Appearance.effectiveScale) ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: 200 } }
                 font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.Medium; color: Appearance.colors.colNotchText
@@ -297,7 +297,7 @@ Item {
 
         StyledText {
             id: notifSummaryLabel; anchors.centerIn: parent
-            text: Notifications.activePopup?.summary || (islandStateOverride !== "" ? I18nService.tr("New Message") : "")
+            text: Notifications.activePopup?.summary || (islandStateOverride !== "" ? I18nService.tr(I18nService.tr("New Message")) : "")
             visible: islandState === "notification"
             opacity: parent.width > (20 * Appearance.effectiveScale) ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 200 } }

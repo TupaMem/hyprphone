@@ -103,7 +103,7 @@ Scope {
 
                         StyledText {
                             Layout.alignment: Qt.AlignVCenter
-                            text: "NAnDoroid Setup"
+                            text: I18nService.tr("NAnDoroid Setup")
                             font.pixelSize: Appearance.font.pixelSize.large
                             font.family: Appearance.font.family.title
                             font.weight: Font.DemiBold

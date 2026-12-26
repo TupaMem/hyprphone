@@ -24,7 +24,7 @@ Item {
 
     // Alarm days are stored Mon-based (0=Mon..6=Sun); chips follow the same
     // firstDayOfWeek config as the dashboard calendar
-    readonly property var dayNames: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    readonly property var dayNames: /*tr*/ ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     readonly property var dayLetters: root.dayNames.map(d => I18nService.tr(d).charAt(0))
     readonly property int weekStartMon: {
         const fdow = (Config.ready && Config.options.time && Config.options.time.firstDayOfWeek !== undefined) ? Config.options.time.firstDayOfWeek : 1;
@@ -86,7 +86,7 @@ Item {
         if (sameDay(date, now)) return I18nService.tr("Today");
         const tom = new Date(now); tom.setDate(tom.getDate() + 1);
         if (sameDay(date, tom)) return I18nService.tr("Tomorrow");
-        return I18nService.tr(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][date.getDay()]);
+        return I18nService.date(date, "ddd");
     }
 
     // Dismiss: skip the next occurrence (repeating) or disable (one-shot),
@@ -102,7 +102,7 @@ Item {
         }
         const when = nr !== null ? root.dayLabelFor(nr) + ", " + root.formatAlarmTime(Qt.formatTime(nr, "HH:mm")) : "";
         SnackbarService.show(
-            I18nService.tr("Alarm dismissed for") + " " + when,
+            I18nService.tr("Alarm dismissed for %1").arg(when),
             I18nService.tr("Undo"),
             () => AlarmService.updateAlarm(alarm.id, prev),
             SnackbarService.undoDuration
@@ -313,10 +313,10 @@ Item {
 
                 Repeater {
                     model: [
-                        { key: "once", labelKey: "Once" },
-                        { key: "weekdays", labelKey: "Weekdays" },
-                        { key: "weekend", labelKey: "Weekend" },
-                        { key: "everyday", labelKey: "Every day" }
+                        { key: "once", labelKey: /*tr*/ "Once" },
+                        { key: "weekdays", labelKey: /*tr*/ "Weekdays" },
+                        { key: "weekend", labelKey: /*tr*/ "Weekend" },
+                        { key: "everyday", labelKey: /*tr*/ "Every day" }
                     ]
 
                     delegate: RippleButton {

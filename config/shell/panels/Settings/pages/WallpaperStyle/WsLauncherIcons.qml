@@ -26,7 +26,7 @@ ColumnLayout {
                 spacing: 16 * Appearance.effectiveScale
                 
                 property bool showAllShapes: false
-                readonly property var allShapes: ["None", "Square", "Circle", "Diamond", "Pill", "Clover4Leaf", "Burst", "Heart", "Flower", "Arch", "Fan", "Gem", "Sunny", "VerySunny", "Slanted", "Arrow", "SemiCircle", "Oval", "ClamShell", "Pentagon", "Ghostish", "Clover8Leaf", "SoftBurst", "Boom", "SoftBoom", "Puffy", "PuffyDiamond", "Bun", "Cookie4Sided", "Cookie6Sided", "Cookie7Sided", "Cookie9Sided", "Cookie12Sided", "PixelCircle", "PixelTriangle", "Triangle"]
+                readonly property var allShapes: /*tr*/ ["None", "Square", "Circle", "Diamond", "Pill", "Clover4Leaf", "Burst", "Heart", "Flower", "Arch", "Fan", "Gem", "Sunny", "VerySunny", "Slanted", "Arrow", "SemiCircle", "Oval", "ClamShell", "Pentagon", "Ghostish", "Clover8Leaf", "SoftBurst", "Boom", "SoftBoom", "Puffy", "PuffyDiamond", "Bun", "Cookie4Sided", "Cookie6Sided", "Cookie7Sided", "Cookie9Sided", "Cookie12Sided", "PixelCircle", "PixelTriangle", "Triangle"]
     
                 RowLayout {
                     spacing: 12 * Appearance.effectiveScale
@@ -96,7 +96,7 @@ ColumnLayout {
                                 }
                                 StyledText {
                                     Layout.alignment: Qt.AlignHCenter
-                                    text: modelData
+                                    text: I18nService.tr(modelData)
                                     font.pixelSize: Appearance.font.pixelSize.smallest
                                     font.weight: shapeBtn.isSelected ? Font.DemiBold : Font.Normal
                                     color: shapeBtn.isSelected ? Appearance.colors.colNotchText : Appearance.m3colors.m3onSurface

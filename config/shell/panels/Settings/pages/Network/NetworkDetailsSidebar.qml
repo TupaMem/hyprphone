@@ -30,7 +30,7 @@ Rectangle {
         if (mhz >= 5900) return "6 GHz";
         if (mhz >= 4900) return "5 GHz";
         if (mhz >= 2400) return "2.4 GHz";
-        if (mhz > 0) return (mhz / 1000).toFixed(1) + " GHz";
+        if (mhz > 0) return I18nService.amount(mhz / 1000, 1, /*tr*/ "GHz");
         return I18nService.tr("Unknown");
     }
 
@@ -336,7 +336,7 @@ Rectangle {
                     Layout.topMargin: 8 * Appearance.effectiveScale
                     visible: sharedPassword.length > 0
                     horizontalAlignment: Text.AlignHCenter
-                    text: I18nService.tr("Password: ") + sharedPassword
+                    text: I18nService.tr("Password: %1").arg(sharedPassword)
                     font.pixelSize: Appearance.font.pixelSize.small
                     font.weight: Font.DemiBold
                     color: Appearance.colors.colPrimary

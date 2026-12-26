@@ -21,7 +21,7 @@ import Quickshell.Hyprland
  * 3. Assign the config: `configObject: Config.ready ? Config.options.appearance.yourWidget : null`
  * 4. Pass the right-click menu: 
  *      onRequestContextMenu: (reqX, reqY) => {
- *          desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.yourWidget, "Title", "Search Keyword");
+ *          desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.yourWidget, /*tr*/ "Title", "Search Keyword");
  *      }
  * 5. Add your visual component inside the wrapper! (No MouseArea needed inside your component).
  */
@@ -380,7 +380,7 @@ Variants {
                 }
 
                 onRequestContextMenu: (reqX, reqY) => {
-                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.clock, "Clock", "Clock Style");
+                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.clock, /*tr*/ "Clock", "Clock Style");
                 }
 
                 // Read config directly — avoid circular dep (nandoClockItem.visible depends on clockWrapper.visible)
@@ -431,7 +431,7 @@ Variants {
                 }
 
                 onRequestContextMenu: (reqX, reqY) => {
-                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.atAGlance, "At a Glance", "At a Glance");
+                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.atAGlance, /*tr*/ "At a Glance", "At a Glance");
                 }
 
                 AtAGlance {
@@ -463,7 +463,7 @@ Variants {
                 }
 
                 onRequestContextMenu: (reqX, reqY) => {
-                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.mediaWidget, "Media Player", "Media Player");
+                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.mediaWidget, /*tr*/ "Media Player", "Media Player");
                 }
 
                 DesktopMediaWidget {
@@ -494,7 +494,7 @@ Variants {
                 }
 
                 onRequestContextMenu: (reqX, reqY) => {
-                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.systemMonitor, "System Monitor", "System Monitor");
+                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.systemMonitor, /*tr*/ "System Monitor", "System Monitor");
                 }
 
                  DesktopSystemMonitorWidget {
@@ -528,7 +528,7 @@ Variants {
                 }
 
                 onRequestContextMenu: (reqX, reqY) => {
-                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.weatherWidget, "Weather", "Weather");
+                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.weatherWidget, /*tr*/ "Weather", "Weather");
                 }
 
                 DesktopWeatherWidget {
@@ -560,7 +560,7 @@ Variants {
                 }
 
                 onRequestContextMenu: (reqX, reqY) => {
-                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.currencyWidget, "Currency", "Currency");
+                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.currencyWidget, /*tr*/ "Currency", "Currency");
                 }
 
                 DesktopCurrencyWidget {
@@ -592,7 +592,7 @@ Variants {
                 }
 
                 onRequestContextMenu: (reqX, reqY) => {
-                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.githubWidget, "GitHub", "GitHub");
+                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.githubWidget, /*tr*/ "GitHub", "GitHub");
                 }
 
                 DesktopGithubWidget {
@@ -622,7 +622,7 @@ Variants {
             }
 
             let widgetConfig = null;
-            let widgetTitle = "";
+            let widgetTitle = /*tr*/ "";
             let widgetKeyword = "";
 
             // Check if clock is clicked
@@ -630,7 +630,7 @@ Variants {
                 x >= clockWrapper.x && x <= clockWrapper.x + clockWrapper.width &&
                 y >= clockWrapper.y && y <= clockWrapper.y + clockWrapper.height) {
                 widgetConfig = Config.options.appearance.clock;
-                widgetTitle = "Clock";
+                widgetTitle = /*tr*/ "Clock";
                 widgetKeyword = "Clock Style";
             }
             // Check if at a glance is clicked
@@ -638,7 +638,7 @@ Variants {
                      x >= atAGlanceWrapper.x && x <= atAGlanceWrapper.x + atAGlanceWrapper.width &&
                      y >= atAGlanceWrapper.y && y <= atAGlanceWrapper.y + atAGlanceWrapper.height) {
                 widgetConfig = Config.options.appearance.atAGlance;
-                widgetTitle = "At a Glance";
+                widgetTitle = /*tr*/ "At a Glance";
                 widgetKeyword = "At a Glance";
             }
             // Check if media widget is clicked
@@ -646,7 +646,7 @@ Variants {
                      x >= mediaWidgetWrapper.x && x <= mediaWidgetWrapper.x + mediaWidgetWrapper.width &&
                      y >= mediaWidgetWrapper.y && y <= mediaWidgetWrapper.y + mediaWidgetWrapper.height) {
                 widgetConfig = Config.options.appearance.mediaWidget;
-                widgetTitle = "Media Player";
+                widgetTitle = /*tr*/ "Media Player";
                 widgetKeyword = "Media Player";
             }
             // Check if system monitor widget is clicked
@@ -654,7 +654,7 @@ Variants {
                      x >= systemMonitorWrapper.x && x <= systemMonitorWrapper.x + systemMonitorWrapper.width &&
                      y >= systemMonitorWrapper.y && y <= systemMonitorWrapper.y + systemMonitorWrapper.height) {
                 widgetConfig = Config.options.appearance.systemMonitor;
-                widgetTitle = "System Monitor";
+                widgetTitle = /*tr*/ "System Monitor";
                 widgetKeyword = "System Monitor";
             }
             // Check if weather widget is clicked
@@ -662,7 +662,7 @@ Variants {
                      x >= weatherWidgetWrapper.x && x <= weatherWidgetWrapper.x + weatherWidgetWrapper.width &&
                      y >= weatherWidgetWrapper.y && y <= weatherWidgetWrapper.y + weatherWidgetWrapper.height) {
                 widgetConfig = Config.options.appearance.weatherWidget;
-                widgetTitle = "Weather";
+                widgetTitle = /*tr*/ "Weather";
                 widgetKeyword = "Weather";
             }
             // Check if github widget is clicked
@@ -670,7 +670,7 @@ Variants {
                      x >= githubWidgetWrapper.x && x <= githubWidgetWrapper.x + githubWidgetWrapper.width &&
                      y >= githubWidgetWrapper.y && y <= githubWidgetWrapper.y + githubWidgetWrapper.height) {
                 widgetConfig = Config.options.appearance.githubWidget;
-                widgetTitle = "GitHub";
+                widgetTitle = /*tr*/ "GitHub";
                 widgetKeyword = "GitHub";
             }
 

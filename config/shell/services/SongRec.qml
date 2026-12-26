@@ -55,7 +55,7 @@ Singleton {
                 musicRecognizedProc.running = true
             }
         } catch(e) {
-            SnackbarService.show(I18nService.tr("Couldn't recognize music") + " — " + I18nService.tr("Perhaps what you're listening to is too niche"));
+            SnackbarService.show(I18nService.tr("Could not recognize the music"));
         }
     }
 
@@ -76,7 +76,7 @@ Singleton {
         }
         onExited: (exitCode, exitStatus) => {
             if (exitCode === 1) {
-                SnackbarService.show(I18nService.tr("Couldn't recognize music") + " — " + I18nService.tr("Make sure you have songrec installed"));
+                SnackbarService.show(I18nService.tr("Could not recognize the music: songrec is not installed"));
             }
         }
     }
@@ -93,7 +93,7 @@ Singleton {
             "-t", "10000",
             "-e", // Transient
             "--",
-            "Music Recognized", 
+            I18nService.tr("Music Recognized"),
             root.recognizedTrack.title + " - " + root.recognizedTrack.subtitle
         ]
         stdout: StdioCollector {

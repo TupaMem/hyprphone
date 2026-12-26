@@ -95,8 +95,8 @@ Item {
     }
     Component { id: wifiPage; WifiPanel {} }
     Component { id: bluetoothPage; BluetoothPanel {} }
-    Component { id: soundPage; AudioPanel { isSink: true; panelTitle: "Audio Output"; panelIcon: "volume_up" } }
-    Component { id: microphonePage; AudioPanel { isSink: false; panelTitle: "Audio Input"; panelIcon: "mic" } }
+    Component { id: soundPage; AudioPanel { isSink: true; panelTitle: /*tr*/ "Audio Output"; panelIcon: "volume_up" } }
+    Component { id: microphonePage; AudioPanel { isSink: false; panelTitle: /*tr*/ "Audio Input"; panelIcon: "mic" } }
     Component { id: nightPage; NightModePanel {} }
     Component { id: powerPage; PowerProfilePanel { currentMode: PowerProfileService.currentProfile; onSetProfile: id => PowerProfileService.setProfile(id) } }
     Component { id: notificationPage; NotificationModePanel {} }
