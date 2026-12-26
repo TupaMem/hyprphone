@@ -54,8 +54,11 @@ Variants {
         property real transitionProgress: 1.0
         property bool useNextForEffect: false
         readonly property int maxTextureSize: 8192
-        readonly property int textureWidth: Math.min(modelData.width, maxTextureSize)
-        readonly property int textureHeight: Math.min(modelData.height, maxTextureSize)
+        // hyprphone: in the screen's own pixels; in logical ones a 3x screen showed a third
+        // of the picture's detail
+        readonly property real pixelRatio: modelData.devicePixelRatio
+        readonly property int textureWidth: Math.min(Math.round(modelData.width * pixelRatio), maxTextureSize)
+        readonly property int textureHeight: Math.min(Math.round(modelData.height * pixelRatio), maxTextureSize)
         property string wallpaperTransition: Config.ready && Config.options.appearance.background ? Config.options.appearance.background.wallpaperTransition : "random"
 
         // Picks the shader for this transition: fixed choice from settings, or a random one

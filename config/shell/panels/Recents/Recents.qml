@@ -495,7 +495,7 @@ Variants {
                 Image {
                     anchors.fill: parent
                     fillMode: Image.PreserveAspectCrop
-                    sourceSize: Qt.size(root.screenW, root.screenH)
+                    sourceSize: Qt.size(Math.round(root.screenW * root.modelData.devicePixelRatio), Math.round(root.screenH * root.modelData.devicePixelRatio))
                     source: Config.ready ? Config.options.appearance.background.wallpaperPath : ""
                 }
                 Rectangle {
