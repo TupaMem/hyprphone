@@ -62,7 +62,7 @@ Scope {
                 horizontalCenter: parent.horizontalCenter
                 topMargin: ((Config.options?.statusBar?.height ?? 40) * Appearance.effectiveScale) + (8 * Appearance.effectiveScale)
             }
-            width: Appearance.sizes.notificationCenterWidth
+            width: Math.min(Appearance.sizes.notificationCenterWidth, popupWindow.width - 16 * Appearance.effectiveScale)
             implicitHeight: contentHeight
             spacing: 8 * Appearance.effectiveScale
             interactive: false
