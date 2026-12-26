@@ -32,7 +32,10 @@ PanelWindow {
         response: 0.48
         damping: 0.88
     }
-    function settle(): void { rise.glideTo(GlobalStates.launcherOpen ? root.openY : root.screen.height); }
+    function settle(): void {
+        if (!GlobalStates.launcherOpen && AppLaunch.covering) rise.jump(root.screen.height);
+        else rise.glideTo(GlobalStates.launcherOpen ? root.openY : root.screen.height);
+    }
     Connections {
         target: GlobalStates
         function onLauncherOpenChanged() { root.settle(); }

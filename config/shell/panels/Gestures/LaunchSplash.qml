@@ -29,7 +29,12 @@ PanelWindow {
     readonly property real top: Appearance.sizes.statusBarHeightCurrent
     // 0 at the icon, 1 where the window will be
     readonly property real grown: Math.max(0, Math.min(1, (wide.value - from.width) / Math.max(1, root.width - from.width)))
-    onGrownChanged: if (busy && grown > 0.97) GlobalStates.launcherOpen = false
+    onGrownChanged: if (busy && grown > 0.97) root.closeDrawer()
+    function closeDrawer(): void {
+        AppLaunch.covering = true;
+        GlobalStates.launcherOpen = false;
+        AppLaunch.covering = false;
+    }
 
     Spring { id: midX; rest: 0.5; response: 0.34; damping: 0.95 }
     Spring { id: midY; rest: 0.5; response: 0.36; damping: 0.92 }
@@ -61,7 +66,7 @@ PanelWindow {
     }
     function dissolve(): void {
         patience.stop();
-        GlobalStates.launcherOpen = false;
+        root.closeDrawer();
         fade.restart();
     }
 
