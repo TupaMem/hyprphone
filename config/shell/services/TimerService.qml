@@ -118,7 +118,7 @@ Singleton {
             
             if (root.remainingMs <= 0 && !root.overflowing) {
                 root.overflowing = true;
-                alarmProcess.command = root.ringtoneCommand;
+                alarmProcess.command = SoundLevels.routed("alarm", root.ringtoneCommand);
                 alarmProcess.running = true;
                 Wakeups.lightScreen();
             }

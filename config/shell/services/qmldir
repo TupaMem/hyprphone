@@ -68,3 +68,4 @@ singleton AutoRotate AutoRotate.qml
 singleton ScreenPower ScreenPower.qml
 singleton Wakeups Wakeups.qml
 singleton SettingsPages SettingsPages.qml
+singleton SoundLevels SoundLevels.qml

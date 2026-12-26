@@ -1,0 +1,21 @@
+# Separate levels for media, notifications and alarms: ~/.config/hyprphone/levels.conf
+# (config/pipewire/hyprphone-levels.conf). Starts and ends with PipeWire. Without it there
+# is one level for everything, so a fault here costs no sound:
+#   systemctl --user disable --now hyprphone-levels
+[Unit]
+Description=hyprphone sound levels
+After=pipewire.service wireplumber.service
+BindsTo=pipewire.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+# only on a phone with Eidolon's sound; anywhere else the unit just does not start
+ExecCondition=/bin/sh -c 'for i in 1 2 3 4 5 6 7 8 9 10; do pw-cli info eidolon-phone 2>/dev/null | grep -q node.name && exit 0; sleep 1; done; exit 1'
+ExecStart=/usr/bin/pipewire -c %h/.config/hyprphone/levels.conf
+Restart=always
+RestartSec=1
+Slice=session.slice
+
+[Install]
+WantedBy=pipewire.service

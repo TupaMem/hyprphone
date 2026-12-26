@@ -70,6 +70,7 @@ args=(--yes --no-packages --no-autologin --force-arch)
 [ -n "$scale" ] && args+=(--scale "$scale")
 [ "$TYPE" = shell ] && args+=(--shell-only)
 
+had_roles="$(ls "$HOME/.config/pipewire/pipewire-pulse.conf.d/60-hyprphone-roles.conf" 2>/dev/null)"
 say "Installing ($TYPE)"
 bash "$DIR/install.sh" "${args[@]}" || die "install.sh failed"
 
@@ -78,6 +79,9 @@ if [ "$TYPE" = all ]; then
     for svc in hyprphone-kbd hyprphone-osk@squeekboard hyprphone-osk@stevia hyprphone-touch; do
         systemctl --user try-restart "$svc.service" >/dev/null 2>&1 || true
     done
+    # the sound levels; pipewire-pulse reads which sounds are notifications when it starts
+    [ -n "$had_roles" ] || systemctl --user try-restart pipewire-pulse.service >/dev/null 2>&1 || true
+    systemctl --user restart --no-block hyprphone-levels.service >/dev/null 2>&1 || true
     # new in Dec 2026: an install from before has it only after this update, so start it here
     systemctl --user is-active -q hyprphone-touch.service && systemctl --user restart hyprphone-screen.service >/dev/null 2>&1 || true
 fi

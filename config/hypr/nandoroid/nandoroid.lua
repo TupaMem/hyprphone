@@ -63,9 +63,10 @@ hl.bind("SUPER + K", hl.dsp.exec_cmd(keyboard .. " toggle"))
 hl.bind("SUPER + Escape", hl.dsp.exec_cmd(rescue))
 
 -- Hardware keys on phones (volume rocker, power)
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { locked = true, repeating = true })
-hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true })
+local volume = "sh " .. scripts .. "/volume-key.sh"
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(volume .. " up"), { locked = true, repeating = true })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(volume .. " down"), { locked = true, repeating = true })
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd(volume .. " mute"), { locked = true })
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl set 5%+"), { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl set 5%-"), { locked = true, repeating = true })
 -- power: hyprphone-screen reads the key itself (short press: screen off/on, 2.5 s hold: menu);
@@ -84,6 +85,7 @@ hl.layer_rule({ match = { namespace = "hyprphone:.*" }, no_anim = 1 })
 -- would fade them in over 0.8 s meanwhile, which looks like lag
 hl.layer_rule({ match = { namespace = "quickshell:launcher" }, no_anim = 1 })
 hl.layer_rule({ match = { namespace = "nandoroid:(notification-center|quick-settings|dashboard|wallpaperselector|dock|notificationPopup)" }, no_anim = 1 })
+hl.layer_rule({ match = { namespace = "quickshell:osd" }, no_anim = 1 })
 hl.layer_rule({ match = { namespace = "quickshell:regionSelector" }, no_anim = 1 })
 hl.layer_rule({ match = { namespace = "quickshell:recordingMarker" }, no_anim = 1 })
 hl.layer_rule({ match = { namespace = "quickshell:background" }, blur = 0 })
