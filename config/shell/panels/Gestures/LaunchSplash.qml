@@ -29,7 +29,21 @@ PanelWindow {
     readonly property real top: Appearance.sizes.statusBarHeightCurrent
     // 0 at the icon, 1 where the window will be
     readonly property real grown: Math.max(0, Math.min(1, (wide.value - from.width) / Math.max(1, root.width - from.width)))
-    onGrownChanged: if (busy && grown > 0.97) root.closeDrawer()
+    onGrownChanged: {
+        if (!busy) return;
+        if (grown > 0.9) root.launchNow();
+        if (grown > 0.97) root.closeDrawer();
+    }
+    // Hyprland stands still for 40-60 ms when a window appears: the app is started once the
+    // card has all but grown, so that this falls on a still picture.
+    property var launch: null
+    function launchNow(): void {
+        const run = root.launch;
+        root.launch = null;
+        if (run) run();
+    }
+    // whatever the card does, the app starts
+    Timer { id: latest; interval: 400; onTriggered: root.launchNow() }
     function closeDrawer(): void {
         AppLaunch.covering = true;
         GlobalStates.launcherOpen = false;
@@ -41,7 +55,10 @@ PanelWindow {
     Spring { id: wide; rest: 0.5; response: 0.34; damping: 0.95 }
     Spring { id: high; rest: 0.5; response: 0.38; damping: 0.92 }
 
-    function start(from: rect, icon: string): void {
+    function start(from: rect, icon: string, launch: var): void {
+        root.launchNow(); // one tapped a moment ago
+        root.launch = launch;
+        latest.restart();
         fade.stop();
         card.opacity = 1;
         root.from = from;
@@ -59,6 +76,7 @@ PanelWindow {
         patience.restart();
     }
     function end(): void {
+        root.launchNow();
         fade.stop();
         settle.stop();
         patience.stop();
@@ -79,7 +97,7 @@ PanelWindow {
 
     Connections {
         target: AppLaunch
-        function onStarted(from, icon) { root.start(from, icon); }
+        function onStarted(from, icon, launch) { root.start(from, icon, launch); }
     }
     Connections {
         target: Hyprland
