@@ -48,6 +48,7 @@ singleton GlobalFocusGrab GlobalFocusGrab.qml
 singleton OnScreenKeyboard OnScreenKeyboard.qml
 singleton TouchStream TouchStream.qml
 singleton MotionLog MotionLog.qml
+singleton AppLaunch AppLaunch.qml
 singleton DrawerPull DrawerPull.qml
 singleton NavGesture NavGesture.qml
 singleton Tasks Tasks.qml

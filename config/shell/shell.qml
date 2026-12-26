@@ -171,6 +171,9 @@ ShellRoot {
     Launcher {}
     Loader { active: Config.ready && Config.options.system ? (Config.options.system.unloadInactivePanels ? GlobalStates.overviewOpen : true) : true; asynchronous: false; sourceComponent: OverviewPopup {} }
 
+    // hyprphone: an app grows out of its icon
+    Loader { active: PhoneConfig.enabled; sourceComponent: LaunchSplash {} }
+
     // hyprphone: the swipe from the bottom edge and the recent apps
     Recents {}
 
