@@ -42,6 +42,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width - searchIcon.width - parent.spacing
             font.pixelSize: Appearance.font.pixelSize.normal
+            font.family: Appearance.font.family.main
             color: Appearance.m3colors.m3onSurface
             // hyprphone: on the phone the drawer opens on the apps, not on the keyboard
             focus: !PhoneConfig.enabled
