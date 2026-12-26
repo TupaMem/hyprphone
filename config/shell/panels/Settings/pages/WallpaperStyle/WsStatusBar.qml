@@ -1261,7 +1261,7 @@ ColumnLayout {
                     // ── Notification Unread Attachment (Distro Icon vs Status Icons) ────────────
                     ChoiceRow {
                         // without the distro icon in the bar the status icons carry it (Notifications.badgeHost)
-                        visible: rootColumn.isUsed("distroIcon")
+                        visible: Notifications.badgeHost !== "apps" && rootColumn.isUsed("distroIcon")
                         symbol: "notifications"
                         title: I18nService.tr("Notification Unread Badge Host")
                         choices: [
@@ -1272,8 +1272,17 @@ ColumnLayout {
                         onChosen: value => Config.options.notifications.hostModule = value
                     }
 
+                    SwitchRow {
+                        visible: Notifications.badgeHost === "apps"
+                        symbol: "mark_chat_unread"
+                        title: I18nService.tr("Icons of new notifications")
+                        on: Config.ready && Config.options.notifications.counterStyle !== "hidden"
+                        onFlip: Config.options.notifications.counterStyle = on ? "hidden" : "counter"
+                    }
+
                     // ── Notification Counter Style ────────────
                     ChoiceRow {
+                        visible: Notifications.badgeHost !== "apps"
                         symbol: "mark_chat_unread"
                         title: I18nService.tr("Notification Counter")
                         choices: [

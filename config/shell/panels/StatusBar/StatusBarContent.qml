@@ -526,6 +526,16 @@ Item {
         }
     }
 
+    // hyprphone: up to the island in the date's place, or up to the recording or timer there
+    NewNotifications {
+        id: newNotifications
+        visible: shown && Notifications.badgeHost === "apps"
+        anchors { left: leftCluster.right; leftMargin: 8 * Appearance.effectiveScale; verticalCenter: parent.verticalCenter }
+        room: (centerTimeText.running !== "" ? centerTimeText.x + centerTimeText.width - centerTimeText.implicitWidth : dynamicIsland.x + dynamicIsland.pill.x)
+            - x - 10 * Appearance.effectiveScale
+        color: root.contentColor
+    }
+
     // ── Center Cluster (Dynamic Island host) ──
     // PcDynamicIsland takes over when centerModule === "pcIsland"
     Rectangle {
@@ -591,6 +601,7 @@ Item {
     StyledText {
         id: centerTimeText
         visible: !root.isPcIsland && Config.ready && Config.options.statusBar && Config.options.statusBar.centerModule === "clock"
+            && (running !== "" || !newNotifications.visible)
         anchors.verticalCenter: parent.verticalCenter
         width: root.centerSideTextWidth
         horizontalAlignment: Text.AlignRight
