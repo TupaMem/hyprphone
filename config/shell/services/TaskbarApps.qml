@@ -110,17 +110,21 @@ Singleton {
     // An older config: the dock had buttons for Recents, screenshots and the drawer, all on
     // by default, and kitty and dolphin pinned. Settings > Customize > Dock brings the
     // buttons back; pins that are not those two were made by the user and stay.
-    readonly property int savedVersion: Config.ready ? Config.options.dock.phoneVersion : 1
+    readonly property int savedVersion: Config.ready ? Config.options.dock.phoneVersion : 2
     onSavedVersionChanged: Qt.callLater(root.migrate)
     Component.onCompleted: Qt.callLater(root.migrate)
     function migrate(): void {
         const dock = Config.options.dock;
-        if (!PhoneConfig.enabled || !Config.ready || dock.phoneVersion >= 1) return;
-        dock.showOverview = false;
-        dock.showScreenshots = false;
-        dock.showLauncher = false;
-        dock.pinsChosen = Array.from(dock.pinnedApps).join() !== "kitty,org.kde.dolphin";
-        dock.phoneVersion = 1;
+        if (!PhoneConfig.enabled || !Config.ready || dock.phoneVersion >= 2) return;
+        if (dock.phoneVersion < 1) {
+            dock.showOverview = false;
+            dock.showScreenshots = false;
+            dock.showLauncher = false;
+            dock.pinsChosen = Array.from(dock.pinnedApps).join() !== "kitty,org.kde.dolphin";
+        }
+        // icons in the apps' own colours, also where the muted ones were saved as the default
+        dock.monochromeIcons = false;
+        dock.phoneVersion = 2;
     }
 
     function isPinned(appId) {
