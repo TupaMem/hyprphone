@@ -8,7 +8,7 @@ RippleButton {
     property string urgency
     property color colText: (urgency == NotificationUrgency.Critical) ? Appearance.m3colors.m3onSurfaceVariant : Appearance.m3colors.m3onSurface
 
-    implicitHeight: 34 * Appearance.effectiveScale
+    implicitHeight: (PhoneConfig.enabled ? 48 : 34) * Appearance.effectiveScale
     leftPadding: 15 * Appearance.effectiveScale
     rightPadding: 15 * Appearance.effectiveScale
     buttonRadius: Appearance.rounding.small

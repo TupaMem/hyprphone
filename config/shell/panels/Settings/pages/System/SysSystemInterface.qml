@@ -234,8 +234,8 @@ ColumnLayout {
                     from: 1; to: 10; stepSize: 1
                     decimals: 0
                     suffix: "s"
-                    value: Config.ready ? Config.options.notifications.timeout_ms / 1000 : 2
-                    onValueChanged: if (Config.ready) Config.options.notifications.timeout_ms = value * 1000
+                    value: Config.ready ? Config.options.notifications.popup_ms / 1000 : 5
+                    onValueChanged: if (Config.ready) Config.options.notifications.popup_ms = value * 1000
                 }
             }
         }

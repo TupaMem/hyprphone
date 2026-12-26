@@ -93,6 +93,17 @@ MouseArea { // Notification group area
         }
     }
 
+    // hyprphone: as on Android. One notification opens its app; several unfold first, then
+    // each opens its own. The arrow's corner and the line with the app's name always (un)fold.
+    readonly property real headerHeight: 48 * Appearance.effectiveScale
+    function tap(at: point): void {
+        const header = at.y < root.headerHeight;
+        if (root.multipleNotifications) {
+            if (!root.expanded || header) root.toggleExpanded();
+        } else if (header && at.x > root.width - 64 * Appearance.effectiveScale
+                || !Notifications.open(root.notifications[0]?.notificationId ?? 0)) root.toggleExpanded();
+    }
+
     function toggleExpanded() {
         if (expanded) implicitHeightAnim.enabled = true;
         else implicitHeightAnim.enabled = false;
@@ -102,8 +113,9 @@ MouseArea { // Notification group area
     DragManager { // Drag manager
         id: dragManager
         anchors.fill: parent
-        interactive: !expanded
         automaticallyReset: false
+        slop: 10 * Appearance.effectiveScale
+        onTapped: at => root.tap(at)
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
 
         onPressed: (mouse) => {
@@ -158,6 +170,18 @@ MouseArea { // Notification group area
         anchors.leftMargin: root.xOffset
         readonly property real flown: anchors.leftMargin
         onFlownChanged: MotionLog.note("notification", flown)
+
+        // hyprphone: under the finger
+        Rectangle {
+            anchors.fill: parent
+            color: Appearance.colors.colOnLayer2
+            opacity: dragManager.pressed && !dragManager.moved && !(root.expanded && root.multipleNotifications) ? 0.08 : 0
+            Behavior on opacity { NumberAnimation { duration: 90 } }
+            topLeftRadius: background.rTopLeft
+            topRightRadius: background.rTopRight
+            bottomLeftRadius: background.rBottomLeft
+            bottomRightRadius: background.rBottomRight
+        }
 
         // Border for Restart Warning
         Rectangle {
@@ -228,7 +252,7 @@ MouseArea { // Notification group area
                     id: topRow
                     Layout.fillWidth: true
                     property real fontSize: Appearance.font.pixelSize.smaller
-                    property bool showAppName: root.multipleNotifications
+                    property bool showAppName: root.multipleNotifications || root.expanded
                     implicitHeight: Math.max(topTextRow.implicitHeight, expandButton.implicitHeight)
 
                     RowLayout {

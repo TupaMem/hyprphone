@@ -53,6 +53,11 @@ MouseArea {
         return [0.35, 0.35 * Math.min(2.8, slope), 0.65, 1, 1, 1];
     }
 
+    // hyprphone: a tap; a finger never rests to the pixel, so a little way is still one
+    signal tapped(at: point)
+    property real slop: 10
+    property bool moved: false
+
     function resetDrag() {
         _dragDiffX = 0
         _dragDiffY = 0
@@ -70,6 +75,7 @@ MouseArea {
             startY = mouse.y
             root.grip = root.mapToItem(null, mouse.x, mouse.y);
             root.speedX = 0;
+            root.moved = false;
             meter.reset(0);
         }
     }
@@ -92,10 +98,14 @@ MouseArea {
             const moved = root.drawn(mouse);
             root._dragDiffX = moved.x
             root._dragDiffY = moved.y
+            if (Math.abs(moved.x) > root.slop || Math.abs(moved.y) > root.slop) root.moved = true;
             meter.add(root._dragDiffX);
             root.dragPressed(_dragDiffX, _dragDiffY);
             root.dragging = true;
         }
+    }
+    onClicked: (mouse) => {
+        if (root.interactive && mouse.button === Qt.LeftButton && !root.moved) root.tapped(Qt.point(mouse.x, mouse.y));
     }
     onCanceled: (mouse) => {
         if (!root.interactive) {

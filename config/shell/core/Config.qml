@@ -514,7 +514,9 @@ property JsonObject background: JsonObject {
 
             // --- Notifications ---
             property JsonObject notifications: JsonObject {
-                property int timeout_ms: 2000
+                // hyprphone: as long as Android shows one. A new name for `timeout_ms`, since every
+                // saved config holds that one's old default of 2 seconds.
+                property int popup_ms: 5000
                 property string counterStyle: "counter" 
                 property string hostModule: "distroIcon"
             }

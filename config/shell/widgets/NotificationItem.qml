@@ -126,8 +126,11 @@ Item { // Notification item area
         id: dragManager
         anchors.fill: root
         anchors.leftMargin: root.expanded ? -notificationIcon.implicitWidth : 0
-        interactive: expanded || onlyNotification
+        // hyprphone: a single one is swiped and tapped with its whole card (NotificationGroup)
+        interactive: expanded && !onlyNotification
         automaticallyReset: false
+        slop: 10 * Appearance.effectiveScale
+        onTapped: if (root.notificationObject) Notifications.open(root.notificationObject.notificationId)
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
 
         onClicked: (mouse) => {
@@ -201,6 +204,14 @@ Item { // Notification item area
             animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
         }
 
+        Rectangle { // hyprphone: under the finger
+            anchors.fill: parent
+            radius: parent.radius
+            color: Appearance.colors.colOnLayer3
+            opacity: dragManager.interactive && dragManager.pressed && !dragManager.moved ? 0.08 : 0
+            Behavior on opacity { NumberAnimation { duration: 90 } }
+        }
+
         ColumnLayout { // Content column
             id: contentColumn
             anchors.fill: parent
@@ -213,16 +224,15 @@ Item { // Notification item area
 
             RowLayout { // Summary row
                 id: summaryRow
-                visible: !root.onlyNotification || !root.expanded
                 Layout.fillWidth: true
                 spacing: 8 * Appearance.effectiveScale
                 implicitHeight: summaryText.implicitHeight
                 StyledText {
                     id: summaryText
                     Layout.fillWidth: summaryTextMetrics.width >= summaryRow.implicitWidth * root.summaryElideRatio
-                    visible: !root.onlyNotification
+                    visible: !root.onlyNotification || root.expanded // else it is the group's first line
                     font.pixelSize: Math.round(root.fontSize)
-                    font.weight: notificationObject && notificationObject.isRestartRequired ? Font.Bold : Font.Normal
+                    font.weight: notificationObject && notificationObject.isRestartRequired ? Font.Bold : Font.Medium
                     color: notificationObject && notificationObject.isRestartRequired ? Appearance.colors.colOnWarningContainer : Appearance.colors.colOnLayer3
                     elide: Text.ElideRight
                     text: root.notificationObject && root.notificationObject.summary || ""
@@ -374,7 +384,7 @@ Item { // Notification item area
 
                             NotificationActionButton {
                                 id: viewBtn
-                                visible: actionRowLayout.hasDefaultAction
+                                visible: !PhoneConfig.enabled && actionRowLayout.hasDefaultAction // the tap does it
                                 Layout.fillWidth: true
                                 buttonText: I18nService.tr("View")
                                 urgency: notificationObject && notificationObject.urgency
@@ -416,6 +426,7 @@ Item { // Notification item area
 
                             NotificationActionButton {
                                 id: closeBtn
+                                visible: !PhoneConfig.enabled // the swipe does it
                                 Layout.fillWidth: true
                                 buttonText: I18nService.tr("Close")
                                 urgency: notificationObject && notificationObject.urgency

@@ -18,12 +18,18 @@ import Quickshell.Services.Notifications
 Singleton {
     id: root
 
-    property int unread: 0
+    // hyprphone: what came since the shade was last open. Kept with each notification, so
+    // that one put away takes only itself out of the count.
+    readonly property int unread: list.filter(n => !n.seen).length
+    // the apps they are from, the newest first
+    readonly property var newApps: appNameList.filter(name => groupsByAppName[name].notifications.some(n => !n.seen))
     // Which module of the bar carries the unread badge. One that is not in the bar cannot, so
-    // without the distro icon it is the status icons.
+    // without the distro icon it is the status icons; on the phone the bar shows the apps' own
+    // icons by the clock instead (StatusBar/NewNotifications).
     readonly property string badgeHost: {
         const host = Config.options.notifications.hostModule, bar = Config.options.statusBar;
         const inBar = [...bar.leftModules, ...bar.rightModules].includes("distroIcon");
+        if (PhoneConfig.enabled && bar.moduleStyle !== "m3") return "apps";
         return host === "distroIcon" && !inBar ? "statusIconsGroup" : host;
     }
     property var filePath: Directories.notificationsPath
@@ -66,7 +72,7 @@ Singleton {
             if (!groups[name]) {
                 groups[name] = {
                     appName: name,
-                    appIcon: n.isRestartRequired ? "restart_alt" : n.appIcon, 
+                    appIcon: n.isRestartRequired ? "restart_alt" : root.iconOf(n),
                     time: n.time,
                     notifications: []
                 };
@@ -86,7 +92,7 @@ Singleton {
             if (!groups[name]) {
                 groups[name] = {
                     appName: name,
-                    appIcon: n.isRestartRequired ? "restart_alt" : n.appIcon, 
+                    appIcon: n.isRestartRequired ? "restart_alt" : root.iconOf(n),
                     time: n.time,
                     notifications: []
                 };
@@ -152,6 +158,8 @@ Singleton {
         property Timer timer
         property bool expanded: false
         property bool isRestartRequired: false
+        property string desktopEntry: notification?.desktopEntry ?? ""
+        property bool seen: false // the shade was open since it came
 
         property list<var> actions: []
 
@@ -169,7 +177,7 @@ Singleton {
     // ── Popup timeout timer component ──
     component NotifTimer: Timer {
         required property int notificationId
-        interval: Config.options.notifications.timeout_ms
+        interval: Config.options.notifications.popup_ms
         running: true
         onTriggered: {
             const index = root.list.findIndex(n => n.notificationId === notificationId);
@@ -257,6 +265,8 @@ Singleton {
                 "urgency":  notification.urgency?.toString() ?? "normal",
                 "time":     Date.now(),
                 "isRestartRequired": isRestart,
+                "desktopEntry": notification.desktopEntry ?? "",
+                "seen": GlobalStates.notificationCenterOpen,
                 "actions":  mappedActions
             });
             
@@ -278,11 +288,10 @@ Singleton {
                     newNotif.timer = notifTimerComponent.createObject(root, {
                         "notificationId": newNotif.notificationId,
                         "interval": (isInternal || notification.expireTimeout < 0)
-                            ? Config.options.notifications.timeout_ms
+                            ? Config.options.notifications.popup_ms
                             : notification.expireTimeout,
                     });
                 }
-                root.unread++;
             }
 
             notifFileView.setText(stringifyList(root.list));
@@ -291,19 +300,26 @@ Singleton {
 
     Connections {
         target: GlobalStates
-        function onNotificationCenterOpenChanged() {
-            if (GlobalStates.notificationCenterOpen && root.activePopup) root.timeoutNotification(root.activePopup.notificationId);
-        }
+        function onNotificationCenterOpenChanged() { if (GlobalStates.notificationCenterOpen) root.shadeOpened(); }
+        // pulled on the right it has them too
+        function onQuickSettingsOpenChanged() { if (GlobalStates.quickSettingsOpen) root.shadeOpened(); }
     }
 
     // ── Public API ──
-    function markAllRead() { root.unread = 0; }
+    function shadeOpened() {
+        if (root.activePopup) root.timeoutNotification(root.activePopup.notificationId);
+        root.markAllRead();
+    }
+    function markAllRead() {
+        if (root.unread === 0) return;
+        root.list.forEach(n => n.seen = true);
+        notifFileView.setText(stringifyList(root.list));
+    }
 
     function discardNotification(id) {
         const index = root.list.findIndex(n => n.notificationId === id);
         if (index === -1) return;
 
-        if (root.unread > 0) root.unread--;
         const notif = root.list[index];
         if (notif.timer) { 
             notif.timer.stop(); 
@@ -332,7 +348,6 @@ Singleton {
         root.list = [];
         notifFileView.setText(stringifyList(root.list));
         notifServer.trackedNotifications.values.forEach(n => n.dismiss());
-        root.unread = 0;
     }
 
     function timeoutNotification(id) {
@@ -345,7 +360,107 @@ Singleton {
         }
     }
 
+    // ── Opening what a notification is about ──
+    // The desktop entry of the app that sent it: by the id it gives itself, its name, its icon
+    function entryOf(n): var {
+        for (const id of [n?.desktopEntry, n?.appName, n?.appIcon]) {
+            const entry = id && !/[\/:]/.test(id) ? TaskbarApps.resolveEntry(id.replace(/\.desktop$/, "")) : null;
+            if (entry) return entry;
+        }
+        return null;
+    }
+    // An app that sends no icon, or one the theme does not have, still has its own
+    function iconOf(n): string {
+        const own = n?.appIcon ?? "";
+        if (own !== "" && (/[\/:]/.test(own) || Quickshell.iconPath(own, true) !== "")) return own;
+        return root.entryOf(n)?.icon || own;
+    }
+    // Its window: the one named after what the notification is about (a chat), else the last used
+    function windowOf(n): var {
+        const entry = root.entryOf(n);
+        const names = [n.desktopEntry, n.appName, entry?.id, entry?.startupClass, entry?.name]
+            .filter(name => name).map(name => name.toLowerCase().replace(/\.desktop$/, ""));
+        const own = name => {
+            if (!name) return false;
+            const low = name.toLowerCase();
+            return names.includes(low) || names.includes(low.split(".").pop())
+                || entry !== null && TaskbarApps.resolveEntry(name)?.id === entry.id;
+        };
+        const windows = HyprlandData.windowList.filter(w => w.mapped !== false && (own(w.class) || own(w.initialClass)))
+            .sort((a, b) => a.focusHistoryID - b.focusHistoryID);
+        const about = (n.summary || "").toLowerCase();
+        return windows.find(w => about !== "" && (w.title || "").toLowerCase().includes(about)) ?? windows[0] ?? null;
+    }
+    // The page of the shell that one of its own notifications is about
+    function pageOf(n): var {
+        if ((n.appName || "").toLowerCase() !== "nandoroid") return null;
+        const text = (n.summary + " " + n.body).toLowerCase();
+        const about = (...words) => words.some(word => text.includes(word));
+        if (about("update")) return () => {
+            SettingsPages.open("about", "");
+            GlobalStates.settingsAboutView = "update"; // directly to the Update sub-page
+        };
+        if (about("schedule", "event", "alarm")) return () => GlobalStates.dashboardOpen = true;
+        if (about("wallpaper", "theming")) return () => SettingsPages.open("customize", "");
+        if (about("audio", "sound")) return () => SettingsPages.open("audio", "");
+        if (about("settings", "system")) return () => GlobalStates.settingsOpen = true;
+        return null;
+    }
+    function hasDefault(n): bool { return n.actions.some(a => a.identifier === "default" || a.identifier === ""); }
+    // whether a tap leads anywhere; where it does not, it unfolds the text instead
+    function canOpen(n): bool {
+        return !!n && !n.isRestartRequired && (root.pageOf(n) !== null || root.hasDefault(n) || root.entryOf(n) !== null || root.windowOf(n) !== null);
+    }
+
+    // Opens the app: its window comes to the front, wherever it was put away; the app is told
+    // which notification it was; one that is not running starts. False: nothing to open.
+    function open(id): bool {
+        const n = root.list.find(n => n.notificationId === id);
+        if (!root.canOpen(n)) return false;
+        GlobalStates.closeAllPanels();
+        const page = root.pageOf(n), entry = root.entryOf(n), window = root.windowOf(n);
+        const live = notifServer.trackedNotifications.values.find(s => s.id + root.idOffset === id);
+        const action = live?.actions.find(a => a.identifier === "default" || a.identifier === "") ?? null;
+        const stays = live?.resident ?? false;
+        if (page) page();
+        else {
+            if (window) {
+                const task = Tasks.list.find(t => t.windows.some(w => w.address === window.address));
+                if (task) Tasks.show(task.key, HyprlandData.activeWorkspace?.id ?? 1, window);
+                else Hyprland.dispatch(HyprlandCompat.dspFocusWindow(`address:${window.address}`));
+            }
+            if (action) action.invoke();
+            // the app may have quit since, and nobody hears the action
+            if (!window && entry) action ? answer.wait(entry) : entry.execute();
+        }
+        if (stays) root.timeoutNotification(id);
+        else root.discardNotification(id);
+        return true;
+    }
+    Timer {
+        id: answer
+        interval: 1500
+        property var entry: null
+        property string front: ""
+        function wait(entry): void {
+            answer.entry = entry;
+            answer.front = (HyprlandData.windowList.find(w => w.focusHistoryID === 0)?.address ?? "").replace(/^0x/, "");
+            restart();
+        }
+        onTriggered: entry?.execute()
+    }
+    Connections {
+        target: Hyprland
+        enabled: answer.running
+        // Something else came to the front: the action was heard. The window that was there
+        // gets the focus back from the shade, which says nothing.
+        function onRawEvent(event) {
+            if (event.name === "openwindow" || event.name === "activewindowv2" && event.data !== "" && event.data !== answer.front) answer.stop();
+        }
+    }
+
     function attemptInvokeAction(id, actionIdentifier) {
+        if (actionIdentifier === "default" && root.open(id)) return;
         const serverIndex = notifServer.trackedNotifications.values.findIndex(
             n => n.id + root.idOffset === id
         );
@@ -353,100 +468,17 @@ Singleton {
         if (serverIndex !== -1) {
             const notif = notifServer.trackedNotifications.values[serverIndex];
             
-            if (actionIdentifier === "default") {
-                // --- Smart Focus Logic (Enhanced with Overview-style Fuzzy Matching) ---
-                const appName = (notif.appName || "").toLowerCase();
-                const summary = (notif.summary || "").toLowerCase();
-                const body = (notif.body || "").toLowerCase();
-                
-                // ── NANDOROID INTERNAL ROUTING ──
-                if (appName === "nandoroid") {
-                    if (summary.includes("update") || body.includes("update")) {
-                        SettingsPages.open("about", "");
-                        GlobalStates.settingsAboutView = "update"; // Directly to Update sub-page
-                    } else if (summary.includes("schedule") || summary.includes("event") || body.includes("schedule") || body.includes("event")) {
-                        GlobalStates.dashboardOpen = true;
-                    } else if (summary.includes("wallpaper") || summary.includes("theming") || body.includes("wallpaper") || body.includes("theming")) {
-                        SettingsPages.open("customize", "");
-                    } else if (summary.includes("audio") || summary.includes("sound") || body.includes("audio") || body.includes("sound")) {
-                        SettingsPages.open("audio", "");
-                    } else if (summary.includes("settings") || body.includes("settings") || summary.includes("system") || body.includes("system")) {
-                        GlobalStates.settingsOpen = true;
-                    }
-                    
-                    GlobalStates.notificationCenterOpen = false;
-                    root.discardNotification(id);
-                    return;
+            // notify-send stops listening after ~60s; dismiss via hints
+            // so the button works no matter when it is pressed.
+            if (actionIdentifier === "dismiss" && notif.hints) {
+                const alarmId = notif.hints["nandoroid-alarm-id"];
+                if (alarmId !== undefined && alarmId !== "") {
+                    const occKey = notif.hints["nandoroid-occurrence-key"] || "";
+                    AlarmService.dismissUpcomingOccurrence(String(alarmId), String(occKey));
                 }
-
-                if (appName !== "" || summary !== "") {
-                    let bestMatch = null;
-                    let highestScore = -1;
-
-                    const fuzzyScore = (query, target) => {
-                        if (!query || !target) return -1;
-                        const lowQuery = query.toLowerCase();
-                        const lowTarget = target.toLowerCase();
-                        
-                        if (lowTarget === lowQuery) return 2000; // Perfect match
-                        if (lowTarget.includes(lowQuery)) return 1000 + (100 - lowTarget.length); // Substring match
-                        
-                        let queryIndex = 0, consecutiveMatches = 0, maxConsecutive = 0, score = 0;
-                        for (let i = 0; i < lowTarget.length && queryIndex < lowQuery.length; i++) {
-                            if (lowTarget[i] === lowQuery[queryIndex]) {
-                                queryIndex++; consecutiveMatches++;
-                                maxConsecutive = Math.max(maxConsecutive, consecutiveMatches);
-                                if (i === 0 || lowTarget[i - 1] === ' ' || lowTarget[i - 1] === '-' || lowTarget[i - 1] === '_') score += 50;
-                            } else { consecutiveMatches = 0; }
-                        }
-                        return queryIndex === lowQuery.length ? score + maxConsecutive * 5 : -1;
-                    };
-
-                    for (let i = 0; i < Hyprland.toplevels.values.length; i++) {
-                        const tl = Hyprland.toplevels.values[i];
-                        const cClass = tl.class || "";
-                        const cTitle = tl.title || "";
-                        const cInitial = tl.initialClass || "";
-
-                        // Calculate scores for various properties
-                        const classScore = fuzzyScore(appName, cClass);
-                        const initialScore = fuzzyScore(appName, cInitial);
-                        const titleScore = Math.max(fuzzyScore(appName, cTitle), fuzzyScore(summary, cTitle) * 0.8);
-                        
-                        const currentMax = Math.max(classScore, initialScore, titleScore);
-
-                        if (currentMax > highestScore) {
-                            highestScore = currentMax;
-                            bestMatch = tl;
-                        }
-                    }
-
-                    if (bestMatch && highestScore > 0) {
-                        Hyprland.dispatch(HyprlandCompat.dspFocusWindow(`address:0x${bestMatch.address}`));
-                        GlobalStates.notificationCenterOpen = false;
-                        GlobalStates.dashboardOpen = false;
-                    }
-                }
-
-                if (typeof notif.invokeDefaultAction === "function") {
-                    notif.invokeDefaultAction();
-                } else {
-                    const action = notif.actions.find(a => a.identifier === "default" || a.identifier === "");
-                    if (action) action.invoke();
-                }
-            } else {
-                // notify-send stops listening after ~60s; dismiss via hints
-                // so the button works no matter when it is pressed.
-                if (actionIdentifier === "dismiss" && notif.hints) {
-                    const alarmId = notif.hints["nandoroid-alarm-id"];
-                    if (alarmId !== undefined && alarmId !== "") {
-                        const occKey = notif.hints["nandoroid-occurrence-key"] || "";
-                        AlarmService.dismissUpcomingOccurrence(String(alarmId), String(occKey));
-                    }
-                }
-                const action = notif.actions.find(a => a.identifier === actionIdentifier);
-                if (action) action.invoke();
             }
+            const action = notif.actions.find(a => a.identifier === actionIdentifier);
+            if (action) action.invoke();
         }
         root.discardNotification(id);
     }
@@ -463,6 +495,8 @@ Singleton {
             time: n.time,
             urgency: n.urgency,
             isRestartRequired: n.isRestartRequired,
+            desktopEntry: n.desktopEntry,
+            seen: n.seen,
             actions: n.actions ? n.actions.map(a => ({identifier: a.identifier, text: a.text})) : []
         })), null, 2);
     }
@@ -487,6 +521,8 @@ Singleton {
                     "time": n.time ?? 0,
                     "urgency": n.urgency ?? "normal",
                     "isRestartRequired": n.isRestartRequired ?? false,
+                    "desktopEntry": n.desktopEntry ?? "",
+                    "seen": n.seen ?? true,
                     "actions": n.actions ? n.actions.map(a => ({identifier: a.identifier, text: a.text})) : []
                 }));
                 // Find max ID to avoid collisions
