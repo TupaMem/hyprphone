@@ -563,7 +563,7 @@ property JsonObject background: JsonObject {
 
             // --- Screen ---
             property JsonObject screen: JsonObject {
-                property int offAfter: 60 // seconds without a touch, dimmed for the last 3; 0 = never
+                property int offAfter: 15 // seconds without a touch, dimmed for the last 3; 0 = never
             }
 
             // --- System ---
