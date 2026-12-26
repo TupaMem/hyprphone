@@ -59,8 +59,8 @@ Scope {
                     if (!Config.ready || GlobalStates.screenLocked || !Config.options.dock.enable) return false;
                     // Hyprphone: nothing pinned, nothing open: no empty pill
                     if (PhoneConfig.enabled && TaskbarApps.apps.length === 0 && !dockWindow.ownButtons) return false;
-                    // Hyprphone: not over the cards of a swipe
-                    if (NavGesture.onScreen && !NavGesture.goingHome) return false;
+                    // Hyprphone: not over the cards of a swipe, once it has faded
+                    if (dockWindow.underCards && dockWindow.shade === 0) return false;
                     
                     // If 'Show Only In Desktop' is ON, only show if no active windows on this monitor
                     if (Config.options.dock.showOnlyInDesktop) {
@@ -73,6 +73,11 @@ Scope {
                     
                     return true;
                 }
+
+                readonly property bool underCards: NavGesture.onScreen && !NavGesture.goingHome
+                // hyprphone: it fades away under the cards and back
+                property real shade: underCards ? 0 : 1
+                Behavior on shade { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
                 readonly property bool ownButtons: Config.ready && (Config.options.dock.showOverview || Config.options.dock.showScreenshots || Config.options.dock.showLauncher)
 
@@ -171,6 +176,7 @@ Scope {
 
                 MouseArea {
                     id: dockMouseArea
+                    opacity: dockWindow.shade
                     // Width is now always tied to the visual dock width (considering scale)
                     width: Math.max(200 * Appearance.effectiveScale, visualContainer.width * (dockWindow.dockScale / Appearance.effectiveScale))
                     anchors.horizontalCenter: parent.horizontalCenter
