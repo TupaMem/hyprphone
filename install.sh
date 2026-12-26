@@ -297,6 +297,10 @@ do_uninstall() {
         "$HOME/.config/systemd/user/hyprphone-kbd.service" \
         "$HOME/.config/systemd/user/hyprphone-touch.service" \
         "$HOME/.config/systemd/user/hyprphone-screen.service" \
+        "$HOME/.config/systemd/user/hyprphone-levels.service" \
+        "$HOME/.config/hyprphone/levels.conf" \
+        "$HOME/.config/pipewire/pipewire-pulse.conf.d/60-hyprphone-roles.conf" \
+        "$HOME/.config/pipewire/client.conf.d/60-hyprphone-roles.conf" \
         "$HOME/.local/bin/hyprphone-update" \
         "$HOME/.local/share/hyprphone/source" \
         "$HOME/.local/share/fonts/hyprphone-google-sans-flex"; do
@@ -305,6 +309,9 @@ do_uninstall() {
             ok "removed ${path#"$HOME"/}"
         fi
     done
+
+    # a link, dangling by now
+    run rm -f "$HOME/.config/systemd/user/pipewire.service.wants/hyprphone-levels.service"
 
     # Remove require block we injected into an existing hyprland.lua
     if [ -f "$HOME/.config/hypr/hyprland.lua" ]; then
@@ -518,6 +525,22 @@ else
     warn "cargo not found, so the on-screen keyboard (hyprphone-kbd), touch gestures (touch-shell), the rescue picker and screen off (hyprphone-screen) were NOT installed"
     warn "install rust (sudo pacman -S rust) and run ./install.sh again"
     FAILED_PKGS+=("rust (for hyprphone-kbd, touch-shell, hyprphone-rescue, hyprphone-screen)")
+fi
+
+# Separate levels for media, notifications and alarms (config/pipewire/). The unit starts
+# with PipeWire and only where Eidolon's sink for the phone's speaker is.
+if [ "$SHELL_ONLY" != "1" ]; then
+    info "Setting up the sound levels"
+    run install -Dm644 "$REPO_DIR/config/pipewire/hyprphone-levels.conf" "$HOME/.config/hyprphone/levels.conf"
+    for d in pipewire-pulse.conf.d client.conf.d; do
+        run install -Dm644 "$REPO_DIR/config/pipewire/hyprphone-roles.conf" "$HOME/.config/pipewire/$d/60-hyprphone-roles.conf"
+    done
+    units="$HOME/.config/systemd/user"
+    run install -Dm644 "$REPO_DIR/config/systemd/hyprphone-levels.service" "$units/hyprphone-levels.service"
+    # what `systemctl --user enable` does, also where the user's systemd is not running yet
+    run mkdir -p "$units/pipewire.service.wants"
+    run ln -sfn ../hyprphone-levels.service "$units/pipewire.service.wants/hyprphone-levels.service"
+    ok "hyprphone-levels.service: media, notifications and alarms each have a level (from the next start)"
 fi
 
 # The Hyprland plugin: it is tied to one Hyprland build, so the helper builds it here and

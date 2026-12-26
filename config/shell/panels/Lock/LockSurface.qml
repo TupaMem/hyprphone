@@ -6,6 +6,7 @@ import "../../services"
 import "../../widgets"
 import "../../widgets/phone"
 import "../Alarm"
+import "../OSD"
 import "../Session"
 import "../StatusBar"
 
@@ -203,7 +204,8 @@ FocusScope {
         transform: Translate { y: (1 - root.shown) * 160 * root.s }
     }
 
-    // Layers of the shell stay below the lock, so the power menu and a ringing alarm come here
+    // Layers of the shell stay below the lock, so the power menu, a ringing alarm and the
+    // volume come here
     Rectangle {
         anchors.fill: parent
         visible: GlobalStates.sessionOpen
@@ -223,6 +225,7 @@ FocusScope {
         onLoaded: item.forceActiveFocus()
         onActiveChanged: if (!active) root.forceActiveFocus()
     }
+    OsdCard { anchors.fill: parent }
 
     component LockButton: RippleButton {
         id: button

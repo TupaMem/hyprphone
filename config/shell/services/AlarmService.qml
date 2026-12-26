@@ -187,7 +187,7 @@ Singleton {
         root.message = alarm ? (alarm.label || "") : "";
         root.snoozeUntil = "";
         root.alarmState = "ringing";
-        ringProc.command = root.ringtoneCommand;
+        ringProc.command = SoundLevels.routed("alarm", root.ringtoneCommand);
         ringProc.running = true;
         autoStopTimer.restart();
         Wakeups.lightScreen();

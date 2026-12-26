@@ -45,6 +45,9 @@ for f in \
     touch/src/bin/hyprphone_screen.rs \
     config/systemd/hyprphone-screen.service \
     config/systemd/hyprphone-kbd.service \
+    config/pipewire/hyprphone-levels.conf \
+    config/pipewire/hyprphone-roles.conf \
+    config/systemd/hyprphone-levels.service \
     config/shell/services/OnScreenKeyboard.qml; do
     [ -f "$REPO/$f" ] || { echo "FAIL: missing $f"; fail=1; }
 done
@@ -158,6 +161,21 @@ jq -e '.phone | length > 0' "$REPO/config/shell/data/dependencies.json" >/dev/nu
 grep -q '"phone"' "$REPO/config/shell/services/SysCheckService.qml"
 echo "ok:   updater, dependency check"
 
+# Separate sound levels: the names that the three sides have to agree on
+sh -n "$REPO/config/shell/scripts/volume-key.sh"
+for n in media notification alarm; do
+    grep -q "node.name = \"hyprphone.$n\"" "$REPO/config/pipewire/hyprphone-levels.conf"
+    grep -q "node(\"hyprphone.$n\")" "$REPO/config/shell/services/SoundLevels.qml"
+done
+[ "$(grep -c 'target.object = "eidolon-phone"' "$REPO/config/pipewire/hyprphone-levels.conf")" = 3 ]
+grep -q 'hyprphone-volume-keys' "$REPO/config/shell/scripts/volume-key.sh"
+grep -q 'hyprphone-volume-keys' "$REPO/config/shell/services/SoundLevels.qml"
+grep -q 'volume-key.sh' "$REPO/config/hypr/nandoroid/nandoroid.lua"
+# the alarm must not share the media's level
+grep -q 'SoundLevels.routed("alarm"' "$REPO/config/shell/services/AlarmService.qml"
+grep -q 'SoundLevels.routed("alarm"' "$REPO/config/shell/services/TimerService.qml"
+echo "ok:   sound levels wired"
+
 # Hyprland 0.55+ removed these; keep them from creeping back in.
 ! grep -rq 'workspace_swipe' "$REPO/config/hypr"
 ! grep -rq 'vfr' "$REPO/config/hypr"
@@ -189,12 +207,13 @@ if command -v qmlformat >/dev/null 2>&1; then
              panels/Settings/pages/About/AboutMainView.qml panels/Settings/pages/About/AboutDependency.qml \
              panels/Settings/pages/About/AboutUpdate.qml panels/Settings/pages/About/AboutCredits.qml \
              panels/Settings/pages/About/AboutSettings.qml $(cd "$REPO/config/shell" && ls panels/QuickSettings/phone/*.qml) \
-             panels/OSD/indicators/BrightnessIndicator.qml; do
+             panels/OSD/OSD.qml panels/OSD/OsdCard.qml panels/OSD/OsdValueIndicator.qml widgets/phone/LevelSlider.qml panels/Lock/LockSurface.qml \
+             $(cd "$REPO/config/shell" && ls panels/OSD/indicators/*.qml); do
         qmlformat "$REPO/config/shell/$f" >/dev/null
     done
     # qmlformat chokes on pragma Singleton/ComponentBehavior; strip pragmas to parse.
     TMPQ="$(mktemp --suffix=.qml)"
-    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml services/DrawerPull.qml services/Wakeups.qml services/AlarmService.qml services/TimerService.qml services/ReminderService.qml services/PhoneControls.qml services/QuickToggles.qml services/AutoRotate.qml services/Screenshot.qml core/Appearance.qml services/TouchStream.qml services/NavGesture.qml services/BackNavigation.qml; do
+    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml services/DrawerPull.qml services/Wakeups.qml services/SoundLevels.qml services/Osd.qml services/Audio.qml services/AlarmService.qml services/TimerService.qml services/ReminderService.qml services/PhoneControls.qml services/QuickToggles.qml services/AutoRotate.qml services/Screenshot.qml core/Appearance.qml services/TouchStream.qml services/NavGesture.qml services/BackNavigation.qml; do
         grep -v '^pragma ' "$REPO/config/shell/$f" > "$TMPQ"
         qmlformat "$TMPQ" >/dev/null
     done
@@ -232,11 +251,14 @@ jq -e '.install_dir != "" and .channel == "canary"' "$TMP/.config/nandoroid/inst
 [ -f "$TMP/.config/quickshell/nandoroid/core/PhoneConfig.qml" ]
 grep -q 'scale = "2.25"' "$TMP/.config/hypr/nandoroid/phone.lua"
 grep -q '# >>> hyprphone >>>' "$TMP/.bash_profile"
+[ -f "$TMP/.config/hyprphone/levels.conf" ]
+[ -f "$TMP/.config/systemd/user/pipewire.service.wants/hyprphone-levels.service" ]
 echo "ok:   fake-HOME install"
 HOME="$TMP" "$REPO/install.sh" --uninstall --no-autologin >/dev/null
 [ ! -e "$TMP/.config/quickshell/nandoroid" ]
 [ ! -e "$TMP/.config/hypr/nandoroid" ]
 ! grep -q 'hyprphone' "$TMP/.bash_profile"
+[ -z "$(find "$TMP/.config/systemd" "$TMP/.config/pipewire" -name '*hyprphone*' 2>/dev/null)" ]
 echo "ok:   fake-HOME uninstall"
 
 # Eidolon's way: an unpacked archive, and here also a repository that cannot be reached.

@@ -14,7 +14,9 @@ Singleton {
     // Misc props
     property bool ready: Pipewire.defaultAudioSink?.ready ?? false
     property PwNode sink: Pipewire.defaultAudioSink
-    property PwNode source: Pipewire.defaultAudioSource
+    // Without a microphone PipeWire names what is playing as the source: its volume is the
+    // media's, not a microphone's
+    property PwNode source: Pipewire.defaultAudioSource?.isSink ? null : Pipewire.defaultAudioSource
     
     // Convenience properties for UI
     property real volume: sink?.audio.volume ?? 0
@@ -69,7 +71,7 @@ Singleton {
             const isDummy = (node.name || "").toLowerCase().includes("dummy") 
                          || (node.description || "").toLowerCase().includes("dummy")
                          || (node.nickname || "").toLowerCase().includes("dummy");
-            return (node.isSink === isSink) && node.audio && !node.isStream && !isDummy
+            return (node.isSink === isSink) && node.audio && !node.isStream && !isDummy && !SoundLevels.hidden(node.name || "")
         })
     }
 
@@ -78,7 +80,7 @@ Singleton {
             const isDummy = (node.name || "").toLowerCase().includes("dummy") 
                          || (node.description || "").toLowerCase().includes("dummy")
                          || (node.nickname || "").toLowerCase().includes("dummy");
-            return (node.isSink === isSink) && node.audio && node.isStream && !isDummy
+            return (node.isSink === isSink) && node.audio && node.isStream && !isDummy && !SoundLevels.hidden(node.name || "")
         })
     }
 
@@ -114,10 +116,10 @@ Singleton {
 
     // Internals
     PwObjectTracker {
-        objects: [sink, source]
+        objects: [root.sink, root.source].filter(n => n !== null)
     }
 
-    function playSystemSound(soundName) {
+    function systemSoundCommand(soundName) {
         // Resolve .oga/.ogg at runtime — themes ship different variants
         // (freedesktop has both: firing two ffplay would double the sound).
         // ~/.local/share/sounds wins over /usr/share/sounds; falls back to
@@ -126,16 +128,19 @@ Singleton {
         const system = `/usr/share/sounds/${root.audioTheme}/stereo/${soundName}`;
         const freedesktop = `/usr/share/sounds/freedesktop/stereo/${soundName}`;
         const script = `f='${local}.oga'; [ -f "$f" ] || f='${local}.ogg'; [ -f "$f" ] || f='${system}.oga'; [ -f "$f" ] || f='${system}.ogg'; [ -f "$f" ] || f='${freedesktop}.oga'; [ -f "$f" ] || f='${freedesktop}.ogg'; exec ffplay -nodisp -autoexit "$f"`;
-        Quickshell.execDetached(["bash", "-c", script]);
+        return ["bash", "-c", script];
     }
 
-    // Plays the configured notification sound; falls back to the theme default.
-    function playNotificationSound() {
+    function playSystemSound(soundName) {
+        Quickshell.execDetached(SoundLevels.routed("notification", systemSoundCommand(soundName)));
+    }
+
+    // The configured notification sound, or the theme default.
+    readonly property var notificationCommand: {
         const custom = (Config.ready && Config.options.sounds) ? Config.options.sounds.notification : "";
-        if (custom !== "") {
-            Quickshell.execDetached(["ffplay", "-nodisp", "-autoexit", custom]);
-            return;
-        }
-        playSystemSound("message-new-instant");
+        return custom !== "" ? ["ffplay", "-nodisp", "-autoexit", custom] : systemSoundCommand("message-new-instant");
+    }
+    function playNotificationSound() {
+        Quickshell.execDetached(SoundLevels.routed("notification", root.notificationCommand));
     }
 }

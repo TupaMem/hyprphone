@@ -67,7 +67,7 @@ ColumnLayout {
             return;
         }
         previewProc.running = false;
-        previewProc.command = root.previewCommand(kind);
+        previewProc.command = SoundLevels.routed(kind === "notification" ? kind : "alarm", root.previewCommand(kind));
         previewProc.running = true;
         root.previewing = kind;
     }
