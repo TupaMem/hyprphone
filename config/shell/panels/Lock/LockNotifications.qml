@@ -7,7 +7,8 @@ import "../../widgets"
 
 /**
  * The newest notifications, one card per app. Settings say how much of them anyone who
- * picks up the phone may read: "full", "apps" (who, not what) or "none".
+ * picks up the phone may read: "full", "apps" (who, not what) or "none". The lock's own
+ * swipe area is above and below them, so it asks here what a tap is on.
  */
 ColumnLayout {
     id: root
@@ -18,6 +19,13 @@ ColumnLayout {
     readonly property real s: Appearance.effectiveScale
     spacing: 6 * s
 
+    property Item held: null // under the finger
+    // for LockContext.openAfter
+    function under(at: point): Item {
+        const item = root.childAt(at.x, at.y);
+        return item?.opens ? item : null;
+    }
+
     Repeater {
         model: root.apps.slice(0, root.most)
         Rectangle {
@@ -27,10 +35,13 @@ ColumnLayout {
             readonly property var last: group ? group.notifications[group.notifications.length - 1] : null
             readonly property int count: group?.notifications.length ?? 0
 
+            readonly property int opens: last?.notificationId ?? 0
+
             Layout.fillWidth: true
             implicitHeight: 62 * root.s
             radius: 22 * root.s
-            color: Qt.rgba(0, 0, 0, 0.42)
+            color: Qt.rgba(0, 0, 0, root.held === card ? 0.62 : 0.42)
+            Behavior on color { ColorAnimation { duration: 90 } }
 
             RowLayout {
                 anchors { fill: parent; leftMargin: 12 * root.s; rightMargin: 16 * root.s }
@@ -71,7 +82,11 @@ ColumnLayout {
         }
     }
     StyledText {
-        Layout.alignment: Qt.AlignHCenter
+        Layout.fillWidth: true
+        horizontalAlignment: Text.AlignHCenter
+        readonly property int opens: -1
+        topPadding: 12 * root.s
+        bottomPadding: 14 * root.s
         visible: root.apps.length > root.most
         text: I18nService.tr("%1 more").arg(root.apps.length - root.most)
         font.pixelSize: Appearance.font.pixelSize.small

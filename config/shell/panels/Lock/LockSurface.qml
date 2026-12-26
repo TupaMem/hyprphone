@@ -28,6 +28,9 @@ FocusScope {
         else root.entering = true;
     }
 
+    // put away the keys: what was tapped is not wanted any more
+    onEnteringChanged: if (!entering) LockContext.openAfter = 0
+
     focus: true
     Component.onCompleted: forceActiveFocus()
     // a keyboard plugged into the phone
@@ -73,21 +76,32 @@ FocusScope {
         property real fromY: 0
         property bool dragging: false
         property real at: 0
-        onPressed: mouse => fromY = mouse.y
+        function under(mouse): Item { return root.shown > 0 ? null : notifications.under(mapToItem(notifications, mouse.x, mouse.y)); }
+        onPressed: mouse => { fromY = mouse.y; notifications.held = under(mouse); }
         onPositionChanged: mouse => {
             const up = (fromY - mouse.y) / (root.height * 0.3);
             if (!dragging && Math.abs(fromY - mouse.y) < 12 * root.s) return;
             at = Math.max(0, Math.min(1, (root.entering ? 1 : 0) + up));
             dragging = true;
+            notifications.held = null;
         }
-        onReleased: {
-            if (!dragging) return;
+        onReleased: mouse => {
+            if (!dragging) {
+                // a notification: the PIN, then its app
+                const card = notifications.held;
+                notifications.held = null;
+                if (card && card === under(mouse)) {
+                    LockContext.openAfter = card.opens;
+                    root.enter();
+                }
+                return;
+            }
             const open = root.entering ? at > 0.7 : at > 0.3;
             if (open && !root.entering) root.enter();
             else if (!open) root.entering = false;
             dragging = false;
         }
-        onCanceled: dragging = false
+        onCanceled: { dragging = false; notifications.held = null; }
     }
 
     // The status bar is not above a session lock
@@ -153,6 +167,7 @@ FocusScope {
                 PhoneMedia { anchors.fill: parent }
             }
             LockNotifications {
+                id: notifications
                 Layout.fillWidth: true
                 Layout.topMargin: 12 * root.s
             }

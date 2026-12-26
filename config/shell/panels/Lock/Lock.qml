@@ -57,7 +57,19 @@ Scope {
 
     Connections {
         target: LockContext
-        function onUnlocked() { GlobalStates.screenLocked = false; }
+        function onUnlocked() {
+            opener.what = LockContext.openAfter;
+            LockContext.openAfter = 0;
+            GlobalStates.screenLocked = false;
+            if (opener.what !== 0) opener.restart();
+        }
+    }
+    // once the lock has let go of the screen; one that opens nothing is shown in the shade
+    Timer {
+        id: opener
+        property int what: 0
+        interval: 200
+        onTriggered: if (!GlobalStates.screenLocked && !Notifications.open(what)) GlobalStates.showNotifications()
     }
 
     Connections {
