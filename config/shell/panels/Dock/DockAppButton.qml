@@ -57,7 +57,7 @@ DockButton {
     onClicked: {
         if (!appToplevel || !appToplevel.toplevels) return;
         if (appToplevel.toplevels.length === 0) {
-            if (root.desktopEntry) root.desktopEntry.execute();
+            if (root.desktopEntry) LauncherSearch.launchApp(root.desktopEntry);
             return;
         }
         lastFocused = (lastFocused + 1) % appToplevel.toplevels.length
@@ -65,7 +65,7 @@ DockButton {
     }
 
     middleClickAction: () => {
-        if (root.desktopEntry) root.desktopEntry.execute();
+        if (root.desktopEntry) LauncherSearch.launchApp(root.desktopEntry);
     }
 
     contentItem: Item {

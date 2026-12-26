@@ -431,7 +431,7 @@ Singleton {
             }
             if (action) action.invoke();
             // the app may have quit since, and nobody hears the action
-            if (!window && entry) action ? answer.wait(entry) : entry.execute();
+            if (!window && entry) action ? answer.wait(entry) : LauncherSearch.launchApp(entry);
         }
         if (stays) root.timeoutNotification(id);
         else root.discardNotification(id);
@@ -447,7 +447,7 @@ Singleton {
             answer.front = (HyprlandData.windowList.find(w => w.focusHistoryID === 0)?.address ?? "").replace(/^0x/, "");
             restart();
         }
-        onTriggered: entry?.execute()
+        onTriggered: if (entry) LauncherSearch.launchApp(entry)
     }
     Connections {
         target: Hyprland

@@ -745,10 +745,16 @@ Singleton {
             return;
         }
         let cmd = args.map(root._shQuote).join(" ");
+        // A scope of its own, so eidolon-power can freeze it while the screen is off.
+        // Not an Android window: its frames have to be taken as they come.
+        const own = !String(args[0]).includes("eidolon-android");
+        const run = own ? "run=; command -v eidolon-app >/dev/null && run='eidolon-app -n "
+            + String(entry.id).replace(/[^A-Za-z0-9_.-]/g, "-") + " --'; " : "run=; ";
         if (entry.runInTerminal)
-            cmd = "if command -v kitty >/dev/null; then exec kitty " + cmd
-                + "; elif command -v foot >/dev/null; then exec foot " + cmd
-                + "; else exec alacritty -e " + cmd + "; fi";
+            cmd = run + "if command -v kitty >/dev/null; then exec $run kitty " + cmd
+                + "; elif command -v foot >/dev/null; then exec $run foot " + cmd
+                + "; else exec $run alacritty -e " + cmd + "; fi";
+        else cmd = run + "exec $run " + cmd;
         if (entry.workingDirectory)
             cmd = "cd " + root._shQuote(entry.workingDirectory) + " && " + cmd;
         const lua = cmd.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
