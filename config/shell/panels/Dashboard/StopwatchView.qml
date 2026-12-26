@@ -137,7 +137,7 @@ Item {
                         StyledText {
                             Layout.alignment: Qt.AlignHCenter
                             text: ((index + 1) < 10 ? "0" : "") + (index + 1)
-                            color: isCurrent ? Appearance.colors.colOnLayer1 : (isFastest ? root.calOnAccent : (isSlowest ? Appearance.m3colors.m3error : Appearance.colors.colOnLayer1))
+                            color: isCurrent ? Appearance.colors.colOnLayer1 : (isFastest ? root.calAccent : (isSlowest ? Appearance.m3colors.m3error : Appearance.colors.colOnLayer1))
                             font.pixelSize: 12 * Appearance.effectiveScale
                             font.features: { "tnum": 1 }
                         }
@@ -145,7 +145,7 @@ Item {
                         StyledText {
                             Layout.alignment: Qt.AlignHCenter
                             text: isCurrent ? StopwatchService.formatTime(StopwatchService.currentLapMs) : StopwatchService.formatTime(lapData ? lapData.lapMs : 0)
-                            color: isCurrent ? Appearance.colors.colOnLayer1 : (isFastest ? root.calOnAccent : (isSlowest ? Appearance.m3colors.m3error : Appearance.colors.colSubtext))
+                            color: isCurrent ? Appearance.colors.colOnLayer1 : (isFastest ? root.calAccent : (isSlowest ? Appearance.m3colors.m3error : Appearance.colors.colSubtext))
                             font.pixelSize: 12 * Appearance.effectiveScale
                             font.family: Appearance.font.family.numbers
                             font.features: { "tnum": 1 }
@@ -154,7 +154,7 @@ Item {
                         StyledText {
                             Layout.alignment: Qt.AlignHCenter
                             text: isCurrent ? StopwatchService.formatTime(StopwatchService.elapsedMs) : StopwatchService.formatTime(lapData ? lapData.totalMs : 0)
-                            color: isCurrent ? Appearance.colors.colSubtext : (isFastest ? root.calOnAccent : (isSlowest ? Appearance.m3colors.m3error : Appearance.colors.colSubtext))
+                            color: isCurrent ? Appearance.colors.colSubtext : (isFastest ? root.calAccent : (isSlowest ? Appearance.m3colors.m3error : Appearance.colors.colSubtext))
                             font.pixelSize: 12 * Appearance.effectiveScale
                             font.family: Appearance.font.family.numbers
                             font.features: { "tnum": 1 }
