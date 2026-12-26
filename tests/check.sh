@@ -207,13 +207,13 @@ if command -v qmlformat >/dev/null 2>&1; then
              panels/Settings/pages/About/AboutMainView.qml panels/Settings/pages/About/AboutDependency.qml \
              panels/Settings/pages/About/AboutUpdate.qml panels/Settings/pages/About/AboutCredits.qml \
              panels/Settings/pages/About/AboutSettings.qml $(cd "$REPO/config/shell" && ls panels/QuickSettings/phone/*.qml) \
-             panels/Lock/LockSurface.qml \
+             panels/OSD/OSD.qml panels/OSD/OsdCard.qml panels/OSD/OsdValueIndicator.qml widgets/phone/LevelSlider.qml panels/Lock/LockSurface.qml \
              $(cd "$REPO/config/shell" && ls panels/OSD/indicators/*.qml); do
         qmlformat "$REPO/config/shell/$f" >/dev/null
     done
     # qmlformat chokes on pragma Singleton/ComponentBehavior; strip pragmas to parse.
     TMPQ="$(mktemp --suffix=.qml)"
-    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml services/DrawerPull.qml services/Wakeups.qml services/SoundLevels.qml services/Audio.qml services/AlarmService.qml services/TimerService.qml services/ReminderService.qml services/PhoneControls.qml services/QuickToggles.qml services/AutoRotate.qml services/Screenshot.qml core/Appearance.qml services/TouchStream.qml services/NavGesture.qml services/BackNavigation.qml; do
+    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml services/DrawerPull.qml services/Wakeups.qml services/SoundLevels.qml services/Osd.qml services/Audio.qml services/AlarmService.qml services/TimerService.qml services/ReminderService.qml services/PhoneControls.qml services/QuickToggles.qml services/AutoRotate.qml services/Screenshot.qml core/Appearance.qml services/TouchStream.qml services/NavGesture.qml services/BackNavigation.qml; do
         grep -v '^pragma ' "$REPO/config/shell/$f" > "$TMPQ"
         qmlformat "$TMPQ" >/dev/null
     done

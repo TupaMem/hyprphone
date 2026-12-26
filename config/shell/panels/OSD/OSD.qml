@@ -8,13 +8,11 @@ import "../../core"
 import "../../services"
 
 /**
- * Refactored OSD (On-Screen Display) for v1.1
- * Horizontal Mode inspired by Android 16 (Material 3 Expressive).
- * Positioned bottom-center of the screen.
+ * OSD (On-Screen Display): notices that a level changed and shows OsdCard for a while.
+ * Its state is services/Osd.qml.
  */
 Scope {
     id: root
-    property string protectionMessage: ""
     property var focusedScreen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name)
 
     property string currentIndicator: "volume"
@@ -27,17 +25,6 @@ Scope {
         onTriggered: root.ready = true
     }
 
-    property var indicators: [
-        { id: "volume",         sourceUrl: "indicators/VolumeIndicator.qml" },
-        { id: "brightness",     sourceUrl: "indicators/BrightnessIndicator.qml" },
-        { id: "playerVolume",   sourceUrl: "indicators/PlayerVolumeIndicator.qml" },
-        { id: "charging",       sourceUrl: "indicators/ChargingIndicator.qml" },
-        { id: "powerMode",      sourceUrl: "indicators/PowerModeIndicator.qml" },
-        { id: "conservation",   sourceUrl: "indicators/ConservationIndicator.qml" },
-        { id: "layout",         sourceUrl: "indicators/LayoutIndicator.qml" },
-        { id: "microphone",     sourceUrl: "indicators/MicrophoneIndicator.qml" },
-    ]
-
     readonly property bool isPcIslandActive: Config.ready && Config.options.statusBar && Config.options.statusBar.centerModule === "pcIsland"
     readonly property bool hasFullscreen: HyprlandData.fullscreenActive
 
@@ -48,8 +35,7 @@ Scope {
         // Bridge to PcIsland when active, otherwise float. Bridging also
         // covers lockscreen since the lock pill renders the island OSD.
         if (root.isPcIslandActive && !root.hasFullscreen) {
-            osdLoader.active = false;
-            osdTimeout.stop();
+            Osd.hide();
             GlobalStates.osdIndicatorType = root.currentIndicator
             GlobalStates.osdVolumeOpen = true
             pcIslandOsdTimer.restart()
@@ -57,25 +43,13 @@ Scope {
         }
         pcIslandOsdTimer.stop();
         GlobalStates.osdVolumeOpen = false;
-        osdLoader.active = true;
-        osdTimeout.restart();
+        Osd.show(root.currentIndicator);
     }
 
     Timer {
         id: pcIslandOsdTimer
-        interval: (Config.options.osd && Config.options.osd.timeout) ? Config.options.osd.timeout : 2000
+        interval: Osd.stay
         onTriggered: GlobalStates.osdVolumeOpen = false
-    }
-
-    Timer {
-        id: osdTimeout
-        interval: (Config.options.osd && Config.options.osd.timeout) ? Config.options.osd.timeout : 2000
-        repeat: false
-        running: false
-        onTriggered: {
-            osdLoader.active = false;
-            root.protectionMessage = "";
-        }
     }
 
     // ── Signal Connections ──
@@ -102,6 +76,14 @@ Scope {
             root.triggerOsd();
         }
         function onMutedChanged() {
+            root.currentIndicator = "volume";
+            root.triggerOsd();
+        }
+    }
+
+    Connections {
+        target: SoundLevels.keys === "alarm" ? SoundLevels.alarmSink.audio : null
+        function onVolumeChanged() {
             root.currentIndicator = "volume";
             root.triggerOsd();
         }
@@ -155,26 +137,15 @@ Scope {
     }
 
     // ── OSD Visual Layer ──
-    Loader {
-        id: osdLoader
-        active: false
+    // The window covers the screen and only the card in it takes touches, so that the card
+    // can slide and unfold without the compositor resizing anything.
+    LazyLoader {
+        active: Osd.shown && !GlobalStates.screenLocked || leaving.running
 
-        sourceComponent: PanelWindow {
+        PanelWindow {
             id: osdRoot
             color: "transparent"
-
-            // Below the status bar on a phone, whose bottom belongs to the on-screen
-            // keyboard, and while locked, where the bottom has the lock screen's island.
-            readonly property bool atTop: PhoneConfig.enabled || GlobalStates.screenLocked
-            anchors {
-                bottom: !atTop
-                top: atTop
-            }
-
-            margins {
-                bottom: atTop ? 0 : 80 * Appearance.effectiveScale // Android 16 style bottom margin (elevated)
-                top: atTop ? Appearance.sizes.statusBarHeightCurrent + 12 * Appearance.effectiveScale : 0
-            }
+            anchors { top: true; bottom: true; left: true; right: true }
 
             // Sync screen with Hyprland focus
             screen: root.focusedScreen
@@ -185,40 +156,17 @@ Scope {
 
             WlrLayershell.namespace: "quickshell:osd"
             WlrLayershell.layer: WlrLayer.Overlay
-            exclusiveZone: -1 // Floating
+            exclusionMode: ExclusionMode.Ignore
 
-            // Window is 40px wider than the OSD pill to provide 'rendering air' and prevent noise
-            implicitWidth: osdIndicatorLoader.implicitWidth + (40 * Appearance.effectiveScale)
-            implicitHeight: osdIndicatorLoader.implicitHeight + (20 * Appearance.effectiveScale)
-            visible: osdLoader.active
-
-            // Animation for appearance
-            onVisibleChanged: {
-                if (visible) {
-                    osdIndicatorLoader.opacity = 0;
-                    osdIndicatorLoader.scale = 0.95;
-                    contentAnim.restart();
-                }
-            }
-
-            ParallelAnimation {
-                id: contentAnim
-                NumberAnimation { target: osdIndicatorLoader; property: "opacity"; from: 0; to: 1; duration: 250; easing.type: Easing.OutQuint }
-                NumberAnimation { target: osdIndicatorLoader; property: "scale"; from: 0.95; to: 1; duration: 350; easing.type: Easing.OutQuint }
-            }
-
-            Loader {
-                id: osdIndicatorLoader
-                anchors.centerIn: parent
-                source: root.indicators.find(i => i.id === root.currentIndicator)?.sourceUrl
-                
-                MouseArea {
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onEntered: osdLoader.active = false // Quick hide on hover
-                }
-            }
+            mask: Region { item: !Osd.shown ? null : Osd.unfolded ? card : card.touchable }
+            OsdCard { id: card; anchors.fill: parent }
         }
+    }
+    // the time the card needs to go
+    Timer { id: leaving; interval: 220 }
+    Connections {
+        target: Osd
+        function onShownChanged() { if (!Osd.shown) leaving.restart(); }
     }
 
     // ── IPC Handlers ──
@@ -226,5 +174,6 @@ Scope {
         target: "osd"
         function showBrightness() { root.currentIndicator = "brightness"; root.triggerOsd(); }
         function showVolume() { root.currentIndicator = "volume"; root.triggerOsd(); }
+        function unfold() { showVolume(); Osd.unfolded = true; }
     }
 }

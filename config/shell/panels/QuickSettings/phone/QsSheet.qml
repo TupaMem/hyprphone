@@ -40,7 +40,7 @@ Item {
 
         Folding {
             id: sliders
-            QsSlider {
+            LevelSlider {
                 Layout.fillWidth: true
                 icon: levels.brightnessIcon
                 value: levels.brightness
@@ -49,7 +49,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8 * root.s
-                QsSlider {
+                LevelSlider {
                     Layout.fillWidth: true
                     icon: levels.volumeIcon
                     value: levels.volume

@@ -28,6 +28,7 @@ Singleton {
     // The shell's panels, front first: what is open, and how Back closes it
     readonly property var panels: [
         { name: "polkit", open: PolkitService.active, close: () => PolkitService.cancel() },
+        { name: "levels", open: Osd.shown && Osd.unfolded, close: () => Osd.hide() },
         { name: "dockMenu", open: GlobalStates.dockMenuOpen, close: () => GlobalStates.dockMenuOpen = false },
         { name: "desktopMenu", open: GlobalStates.desktopContextMenuOpen, close: () => GlobalStates.desktopContextMenuOpen = false },
         { name: "datePicker", open: GlobalStates.datePickerOpen, close: () => GlobalStates.datePickerOpen = false },

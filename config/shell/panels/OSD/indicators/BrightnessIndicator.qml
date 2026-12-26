@@ -1,20 +1,19 @@
-import "../../../core"
 import "../../../services"
+import "../../../core"
+import "../../QuickSettings/phone"
 import QtQuick
-import Quickshell
-import Quickshell.Hyprland
-import "../../widgets"
-import ".." 
+import ".."
 
 OsdValueIndicator {
     id: root
-    property var focusedScreen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name)
-    property var brightnessMonitor: Brightness.getMonitorForScreen(focusedScreen)
     readonly property bool dimming: Hyprsunset.gamma !== 100 && !PhoneConfig.enabled
+    QsLevels { id: levels }
 
-    icon: dimming ? "wb_twilight" : "light_mode"
-    name: dimming ? "Dim" : "Brightness"
+    icon: dimming ? "wb_twilight" : levels.brightnessIcon
+    name: dimming ? I18nService.tr("Dim") : I18nService.tr("Brightness")
     value: dimming
         ? (Hyprsunset.gamma - Hyprsunset.gammaLowerLimit) / (100 - Hyprsunset.gammaLowerLimit)
-        : (root.brightnessMonitor !== undefined ? root.brightnessMonitor.brightness : 0.5)
+        : levels.brightness
+    least: Brightness.minBrightness
+    onMoved: value => levels.setBrightness(value)
 }

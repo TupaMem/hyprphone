@@ -1,6 +1,7 @@
 import "../../../../core"
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import "../../../../core/functions" as Functions
 import "."
 import QtQuick
@@ -40,6 +41,38 @@ Flickable {
                 text: I18nService.tr("Adjust volume levels and manage your audio input/output devices.")
                 font.pixelSize: Appearance.font.pixelSize.normal
                 Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: Appearance.colors.colSubtext
+            }
+        }
+
+        // ── Levels ── each kind of sound at its own (services/SoundLevels.qml)
+        SettingSection {
+            visible: SoundLevels.split
+            Layout.bottomMargin: 0
+            symbol: "volume_up"
+            title: I18nService.tr("Volume")
+            Repeater {
+                model: SoundLevels.kinds
+                LevelSlider {
+                    required property string modelData
+                    readonly property var level: SoundLevels.levels[modelData]
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: 6 * Appearance.effectiveScale
+                    icon: level.icon
+                    name: level.name
+                    value: level.value
+                    least: level.least
+                    enabled: level.enabled
+                    onMoved: value => SoundLevels.set(modelData, value)
+                    onReleased: SoundLevels.sample(modelData)
+                }
+            }
+            StyledText {
+                Layout.fillWidth: true
+                Layout.leftMargin: 4 * Appearance.effectiveScale
+                text: I18nService.tr("The alarm sounds from the phone's speaker, also with Bluetooth headphones on. It never goes silent.")
+                font.pixelSize: Appearance.font.pixelSize.smaller
                 wrapMode: Text.WordWrap
                 color: Appearance.colors.colSubtext
             }
@@ -100,6 +133,7 @@ Flickable {
 
                         // Master volume
                         RowLayout {
+                            visible: Audio.source !== null
                             spacing: 8 * Appearance.effectiveScale
                             Layout.leftMargin: 2 * Appearance.effectiveScale
                             Layout.rightMargin: 2 * Appearance.effectiveScale
@@ -122,6 +156,7 @@ Flickable {
                             }
                         }
                         StyledSlider {
+                            visible: Audio.source !== null
                             Layout.fillWidth: true
                             opacity: Audio.microphoneMuted ? 0.4 : 1.0
                             Behavior on opacity { NumberAnimation { duration: 150 } }
@@ -271,6 +306,7 @@ Flickable {
 
                         // Master volume
                         RowLayout {
+                            visible: !SoundLevels.split
                             spacing: 8 * Appearance.effectiveScale
                             Layout.leftMargin: 2 * Appearance.effectiveScale
                             Layout.rightMargin: 2 * Appearance.effectiveScale
@@ -293,6 +329,7 @@ Flickable {
                             }
                         }
                         StyledSlider {
+                            visible: !SoundLevels.split
                             Layout.fillWidth: true
                             opacity: Audio.muted ? 0.4 : 1.0
                             Behavior on opacity { NumberAnimation { duration: 150 } }
