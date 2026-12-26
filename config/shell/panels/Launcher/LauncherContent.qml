@@ -89,6 +89,9 @@ Rectangle {
     }
 
     StyledRectangularShadow {
+        // hyprphone: not on the phone sheet. While it moved, the shadow showed through
+        // as a darker background, which turned lighter once it came to rest.
+        visible: !PhoneConfig.enabled
         target: root
         radius: root.radius
         color: Functions.ColorUtils.applyAlpha(Appearance.colors.colShadow, 0.2)
