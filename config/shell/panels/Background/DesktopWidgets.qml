@@ -210,6 +210,14 @@ Variants {
                     }
                 }
             }
+            // hyprphone: a long press on the empty desktop, as a right click
+            pressAndHoldInterval: 450
+            onPressAndHold: (mouse) => {
+                if (!PhoneConfig.enabled || mouse.button !== Qt.LeftButton || pulling || rising) return;
+                if (!widgetRoot.shouldInteract || widgetRoot.isWorkspaceChanging) return;
+                isDragging = false;
+                desktopContextMenu.openAt(mouse.x, mouse.y, null);
+            }
             onReleased: letGo()
             onCanceled: letGo()
         }

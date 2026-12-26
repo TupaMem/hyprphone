@@ -92,7 +92,19 @@ Button {
         hoverEnabled: true
         cursorShape: root.pointingHandCursor ? Qt.PointingHandCursor : Qt.ArrowCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        // hyprphone: a finger has no right button, a long press stands for it; the lift
+        // that ends it is not a tap
+        property bool held: false
+        pressAndHoldInterval: 450
+        onPressAndHold: (event) => {
+            if (!PhoneConfig.enabled || !root.altAction || event.button !== Qt.LeftButton) return;
+            held = true;
+            root.down = false;
+            if (root.rippleEnabled) rippleFadeAnim.restart();
+            root.altAction(event);
+        }
         onPressed: (event) => { 
+            held = false;
             if(event.button === Qt.RightButton) {
                 if (root.altAction) root.altAction(event);
                 return;
@@ -108,7 +120,7 @@ Button {
         }
         onReleased: (event) => {
             root.down = false;
-            if (event.button != Qt.LeftButton) return;
+            if (event.button != Qt.LeftButton || held) return;
             if (root.rippleEnabled) rippleFadeAnim.restart();
             // hyprphone: a finger that slides off the button before lifting cancels the
             // press, like Android (a small slop keeps slightly shaky taps working)

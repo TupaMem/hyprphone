@@ -83,7 +83,8 @@ Item {
             dockBottomInset: root.buttonPadding
             height: parent.height
             altAction: (event) => {
-                const pos = appButton.mapToItem(null, event.x, event.y);
+                // hyprphone: the menu stands above the button, not under the finger
+                const pos = appButton.mapToItem(null, event.x, PhoneConfig.enabled ? 0 : event.y);
                 root.requestContextMenu(modelData, pos.x, pos.y);
             }
         }
