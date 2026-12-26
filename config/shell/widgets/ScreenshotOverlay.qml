@@ -31,7 +31,12 @@ PanelWindow {
     }
 
     implicitWidth: 450 * Appearance.effectiveScale
-    implicitHeight: 550 * Appearance.effectiveScale
+    implicitHeight: 550 * Appearance.effectiveScale + bottomInset
+    // hyprphone: above the dock and the on-screen keyboard. It makes room for a dock that
+    // comes back, but does not drop under the finger when the dock goes.
+    property real bottomInset: 0
+    readonly property real taken: Math.max(GlobalStates.dockInset, OnScreenKeyboard.height)
+    onTakenChanged: if (visible) bottomInset = Math.max(bottomInset, taken)
 
     color: "transparent"
     visible: imagePath !== "" && !isDeleting
@@ -48,6 +53,7 @@ PanelWindow {
     onImagePathChanged: {
         if (imagePath !== "") {
             displayPath = "file://" + imagePath + "?" + new Date().getTime();
+            bottomInset = taken;
             hideTimer.restart();
         }
     }
@@ -64,6 +70,7 @@ PanelWindow {
         id: mainContent
         anchors.fill: parent
         anchors.margins: 24 * Appearance.effectiveScale
+        anchors.bottomMargin: 24 * Appearance.effectiveScale + root.bottomInset
 
         // Hover detection localized to content only
         MouseArea {

@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../core"
+import "../core/functions/launcherSearch.js" as Rules
 import "../services"
 
 /**
@@ -87,11 +88,72 @@ Singleton {
         return root.resolveId(appId);
     }
 
+    // ── hyprphone: whose pins they are ──
+    // The user's own, or, until the first one is made by hand, the apps a phone has in its
+    // dock, picked out of what is installed: a new browser turns up there by itself.
+    readonly property bool pinsChosen: !PhoneConfig.enabled || (Config.ready && Config.options.dock.pinsChosen)
+    readonly property var firstPins: root.pinsChosen ? [] : Rules.dockApps(Array.from(DesktopEntries.applications.values)
+        .filter(e => !e.noDisplay).map(e => ({ id: e.id, name: e.name, categories: Array.from(e.categories ?? []) })))
+    readonly property var pins: !Config.ready ? [] : root.pinsChosen ? Array.from(Config.options.dock.pinnedApps ?? []) : root.firstPins
+    // Resolved, lower case. A pin whose app is not installed is not shown, but stays in the
+    // list: the app may only be away while it is being updated.
+    readonly property var seenPins: {
+        DesktopEntries.applications.values.length;
+        return root.pins.filter(p => !PhoneConfig.enabled || root.resolveEntry(p)).map(p => root.resolveId(p).toLowerCase());
+    }
+    function setPins(list): void {
+        Config.options.dock.pinnedApps = list;
+        Config.options.dock.pinsChosen = true;
+        root.pinVersion++;
+    }
+
+    // An older config: the dock had buttons for Recents, screenshots and the drawer, all on
+    // by default, and kitty and dolphin pinned. Settings > Customize > Dock brings the
+    // buttons back; pins that are not those two were made by the user and stay.
+    readonly property int savedVersion: Config.ready ? Config.options.dock.phoneVersion : 1
+    onSavedVersionChanged: Qt.callLater(root.migrate)
+    Component.onCompleted: Qt.callLater(root.migrate)
+    function migrate(): void {
+        const dock = Config.options.dock;
+        if (!PhoneConfig.enabled || !Config.ready || dock.phoneVersion >= 1) return;
+        dock.showOverview = false;
+        dock.showScreenshots = false;
+        dock.showLauncher = false;
+        dock.pinsChosen = Array.from(dock.pinnedApps).join() !== "kitty,org.kde.dolphin";
+        dock.phoneVersion = 1;
+    }
+
     function isPinned(appId) {
         if (!Config.ready) return false;
         const id = root.resolveId(appId);
         // Resolve both sides so legacy pins (e.g. "spotify") match their canonical id (e.g. "spotify-adblock").
-        return Config.options.dock.pinnedApps.map(p => root.resolveId(p).toLowerCase()).indexOf(id) !== -1;
+        return root.pins.map(p => root.resolveId(p).toLowerCase()).indexOf(id) !== -1;
+    }
+
+    // What the dock knows of an app, also of one that is not in it
+    function appFor(appId): var {
+        const id = root.resolveId(appId);
+        return root.apps.find(a => a.appId === id) ?? { appId: id, pinned: false, toplevels: [] };
+    }
+
+    // The shell's own windows (Settings, System Monitor) are not an app that could be
+    // pinned, started or stopped
+    function isShell(appId): bool { return /^(org\.)?quickshell$/i.test(appId ?? ""); }
+
+    // The app's windows as Hyprland knows them, those put away included
+    function windowsOf(appId): var {
+        return HyprlandData.windowList.filter(w => root.resolveId(w.class) === appId);
+    }
+    function closeWindows(app): void {
+        const addresses = root.windowsOf(app.appId).map(w => w.address);
+        if (addresses.length > 0) Tasks.close(addresses);
+        else for (const t of app.toplevels) t.close();
+    }
+    // at once and without asking the app: what it had not saved is lost
+    function forceStop(appId): void {
+        if (root.isShell(appId)) return;
+        const pids = new Set(root.windowsOf(appId).map(w => w.pid).filter(p => p > 1));
+        if (pids.size > 0) Quickshell.execDetached(["kill", "-9", ...Array.from(pids, String)]);
     }
 
     function togglePin(appId) {
@@ -101,30 +163,30 @@ Singleton {
         const storeLow = storeId.toLowerCase();
 
         // Normalize existing pins to their canonical ids first (migrates legacy entries).
-        let pinned = Array.from(Config.options.dock.pinnedApps).map(p => root.resolveId(p));
+        let pinned = root.pins.map(p => root.resolveId(p));
 
         const idx = pinned.map(p => p.toLowerCase()).indexOf(storeLow);
         if (idx !== -1) pinned.splice(idx, 1);
         else pinned.push(storeId);
-        Config.options.dock.pinnedApps = pinned;
-        root.pinVersion++;
+        root.setPins(pinned);
+    }
+
+    // is there a place to move to on that side
+    function canMove(appId, direction): bool {
+        const id = root.resolveId(appId);
+        const row = root.seenPins.includes(id) ? root.seenPins : root.unpinnedOrder;
+        const at = row.indexOf(id);
+        return at !== -1 && row[at + direction] !== undefined;
     }
 
     function moveApp(appId, direction) {
         if (!appId || !Config.ready) return;
-        const pinnedApps = Array.from(Config.options.dock.pinnedApps);
         const lowId = appId.toLowerCase();
-        const resolvedPinned = pinnedApps.map(p => root.resolveId(p).toLowerCase());
-        const isPinned = resolvedPinned.includes(lowId);
-        
-        if (isPinned) {
-            const idx = resolvedPinned.indexOf(lowId);
-            const target = idx + direction;
-            if (target >= 0 && target < pinnedApps.length) {
-                pinnedApps.splice(idx, 1);
-                pinnedApps.splice(target, 0, appId);
-                Config.options.dock.pinnedApps = pinnedApps;
-            }
+        const pinned = root.pins.map(p => root.resolveId(p).toLowerCase());
+
+        if (pinned.includes(lowId)) {
+            const moved = Rules.movePin(pinned, root.seenPins, lowId, direction);
+            if (moved) root.setPins(moved);
         } else {
             const unpinned = Array.from(root.unpinnedOrder);
             const idx = unpinned.indexOf(lowId);
@@ -146,7 +208,7 @@ Singleton {
         const _count = ToplevelManager.toplevels.values.length; 
         const _toplevels = ToplevelManager.toplevels.values;
         const _entryCount = DesktopEntries.applications.values.length;
-        const pinnedApps = Config.options.dock.pinnedApps ?? [];
+        const pinnedApps = root.pins;
         const ignoredRegexStrings = Config.options.dock.ignoredAppRegexes ?? [];
         const ignoredRegexes = ignoredRegexStrings.map(pattern => new RegExp(pattern, "i"));
 
@@ -155,8 +217,7 @@ Singleton {
         // E.g. pinned "spotify" becomes "spotify-adblock" because spotify.desktop is NoDisplay.
         const normalizedPinned = pinnedApps.map(p => root.resolveId(p));
         const normalizedPinnedSet = normalizedPinned.map(p => p.toLowerCase());
-        if (pinnedApps.length !== normalizedPinned.length ||
-            pinnedApps.some((p, i) => p.toLowerCase() !== normalizedPinned[i])) {
+        if (root.pinsChosen && pinnedApps.some((p, i) => p.toLowerCase() !== normalizedPinned[i])) {
             Qt.callLater(() => { Config.options.dock.pinnedApps = normalizedPinned; });
         }
 
@@ -210,7 +271,8 @@ Singleton {
 
         // 4. Final Ordered List of IDs
         let orderedIds = [];
-        for (const id of normalizedPinned) orderedIds.push(id.toLowerCase());
+        for (const id of normalizedPinnedSet)
+            if (root.seenPins.includes(id) || map.get(id).toplevels.length > 0) orderedIds.push(id);
         for (const id of updatedUnpinnedOrder) {
             if (!orderedIds.includes(id)) orderedIds.push(id);
         }

@@ -74,8 +74,13 @@ Scope {
             anchors {
                 horizontalCenter: parent.horizontalCenter
                 bottom: parent.bottom
-                // above the on-screen keyboard while it is open
-                bottomMargin: 12 * Appearance.effectiveScale + OnScreenKeyboard.height
+                // above the on-screen keyboard while it is open, and above the dock
+                bottomMargin: 12 * Appearance.effectiveScale + Math.max(OnScreenKeyboard.height, GlobalStates.dockInset)
+            }
+            // the dock may come or go while it is read
+            Behavior on anchors.bottomMargin {
+                enabled: window.visible
+                animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
             }
             transform: Translate { id: snackbarSlide }
 

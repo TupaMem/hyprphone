@@ -586,11 +586,13 @@ Singleton {
     function _shQuote(a) {
         return "'" + String(a).replace(/'/g, "'\\''") + "'";
     }
-    function launchApp(entry) {
+    // `action`: one of the entry's own shortcuts ("New private window") instead of the app
+    function launchApp(entry, action = null) {
         const onHyprland = !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE");
-        const args = entry && entry.command ? Array.from(entry.command) : [];
+        const what = action ?? entry;
+        const args = what && what.command ? Array.from(what.command) : [];
         if (!PhoneConfig.enabled || !onHyprland || args.length === 0) {
-            entry.execute();
+            what.execute();
             return;
         }
         let cmd = args.map(root._shQuote).join(" ");

@@ -57,6 +57,8 @@ Scope {
                 // SIMPLIFIED VISIBILITY: Toggle the whole window for 'Show Only In Desktop'
                 visible: {
                     if (!Config.ready || GlobalStates.screenLocked || !Config.options.dock.enable) return false;
+                    // Hyprphone: nothing pinned, nothing open: no empty pill
+                    if (PhoneConfig.enabled && TaskbarApps.apps.length === 0 && !dockWindow.ownButtons) return false;
                     // Hyprphone: not over the cards of a swipe
                     if (NavGesture.onScreen && !NavGesture.goingHome) return false;
                     
@@ -70,6 +72,17 @@ Scope {
                     }
                     
                     return true;
+                }
+
+                readonly property bool ownButtons: Config.ready && (Config.options.dock.showOverview || Config.options.dock.showScreenshots || Config.options.dock.showLauncher)
+
+                // hyprphone: how much of the screen's bottom the dock takes, for what has to
+                // stand above it (hints, the picture of a new screenshot)
+                Binding {
+                    target: GlobalStates
+                    property: "dockInset"
+                    value: !dockWindow.visible || !dockWindow.reveal || GlobalStates.launcherOpen ? 0
+                        : dockWindow.dockHeight * dockWindow.dockScale / Appearance.effectiveScale + Math.max(0, visualContainer.bMargin)
                 }
 
                 // Removed restrictive mask to allow shadow to spread
@@ -285,7 +298,12 @@ Scope {
                                                 return (modelData.width - 16) / (dockWindow.dockScale / Appearance.effectiveScale) - 20 * Appearance.effectiveScale
                                                     - own.reduce((sum, b) => sum + b.implicitWidth + mainRowContainer.spacing, 0);
                                             }
-                                            onRequestContextMenu: (appData, x, y) => {
+                                            onRequestContextMenu: (appData, x, y, button) => {
+                                                if (PhoneConfig.enabled) {
+                                                    const p = button.mapToItem(null, 0, 0), q = button.mapToItem(null, button.width, button.height);
+                                                    dockContextMenu.openFor(Qt.rect(p.x, dockWindow.screenY + p.y, q.x - p.x, q.y - p.y), appData);
+                                                    return;
+                                                }
                                                 dockContextMenu.openAt(x, (dockWindow.screenY + (y * (dockWindow.dockScale / Appearance.effectiveScale))), appData);
                                             }
                                             onButtonHoverChanged: (button, appData, hovered) => {
@@ -383,7 +401,7 @@ Scope {
                     }
                 }
 
-                DockContextMenu { id: dockContextMenu; screen: modelData }
+                DockContextMenu { id: dockContextMenu; screen: modelData; inDock: true }
                 DockPreview { id: dockPreview; parentWindow: dockWindow }
             }
         }

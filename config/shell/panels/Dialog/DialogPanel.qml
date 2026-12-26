@@ -160,6 +160,7 @@ Scope {
                                 implicitHeight: 40 * Appearance.effectiveScale
                                 buttonRadius: 20 * Appearance.effectiveScale
                                 buttonText: DialogService.cancelText
+                                visible: buttonText !== ""
                                 colBackground: "transparent"
                                 colBackgroundHover: Appearance.colors.colLayer2Hover
                                 colText: Appearance.m3colors.m3primary
