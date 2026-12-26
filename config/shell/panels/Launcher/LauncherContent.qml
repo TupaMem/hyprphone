@@ -132,6 +132,7 @@ Rectangle {
         function onLauncherOpenChanged() {
             if (GlobalStates.launcherOpen) {
                 root.selectedIndex = 0;
+                root.isKeyboardNavigation = false;
                 // Force scroll to top immediately and after a tiny delay to be sure
                 appGrid.contentY = 0;
                 appGrid.positionViewAtIndex(0, GridView.Beginning);
@@ -368,7 +369,8 @@ Rectangle {
                     AppIcon {
                         anchors.centerIn: parent
                         app: modelData
-                        selected: root.selectedIndex === index
+                        // hyprphone: the mark is for the arrow keys; a finger needs none
+                        selected: root.selectedIndex === index && (!PhoneConfig.enabled || root.isKeyboardNavigation)
                         onHoveredChanged: {
                             if (hovered && GlobalStates.launcherOpen && root.selectedIndex !== index) {
                                 root.isKeyboardNavigation = false;

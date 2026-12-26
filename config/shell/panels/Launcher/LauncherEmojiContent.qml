@@ -345,7 +345,7 @@ ColumnLayout {
                             width: root.emojiCellW
                             height: root.emojiCellSize
                             emoji: modelData
-                            selected: rowData.startIndex + index === root.selectedIndex
+                            selected: rowData.startIndex + index === root.selectedIndex && (!PhoneConfig.enabled || root.isKeyboardNavigation)
                             onHoveredChanged: {
                                 if (hovered && (GlobalStates.launcherOpen)) {
                                     root.isKeyboardNavigation = false;
