@@ -134,20 +134,28 @@ Variants {
         // from the empty desktop the cards come in from the left, at their size
         property bool entering: false
         property real slide: 0
-        NumberAnimation on slide { id: slideAnim; running: false; duration: 250; easing.type: Easing.OutCubic }
+        // Chases its target no faster than this: a flick must not throw the cards in,
+        // a slow finger is followed closely.
+        property real slideTarget: 0
+        readonly property real slideSpeed: 3.5 // of the whole way, per second
+        FrameAnimation {
+            id: slideAnim
+            running: root.shown && root.slide !== root.slideTarget
+            onTriggered: {
+                const t = Math.min(frameTime, 0.034), d = root.slideTarget - root.slide;
+                const step = Math.min(Math.abs(d) * (1 - Math.exp(-t / 0.05)), root.slideSpeed * t);
+                root.slide = Math.abs(d) < 0.002 ? root.slideTarget : root.slide + Math.sign(d) * step;
+            }
+        }
         function slideTo(to: real): void {
-            slideAnim.stop();
-            slideAnim.from = root.slide;
-            slideAnim.to = to;
-            slideAnim.start();
+            root.slideTarget = to;
         }
         // the way up (in screen widths) at which the cards from the home screen are all in
         readonly property real riseTravel: 0.4
         onSlideChanged: MotionLog.note("slide", slide)
         function arrive(fromHome: bool): void {
-            slideAnim.stop();
             root.entering = fromHome;
-            root.slide = fromHome ? 1 : 0;
+            root.slideTarget = root.slide = fromHome ? 1 : 0;
             catchUpAnim.stop();
             root.catchUp = 1;
         }
@@ -254,7 +262,7 @@ Variants {
             if (root.mode !== "drag") return;
             if (root.entering) {
                 lift.jump(1);
-                root.slide = 1 - Math.max(0, Math.min(1, NavGesture.up / root.riseTravel));
+                root.slideTo(1 - Math.max(0, Math.min(1, NavGesture.up / root.riseTravel)));
             } else lift.jump(Math.max(0, root.liftBase + NavGesture.up * root.screenW / root.cardTravel));
             const at = root.grabbedAt - NavGesture.dx * root.screenW / root.spacing;
             position.jump(Math.max(-0.4, Math.min(root.keys.length - 0.6 + (NavGesture.fromHome ? 1 : 0), at)));
@@ -288,9 +296,8 @@ Variants {
             root.homing = false;
             root.fromApp = false;
             root.bare = false;
-            slideAnim.stop();
             root.entering = false;
-            root.slide = 0;
+            root.slideTarget = root.slide = 0;
             patience.stop();
             lift.jump(0);
             root.presence = 1;
