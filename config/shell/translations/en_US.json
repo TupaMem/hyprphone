@@ -1291,5 +1291,12 @@
     "New notification": "New notification",
     "Without text": "Without text",
     "Charging with": "Charging with",
-    "ModemManager does not see one": "ModemManager does not see one"
+    "ModemManager does not see one": "ModemManager does not see one",
+    "Swipe down from the top": "Swipe down from the top",
+    "The first swipe shows notifications and the first two rows of tiles, the second all tiles": "The first swipe shows notifications and the first two rows of tiles, the second all tiles",
+    "Notifications on the left half, quick settings on the right half": "Notifications on the left half, quick settings on the right half",
+    "Two halves": "Two halves",
+    "Two swipes": "Two swipes",
+    "Show Recents Button": "Show Recents Button",
+    "The first one wins, e.g. spotify, firefox": "The first one wins, e.g. spotify, firefox"
 }

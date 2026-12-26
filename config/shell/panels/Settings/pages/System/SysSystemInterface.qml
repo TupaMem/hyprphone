@@ -1,6 +1,7 @@
 import "../../../../core"
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import "../../../../core/functions" as Functions
 import QtQuick
 import QtQuick.Layouts
@@ -60,11 +61,6 @@ ColumnLayout {
                         Config.options.privacy.enable = !Config.options.privacy.enable;
                     }
                 }
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Show Android-style green pill when microphone or camera is active.")
-                }
             }
 
             RowLayout {
@@ -81,10 +77,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Privacy Indicators")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Privacy Indicators")
+                    note: I18nService.tr("Show Android-style green pill when microphone or camera is active.")
                 }
 
                 AndroidToggle {
@@ -120,11 +115,6 @@ ColumnLayout {
                         Config.options.regionSelector.targetRegions.windows = !Config.options.regionSelector.targetRegions.windows;
                     }
                 }
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Enable automatic window detection and snapping when selecting a region.")
-                }
             }
 
             RowLayout {
@@ -141,10 +131,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Region Selector: Window Snapping")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Region Selector: Window Snapping")
+                    note: I18nService.tr("Enable automatic window detection and snapping when selecting a region.")
                 }
 
                 AndroidToggle {
@@ -180,11 +169,6 @@ ColumnLayout {
                         Config.options.interactions.desktop.blockWhenWindowsOpen = !Config.options.interactions.desktop.blockWhenWindowsOpen;
                     }
                 }
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Block right-click, swipe-up, and widget input when windows are open.")
-                }
             }
 
             RowLayout {
@@ -201,10 +185,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Block Desktop Interactions When Windows Open")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Block Desktop Interactions When Windows Open")
+                    note: I18nService.tr("Block right-click, swipe-up, and widget input when windows are open.")
                 }
 
                 AndroidToggle {
@@ -279,10 +262,6 @@ ColumnLayout {
                         Config.options.system.unloadInactivePanels = !Config.options.system.unloadInactivePanels;
                     }
                 }
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Unload heavy panels/pages when closed (slower reopen, lower memory).")
-                }
             }
 
             RowLayout {
@@ -299,10 +278,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Memory Saver")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Memory Saver")
+                    note: I18nService.tr("Unload heavy panels/pages when closed (slower reopen, lower memory).")
                 }
 
                 AndroidToggle {

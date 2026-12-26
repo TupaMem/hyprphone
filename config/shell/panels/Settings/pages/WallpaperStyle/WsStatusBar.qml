@@ -2,6 +2,7 @@ import "../../../../core"
 import "../../../../core/functions" as Functions
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import "."
 import QtQuick
 import QtQuick.Layouts
@@ -1258,84 +1259,30 @@ ColumnLayout {
 
 
                     // ── Notification Unread Attachment (Distro Icon vs Status Icons) ────────────
-                    SegmentedWrapper {
-                        Layout.fillWidth: true
-                        implicitHeight: Math.max(64 * Appearance.effectiveScale, notifPositionRow.implicitHeight)
-                        orientation: Qt.Vertical
-                        color: Appearance.m3colors.m3surfaceContainerHigh
-                        RowLayout {
-                            id: notifPositionRow
-                            anchors.fill: parent
-                            anchors {
-                                leftMargin: 16 * Appearance.effectiveScale
-                                rightMargin: 16 * Appearance.effectiveScale
-                            }
-                            spacing: 16 * Appearance.effectiveScale
-                            MaterialSymbol { text: "notifications"; iconSize: 24 * Appearance.effectiveScale; color: Appearance.colors.colPrimary }
-                            StyledText { text: I18nService.tr("Notification Unread Badge Host"); Layout.fillWidth: true; color: Appearance.colors.colOnLayer1 }
-                            RowLayout {
-                                spacing: 2 * Appearance.effectiveScale
-                                Repeater {
-                                    model: [
-                                        { id: "distroIcon", label: I18nService.tr("Distro Icon") },
-                                        { id: "statusIconsGroup", label: I18nService.tr("Status Icons") }
-                                    ]
-                                    delegate: SegmentedButton {
-                                        required property var modelData
-                                        buttonText: modelData.label
-                                        isHighlighted: Config.ready && Config.options.notifications
-                                            ? (Config.options.notifications.hostModule ?? "distroIcon") === modelData.id
-                                            : modelData.id === "distroIcon"
-                                        colActive: Appearance.m3colors.m3primary
-                                        colActiveText: Appearance.m3colors.m3onPrimary
-                                        colInactive: Appearance.m3colors.m3surfaceContainerLow
-                                        onClicked: if (Config.ready && Config.options.notifications)
-                                            Config.options.notifications.hostModule = modelData.id
-                                    }
-                                }
-                            }
-                        }
+                    ChoiceRow {
+                        // without the distro icon in the bar the status icons carry it (Notifications.badgeHost)
+                        visible: rootColumn.isUsed("distroIcon")
+                        symbol: "notifications"
+                        title: I18nService.tr("Notification Unread Badge Host")
+                        choices: [
+                            { value: "distroIcon", text: I18nService.tr("Distro Icon") },
+                            { value: "statusIconsGroup", text: I18nService.tr("Status Icons") }
+                        ]
+                        value: Config.ready ? Config.options.notifications.hostModule : "distroIcon"
+                        onChosen: value => Config.options.notifications.hostModule = value
                     }
 
                     // ── Notification Counter Style ────────────
-                    SegmentedWrapper {
-                        Layout.fillWidth: true
-                        implicitHeight: Math.max(64 * Appearance.effectiveScale, notifCounterStyleRow.implicitHeight)
-                        orientation: Qt.Vertical
-                        color: Appearance.m3colors.m3surfaceContainerHigh
-                        RowLayout {
-                            id: notifCounterStyleRow
-                            anchors.fill: parent
-                            anchors {
-                                leftMargin: 16 * Appearance.effectiveScale
-                                rightMargin: 16 * Appearance.effectiveScale
-                            }
-                            spacing: 16 * Appearance.effectiveScale
-                            MaterialSymbol { text: "mark_chat_unread"; iconSize: 24 * Appearance.effectiveScale; color: Appearance.colors.colPrimary }
-                            StyledText { text: I18nService.tr("Notification Counter"); Layout.fillWidth: true; color: Appearance.colors.colOnLayer1 }
-                            RowLayout {
-                                spacing: 2 * Appearance.effectiveScale
-                                Repeater {
-                                    model: [
-                                        { id: "counter", label: I18nService.tr("Counter") },
-                                        { id: "simple", label: I18nService.tr("Simple") },
-                                        { id: "hidden", label: I18nService.tr("Hidden") }
-                                    ]
-                                    delegate: SegmentedButton {
-                                        required property var modelData
-                                        buttonText: modelData.label
-                                        isHighlighted: Config.ready && Config.options.notifications
-                                            ? Config.options.notifications.counterStyle === modelData.id
-                                            : modelData.id === "counter"
-                                        colActive: Appearance.m3colors.m3primary
-                                        colActiveText: Appearance.m3colors.m3onPrimary
-                                        colInactive: Appearance.m3colors.m3surfaceContainerLow
-                                        onClicked: if (Config.ready && Config.options.notifications)
-                                            Config.options.notifications.counterStyle = modelData.id
-                                    }
-                                }
-                            }
-                        }
+                    ChoiceRow {
+                        symbol: "mark_chat_unread"
+                        title: I18nService.tr("Notification Counter")
+                        choices: [
+                            { value: "counter", text: I18nService.tr("Counter") },
+                            { value: "simple", text: I18nService.tr("Simple") },
+                            { value: "hidden", text: I18nService.tr("Hidden") }
+                        ]
+                        value: Config.ready ? Config.options.notifications.counterStyle : "counter"
+                        onChosen: value => Config.options.notifications.counterStyle = value
                     }
 
                     // ── System Monitor Options ────────────
@@ -1507,45 +1454,17 @@ ColumnLayout {
                     }
 
                     // ── Workspace Style (Label) ──
-                    SegmentedWrapper {
-                        Layout.fillWidth: true
-                        implicitHeight: Math.max(64 * Appearance.effectiveScale, wsLabelRow.implicitHeight)
-                        orientation: Qt.Vertical
-                        color: Appearance.m3colors.m3surfaceContainerHigh
-                        RowLayout {
-                            id: wsLabelRow
-                            anchors.fill: parent
-                            anchors {
-                                leftMargin: 16 * Appearance.effectiveScale
-                                rightMargin: 16 * Appearance.effectiveScale
-                            }
-                            spacing: 16 * Appearance.effectiveScale
-                            MaterialSymbol { text: "format_list_numbered"; iconSize: 24 * Appearance.effectiveScale; color: Appearance.colors.colPrimary }
-                            StyledText { text: I18nService.tr("Indicator Label"); Layout.fillWidth: true; color: Appearance.colors.colOnLayer1 }
-                            RowLayout {
-                                spacing: 2 * Appearance.effectiveScale
-                                Repeater {
-                                    model: [
-                                        { id: "none", label: I18nService.tr("None") },
-                                        { id: "numeric", label: I18nService.tr("Numeric") },
-                                        { id: "japanese", label: I18nService.tr("Japanese") },
-                                        { id: "roman", label: I18nService.tr("Roman") }
-                                    ]
-                                    delegate: SegmentedButton {
-                                        required property var modelData
-                                        buttonText: modelData.label
-                                        isHighlighted: Config.ready && Config.options.workspaces
-                                            ? (Config.options.workspaces.indicatorLabel ?? "none") === modelData.id
-                                            : modelData.id === "none"
-                                        colActive: Appearance.m3colors.m3primary
-                                        colActiveText: Appearance.m3colors.m3onPrimary
-                                        colInactive: Appearance.m3colors.m3surfaceContainerLow
-                                        onClicked: if (Config.ready && Config.options.workspaces)
-                                            Config.options.workspaces.indicatorLabel = modelData.id
-                                    }
-                                }
-                            }
-                        }
+                    ChoiceRow {
+                        symbol: "format_list_numbered"
+                        title: I18nService.tr("Indicator Label")
+                        choices: [
+                            { value: "none", text: I18nService.tr("None") },
+                            { value: "numeric", text: I18nService.tr("Numeric") },
+                            { value: "japanese", text: I18nService.tr("Japanese") },
+                            { value: "roman", text: I18nService.tr("Roman") }
+                        ]
+                        value: Config.ready ? Config.options.workspaces.indicatorLabel : "none"
+                        onChosen: value => Config.options.workspaces.indicatorLabel = value
                     }
 
                     // ── Island Style ──

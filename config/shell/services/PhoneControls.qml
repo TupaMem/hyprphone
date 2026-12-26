@@ -143,6 +143,7 @@ Singleton {
         interval: 4000
         repeat: true
         running: GlobalStates.quickSettingsOpen || GlobalStates.sessionOpen
+            || GlobalStates.shadeTwoSwipes && GlobalStates.notificationCenterOpen // its first tiles
         triggeredOnStart: true
         onTriggered: root.refresh()
     }

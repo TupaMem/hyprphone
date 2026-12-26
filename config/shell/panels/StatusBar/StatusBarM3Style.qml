@@ -172,7 +172,7 @@ Item {
         m3Color: Appearance.m3colors.m3primaryContainer
         m3ContentColor: Appearance.m3colors.m3onPrimaryContainer
 
-        readonly property bool isHost: (Config.ready && Config.options.notifications && (Config.options.notifications.hostModule ?? "distroIcon") === "distroIcon")
+        readonly property bool isHost: Notifications.badgeHost === "distroIcon"
         readonly property bool showNotif: isHost && (Config.ready && Config.options.notifications && Config.options.notifications.counterStyle !== "hidden") && Notifications.unread > 0
 
         show: true
@@ -261,7 +261,7 @@ Item {
         m3Color: Appearance.m3colors.m3tertiaryContainer
         m3ContentColor: Appearance.m3colors.m3onTertiaryContainer
 
-        readonly property bool isHost: (Config.ready && Config.options.notifications && Config.options.notifications.hostModule === "statusIconsGroup")
+        readonly property bool isHost: Notifications.badgeHost === "statusIconsGroup"
         readonly property bool showNotifBadge: isHost && (Config.options.notifications.counterStyle ?? "counter") !== "hidden" && Notifications.unread > 0
 
         // Unread Notification Badge Item (when hosted on Status Icons Group)

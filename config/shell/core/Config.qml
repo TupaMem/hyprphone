@@ -666,6 +666,10 @@ property JsonObject background: JsonObject {
                 // Where a newly opened app goes: "desktop" (one of its own) or "beside" the
                 // windows already there. Read by config/hypr/nandoroid/desktops.lua.
                 property string newApps: "desktop"
+                // A pull from the top edge: "split" opens notifications on the left half and
+                // quick settings on the right; "twoSwipes" opens notifications with the first
+                // tiles above them, and the second swipe down brings the rest
+                property string shade: "split"
             }
 
             // --- Interactions ---

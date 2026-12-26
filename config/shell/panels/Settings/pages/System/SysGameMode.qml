@@ -1,6 +1,7 @@
 import "../../../../core"
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
@@ -54,11 +55,6 @@ ColumnLayout {
                 bottomLeftRadius: autoDndCard.rBottomLeft
                 bottomRightRadius: autoDndCard.rBottomRight
                 onClicked: toggleAutoDnd()
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Automatically enable Do Not Disturb when Game Mode turns on, and restore it afterwards.")
-                }
             }
 
             RowLayout {
@@ -75,10 +71,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Auto Do Not Disturb")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Auto Do Not Disturb")
+                    note: I18nService.tr("Automatically enable Do Not Disturb when Game Mode turns on, and restore it afterwards.")
                 }
 
                 AndroidToggle {
@@ -106,11 +101,6 @@ ColumnLayout {
                 bottomLeftRadius: keepAwakeCard.rBottomLeft
                 bottomRightRadius: keepAwakeCard.rBottomRight
                 onClicked: toggleKeepAwake()
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Prevent the display from sleeping while Game Mode is on, using Caffeine.")
-                }
             }
 
             RowLayout {
@@ -127,10 +117,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Keep Awake")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Keep Awake")
+                    note: I18nService.tr("Prevent the display from sleeping while Game Mode is on, using Caffeine.")
                 }
 
                 AndroidToggle {
@@ -158,11 +147,6 @@ ColumnLayout {
                 bottomLeftRadius: performanceCard.rBottomLeft
                 bottomRightRadius: performanceCard.rBottomRight
                 onClicked: togglePerformance()
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Automatically switch to the Performance power profile when Game Mode turns on, and restore it afterwards.")
-                }
             }
 
             RowLayout {
@@ -179,10 +163,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Performance Mode")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Performance Mode")
+                    note: I18nService.tr("Automatically switch to the Performance power profile when Game Mode turns on, and restore it afterwards.")
                 }
 
                 AndroidToggle {

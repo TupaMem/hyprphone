@@ -37,7 +37,7 @@ Singleton {
         { name: "dialog", open: DialogService.active, close: () => DialogService.escapeHandler ? DialogService.escapeHandler() : DialogService.cancel() },
         { name: "session", open: GlobalStates.sessionOpen, close: () => GlobalStates.sessionOpen = false },
         { name: "quickSettingsEdit", open: GlobalStates.quickSettingsOpen && GlobalStates.quickSettingsEditMode, close: () => GlobalStates.quickSettingsEditMode = false },
-        { name: "quickSettings", open: GlobalStates.quickSettingsOpen, close: () => GlobalStates.quickSettingsOpen = false },
+        { name: "quickSettings", open: GlobalStates.quickSettingsOpen, close: () => GlobalStates.quickSettingsBack() },
         { name: "notifications", open: GlobalStates.notificationCenterOpen, close: () => GlobalStates.notificationCenterOpen = false },
         { name: "calendarEditor", open: GlobalStates.dashboardOpen && GlobalStates.calendarEditing, close: () => GlobalStates.calendarEditing = false },
         { name: "dashboard", open: GlobalStates.dashboardOpen, close: () => GlobalStates.dashboardOpen = false },

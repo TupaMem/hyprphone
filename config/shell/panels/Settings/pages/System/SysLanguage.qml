@@ -1,6 +1,7 @@
 import "../../../../core"
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import "../../../../core/functions" as Functions
 import QtQuick
 import QtQuick.Layouts
@@ -89,11 +90,6 @@ ColumnLayout {
                         if (!langCombo.isOpened) languageClickArea.comboClosedAt = Date.now();
                     }
                 }
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Select your preferred UI language. Some strings may not yet be translated.")
-                }
             }
 
             RowLayout {
@@ -110,10 +106,8 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("UI Language")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("UI Language")
                 }
 
                 StyledComboBox {

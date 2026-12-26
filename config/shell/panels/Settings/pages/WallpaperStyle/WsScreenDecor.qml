@@ -1,6 +1,7 @@
 import "../../../../core"
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import "."
 import QtQuick
 import QtQuick.Layouts
@@ -46,42 +47,16 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 2 * Appearance.effectiveScale
     
-                    SegmentedWrapper {
-                        Layout.fillWidth: true
-                        implicitHeight: Math.max(64 * Appearance.effectiveScale, screenCornerToggleRow.implicitHeight)
-                        orientation: Qt.Vertical
-                        color: Appearance.m3colors.m3surfaceContainerHigh
-                        RowLayout {
-                            id: screenCornerToggleRow
-                            anchors.fill: parent
-                            anchors {
-                                leftMargin: 16 * Appearance.effectiveScale
-                                rightMargin: 16 * Appearance.effectiveScale
-                            }
-                            spacing: 16 * Appearance.effectiveScale
-                            MaterialSymbol { text: "rounded_corner"; iconSize: 24 * Appearance.effectiveScale; color: Appearance.colors.colPrimary }
-                            StyledText { text: I18nService.tr("Rounded screen corners"); Layout.fillWidth: true; color: Appearance.colors.colOnLayer1 }
-                            RowLayout {
-                                spacing: 2 * Appearance.effectiveScale
-                                Repeater {
-                                    model: [
-                                        { val: 0, label: I18nService.tr("Off") },
-                                        { val: 1, label: I18nService.tr("Adaptive") },
-                                        { val: 2, label: I18nService.tr("Always") }
-                                    ]
-                                    delegate: SegmentedButton {
-                                        required property var modelData
-                                        buttonText: modelData.label
-                                        isHighlighted: Config.ready && (Config.options.appearance.screenCorners ? Config.options.appearance.screenCorners.mode : 1) === modelData.val
-                                        colActive: Appearance.m3colors.m3primary
-                                        colActiveText: Appearance.m3colors.m3onPrimary
-                                        colInactive: Appearance.m3colors.m3surfaceContainerLow
-                                        onClicked: if (Config.ready && Config.options.appearance.screenCorners)
-                                            Config.options.appearance.screenCorners.mode = modelData.val
-                                    }
-                                }
-                            }
-                        }
+                    ChoiceRow {
+                        symbol: "rounded_corner"
+                        title: I18nService.tr("Rounded screen corners")
+                        choices: [
+                            { value: 0, text: I18nService.tr("Off") },
+                            { value: 1, text: I18nService.tr("Adaptive") },
+                            { value: 2, text: I18nService.tr("Always") }
+                        ]
+                        value: Config.ready ? Config.options.appearance.screenCorners.mode : 1
+                        onChosen: value => Config.options.appearance.screenCorners.mode = value
                     }
     
                     SegmentedWrapper {

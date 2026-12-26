@@ -2,6 +2,7 @@ import "../../../../core"
 import "../../../../core/functions" as Functions
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
@@ -57,11 +58,6 @@ ColumnLayout {
                 bottomLeftRadius: displayNameCard.rBottomLeft
                 bottomRightRadius: displayNameCard.rBottomRight
                 onClicked: displayNameInput.forceActiveFocus()
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Leave empty to use system real name.")
-                }
             }
 
             RowLayout {
@@ -78,15 +74,14 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Display Name")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Display Name")
+                    note: I18nService.tr("Leave empty to use system real name.")
                 }
 
                 StyledTextInput {
                     id: displayNameInput
-                    Layout.preferredWidth: 250 * Appearance.effectiveScale
+                    Layout.preferredWidth: 170 * Appearance.effectiveScale
                     inputRadius: 24
                     text: Config.options.profile.displayName
                     placeholder: SystemInfo.realName || SystemInfo.username
@@ -118,11 +113,6 @@ ColumnLayout {
                 anchors.fill: parent
                 acceptedButtons: Qt.NoButton
                 hoverEnabled: true
-                StyledToolTip {
-                    extraVisibleCondition: false
-                    alternativeVisibleCondition: descriptionHoverArea.containsMouse
-                    text: I18nService.tr("Shown below your display name.")
-                }
             }
 
             RowLayout {
@@ -139,10 +129,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Description Text")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Description Text")
+                    note: I18nService.tr("Shown below your display name.")
                 }
 
                 RowLayout {

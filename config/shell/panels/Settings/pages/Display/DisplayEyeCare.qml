@@ -1,6 +1,7 @@
 import "../../../../core"
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import "../../../../core/functions" as Functions
 import QtQuick
 import QtQuick.Layouts
@@ -48,11 +49,6 @@ ColumnLayout {
             bottomLeftRadius: nightCard.rBottomLeft
             bottomRightRadius: nightCard.rBottomRight
             onClicked: Hyprsunset.toggle()
-
-            StyledToolTip {
-                extraVisibleCondition: parent.hovered || parent.realHovered
-                text: I18nService.tr("Reduce eye strain by displaying warmer colors.")
-            }
         }
 
         RowLayout {
@@ -70,10 +66,9 @@ ColumnLayout {
                 color: Appearance.colors.colPrimary
             }
 
-            StyledText {
-                text: I18nService.tr("Night Light")
-                color: Appearance.colors.colOnLayer1
-                Layout.fillWidth: true
+            SettingLabel {
+                title: I18nService.tr("Night Light")
+                note: I18nService.tr("Reduce eye strain by displaying warmer colors.")
             }
 
             AndroidToggle {
@@ -98,11 +93,6 @@ ColumnLayout {
             anchors.fill: parent
             acceptedButtons: Qt.NoButton
             hoverEnabled: true
-            StyledToolTip {
-                extraVisibleCondition: false
-                alternativeVisibleCondition: colorTempHoverArea.containsMouse
-                text: I18nService.tr("Warmth of the applied color filter.")
-            }
         }
 
         RowLayout {
@@ -120,10 +110,9 @@ ColumnLayout {
                 color: Appearance.colors.colPrimary
             }
 
-            StyledText {
-                text: I18nService.tr("Color Temperature")
-                color: Appearance.colors.colOnLayer1
-                Layout.fillWidth: true
+            SettingLabel {
+                title: I18nService.tr("Color Temperature")
+                note: I18nService.tr("Warmth of the applied color filter.")
             }
 
             StyledStepper {

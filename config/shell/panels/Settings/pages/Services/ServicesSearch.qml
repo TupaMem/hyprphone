@@ -1,6 +1,7 @@
 import "../../../../core"
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import "../../../../core/functions" as Functions
 import QtQuick
 import QtQuick.Layouts
@@ -39,11 +40,6 @@ ColumnLayout {
             bottomLeftRadius: prefixCardRoot.rBottomLeft
             bottomRightRadius: prefixCardRoot.rBottomRight
             onClicked: prefixInput.forceActiveFocus()
-
-            StyledToolTip {
-                extraVisibleCondition: parent.hovered || parent.realHovered
-                text: prefixCardRoot.description
-            }
         }
 
         RowLayout {
@@ -60,10 +56,9 @@ ColumnLayout {
                 iconSize: 24 * Appearance.effectiveScale
                 color: Appearance.colors.colPrimary
             }
-            StyledText {
-                text: prefixCardRoot.title
-                color: Appearance.colors.colOnLayer1
-                Layout.fillWidth: true
+            SettingLabel {
+                title: prefixCardRoot.title
+                note: prefixCardRoot.description
             }
 
             StyledTextInput {
@@ -184,11 +179,6 @@ ColumnLayout {
                         Config.options.search.enableUsageTracking = !Config.options.search.enableUsageTracking;
                     }
                 }
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Prioritize frequently used apps in search results.")
-                }
             }
 
             RowLayout {
@@ -205,10 +195,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("App Usage Tracking")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("App Usage Tracking")
+                    note: I18nService.tr("Prioritize frequently used apps in search results.")
                 }
 
                 AndroidToggle {

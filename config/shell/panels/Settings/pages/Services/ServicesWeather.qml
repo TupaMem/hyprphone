@@ -1,6 +1,7 @@
 import "../../../../core"
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import "../../../../core/functions" as Functions
 import QtQuick
 import QtQuick.Layouts
@@ -60,11 +61,6 @@ ColumnLayout {
                         Config.options.weather.enable = !Config.options.weather.enable;
                     }
                 }
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Fetch weather data for the notification center, desktop widget, and lock screen.")
-                }
             }
 
             RowLayout {
@@ -81,10 +77,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Enable Weather Service")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Enable Weather Service")
+                    note: I18nService.tr("Fetch weather data for the notification center, desktop widget, and lock screen.")
                 }
 
                 AndroidToggle {
@@ -115,11 +110,6 @@ ColumnLayout {
                 anchors.fill: parent
                 acceptedButtons: Qt.NoButton
                 hoverEnabled: true
-                StyledToolTip {
-                    extraVisibleCondition: false
-                    alternativeVisibleCondition: providerHoverArea.containsMouse
-                    text: I18nService.tr("Choose the weather data service to use.")
-                }
             }
 
             RowLayout {
@@ -136,10 +126,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Weather Provider")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Weather Provider")
+                    note: I18nService.tr("Choose the weather data service to use.")
                 }
 
                 RowLayout {
@@ -190,11 +179,6 @@ ColumnLayout {
                 anchors.fill: parent
                 acceptedButtons: Qt.NoButton
                 hoverEnabled: true
-                StyledToolTip {
-                    extraVisibleCondition: false
-                    alternativeVisibleCondition: locationHoverArea.containsMouse
-                    text: I18nService.tr("Automatically detect location or set a city name manually.")
-                }
             }
 
             RowLayout {
@@ -211,10 +195,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Location Settings")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Location Settings")
+                    note: I18nService.tr("Automatically detect location or set a city name manually.")
                 }
 
                 RowLayout {
@@ -268,11 +251,6 @@ ColumnLayout {
                 bottomLeftRadius: cityCard.rBottomLeft
                 bottomRightRadius: cityCard.rBottomRight
                 onClicked: cityInput.forceActiveFocus()
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Used to resolve coordinates via geocoding (e.g. Jakarta).")
-                }
             }
 
             RowLayout {
@@ -289,10 +267,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("City name")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("City name")
+                    note: I18nService.tr("Used to resolve coordinates via geocoding (e.g. Jakarta).")
                 }
 
                 StyledTextInput {
@@ -334,11 +311,6 @@ ColumnLayout {
                         Config.options.weather.showDailyForecast = !Config.options.weather.showDailyForecast;
                     }
                 }
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Display weather forecast for the upcoming days.")
-                }
             }
 
             RowLayout {
@@ -355,10 +327,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Show Daily Forecast")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Show Daily Forecast")
+                    note: I18nService.tr("Display weather forecast for the upcoming days.")
                 }
 
                 AndroidToggle {
@@ -389,11 +360,6 @@ ColumnLayout {
                 anchors.fill: parent
                 acceptedButtons: Qt.NoButton
                 hoverEnabled: true
-                StyledToolTip {
-                    extraVisibleCondition: false
-                    alternativeVisibleCondition: unitHoverArea.containsMouse
-                    text: I18nService.tr("Choose Celsius or Fahrenheit for weather temperatures.")
-                }
             }
 
             RowLayout {
@@ -410,10 +376,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Temperature Unit")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Temperature Unit")
+                    note: I18nService.tr("Choose Celsius or Fahrenheit for weather temperatures.")
                 }
 
                 RowLayout {
@@ -483,11 +448,6 @@ ColumnLayout {
                         if (!weatherIntervalCombo.isOpened) intervalClickArea.comboClosedAt = Date.now();
                     }
                 }
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("How often to refresh weather data.")
-                }
             }
 
             RowLayout {
@@ -504,10 +464,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Update Interval")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Update Interval")
+                    note: I18nService.tr("How often to refresh weather data.")
                 }
 
                 StyledComboBox {

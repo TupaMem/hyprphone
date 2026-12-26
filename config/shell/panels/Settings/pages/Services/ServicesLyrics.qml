@@ -1,6 +1,7 @@
 import "../../../../core"
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import "../../../../core/functions" as Functions
 import QtQuick
 import QtQuick.Layouts
@@ -82,13 +83,10 @@ ColumnLayout {
                 spacing: 16 * Appearance.effectiveScale
 
                 MaterialSymbol { text: "text_fields"; iconSize: 24 * Appearance.effectiveScale; color: Appearance.colors.colPrimary }
-                StyledText {
-                    text: I18nService.tr("Lyrics Font Family")
-                    Layout.fillWidth: true; color: Appearance.colors.colOnLayer1
-                }
+                SettingLabel { title: I18nService.tr("Lyrics Font Family") }
                 StyledComboBox {
                     id: lyricsFontCombo
-                    Layout.preferredWidth: 300 * Appearance.effectiveScale
+                    Layout.preferredWidth: 200 * Appearance.effectiveScale
                     bgRadius: height / 2
                     model: SystemFonts.all
                     text: {

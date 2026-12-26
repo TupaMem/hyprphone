@@ -14,8 +14,12 @@ Item {
 
     readonly property bool editMode: GlobalStates.quickSettingsEditMode
     property string page: ""
+    // 0 folded to the first tiles, 1 all of it
+    property real unfold: 1
+    // how much higher it is unfolded
+    readonly property real stretch: sheet.stretch + footer.height
 
-    implicitHeight: sheet.implicitHeight + footer.height
+    implicitHeight: sheet.implicitHeight + footer.height * unfold
     focus: true
 
     function close() { root.closed(); }
@@ -41,8 +45,9 @@ Item {
     // Scrolls only when it does not fit, as a long list in edit mode may not
     Flickable {
         id: flick
-        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: footer.top }
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: parent.bottom; bottomMargin: footer.height * root.unfold }
         contentHeight: sheet.height
+        onContentHeightChanged: if (root.unfold < 1) contentY = 0
         interactive: contentHeight > height + 1
         boundsBehavior: Flickable.StopAtBounds
         clip: interactive
@@ -52,14 +57,21 @@ Item {
             width: flick.width
             height: implicitHeight
             editMode: root.editMode
-            onOpenPage: page => root.page = page
+            unfold: root.unfold
+            onOpenPage: page => {
+                // from the folded shade: a page needs the room
+                if (GlobalStates.notificationCenterOpen) GlobalStates.showQuickSettings();
+                root.page = page;
+            }
             onCloseThen: action => root.closeThen(action)
         }
     }
 
     QsFooter {
         id: footer
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 14 * Appearance.effectiveScale; rightMargin: 14 * Appearance.effectiveScale }
+        anchors { left: parent.left; right: parent.right; top: flick.bottom; leftMargin: 14 * Appearance.effectiveScale; rightMargin: 14 * Appearance.effectiveScale }
+        opacity: root.unfold
+        visible: opacity > 0
         editMode: root.editMode
         onSettings: root.closeThen(() => GlobalStates.activateSettings())
         onPower: root.closeThen(() => { GlobalStates.sessionOpen = true; })

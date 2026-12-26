@@ -16,6 +16,10 @@ Item {
     property int columns: Tiles.COLUMNS
     property bool editMode: false
     property bool listed: true
+    // 0 only the first `foldedRows` rows, 1 the whole list; between them the tiles that are
+    // in both slide to their place and the others come in
+    property real unfold: 1
+    property int foldedRows: 2
     property real tileHeight: 64 * s
     property real gap: 8 * s
 
@@ -33,7 +37,8 @@ Item {
         return cell.type === "media" && cell.size === 4 && MprisController.activePlayer ? 124 * s : tileHeight;
     }
     // a row of wide tiles has no captions and needs no room for them
-    readonly property var rowTops: {
+    readonly property var rowTops: topsOf(cells)
+    function topsOf(cells) {
         const tops = [];
         let y = 0;
         for (let row = 0; row < Tiles.rowCount(cells); row++) {
@@ -44,7 +49,11 @@ Item {
         tops.push(y);
         return tops;
     }
-    implicitHeight: Math.max(0, rowTops[rowTops.length - 1] - gap)
+    readonly property var foldedCells: Tiles.folded(list, columns, foldedRows)
+    readonly property var foldedTops: topsOf(foldedCells)
+    readonly property real fullHeight: Math.max(0, rowTops[rowTops.length - 1] - gap)
+    readonly property real foldedHeight: Math.max(0, foldedTops[foldedTops.length - 1] - gap)
+    implicitHeight: unfold < 1 ? foldedHeight + (fullHeight - foldedHeight) * unfold : fullHeight
 
     property string dragged: ""
     property string target: ""
@@ -64,8 +73,14 @@ Item {
             id: tile
             required property string modelData
             readonly property var cell: root.cells.find(c => c.type === modelData) ?? null
-            readonly property real homeX: cell ? cell.column * (root.cellWidth + root.gap) : 0
-            readonly property real homeY: cell ? root.rowTops[cell.row] : 0
+            readonly property var foldedCell: root.foldedCells.find(c => c.type === modelData) ?? null
+            readonly property real column: !cell ? 0 : foldedCell ? foldedCell.column + (cell.column - foldedCell.column) * root.unfold : cell.column
+            readonly property real homeX: column * (root.cellWidth + root.gap)
+            readonly property real homeY: !cell ? 0 : foldedCell
+                ? root.foldedTops[foldedCell.row] + (root.rowTops[cell.row] - root.foldedTops[foldedCell.row]) * root.unfold
+                : root.rowTops[cell.row]
+            opacity: foldedCell ? 1 : root.unfold
+            visible: opacity > 0
             property real dx: 0
             property real dy: 0
             readonly property bool moving: root.dragged === modelData

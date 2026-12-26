@@ -299,7 +299,7 @@ Flickable {
             viewportY: root.contentY
             viewportH: root.height
             content: WsOverlay {}
-            searchEntries: [["Overlays", ["Notification Center", "Quick Settings", "Media Card", "Weather Card", "Performance Stats", "System Monitor", "Banner Image"]]]
+            searchEntries: [["Overlays", ["Notification Center", "Quick Settings", "Media Card", "Weather Card", "Performance Stats", "System Monitor", "Banner Image", "Shade", "Swipe down", "Two swipes"]]]
         }
 
         // Status bar (lazy)

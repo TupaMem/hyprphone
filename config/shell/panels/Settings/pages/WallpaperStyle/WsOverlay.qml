@@ -1,6 +1,7 @@
 import "../../../../core"
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
@@ -13,7 +14,8 @@ ColumnLayout {
         searchString: "Overlays"
         aliases: [
             "Notification Center", "Quick Settings", "Media Card", "Weather Card",
-            "Performance Stats", "System Monitor", "Banner Image"
+            "Performance Stats", "System Monitor", "Banner Image",
+            "Shade", "Swipe down", "Two swipes"
         ]
     }
 
@@ -38,6 +40,23 @@ ColumnLayout {
                 color: Appearance.colors.colOnLayer1
                 Layout.fillWidth: true
             }
+        }
+
+        // ── The shade ──
+        ChoiceRow {
+            Layout.bottomMargin: 12 * Appearance.effectiveScale
+            visible: PhoneConfig.enabled
+            symbol: "swipe_down"
+            title: I18nService.tr("Swipe down from the top")
+            note: value === "twoSwipes"
+                ? I18nService.tr("The first swipe shows notifications and the first two rows of tiles, the second all tiles")
+                : I18nService.tr("Notifications on the left half, quick settings on the right half")
+            choices: [
+                { value: "split", text: I18nService.tr("Two halves") },
+                { value: "twoSwipes", text: I18nService.tr("Two swipes") }
+            ]
+            value: Config.ready ? Config.options.phone.shade : "split"
+            onChosen: value => Config.options.phone.shade = value
         }
 
         // ── Notification Center ──

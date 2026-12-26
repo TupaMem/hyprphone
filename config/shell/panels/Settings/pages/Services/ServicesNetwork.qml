@@ -1,6 +1,7 @@
 import "../../../../core"
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import "../../../../core/functions" as Functions
 import QtQuick
 import QtQuick.Layouts
@@ -61,11 +62,6 @@ ColumnLayout {
                         Config.options.bar.show_network_speed = !Config.options.bar.show_network_speed;
                     }
                 }
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Display real-time upload and download speeds in the status bar.")
-                }
             }
 
             RowLayout {
@@ -82,10 +78,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Show Network Speed")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Show Network Speed")
+                    note: I18nService.tr("Display real-time upload and download speeds in the status bar.")
                 }
 
                 AndroidToggle {
@@ -116,11 +111,6 @@ ColumnLayout {
                 anchors.fill: parent
                 acceptedButtons: Qt.NoButton
                 hoverEnabled: true
-                StyledToolTip {
-                    extraVisibleCondition: false
-                    alternativeVisibleCondition: netUnitHoverArea.containsMouse
-                    text: I18nService.tr("Select the default unit for speed measurements.")
-                }
             }
 
             RowLayout {
@@ -137,10 +127,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Starting Unit")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Starting Unit")
+                    note: I18nService.tr("Select the default unit for speed measurements.")
                 }
 
                 RowLayout {
@@ -188,11 +177,6 @@ ColumnLayout {
                 anchors.fill: parent
                 acceptedButtons: Qt.NoButton
                 hoverEnabled: true
-                StyledToolTip {
-                    extraVisibleCondition: false
-                    alternativeVisibleCondition: netIntervalHoverArea.containsMouse
-                    text: I18nService.tr("How often to poll network speeds.")
-                }
             }
 
             RowLayout {
@@ -209,10 +193,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Update Interval")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Update Interval")
+                    note: I18nService.tr("How often to poll network speeds.")
                 }
 
                 StyledStepper {

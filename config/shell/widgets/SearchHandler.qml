@@ -49,17 +49,29 @@ Item {
                 // console.log("[SearchHandler] Triggered for:", root.searchString);
                 
                 Qt.callLater(() => {
-                    const targetFlick = root.flickable || findFlickable(root.parent);
-                    if (!targetFlick) return;
-
-                    const pos = root.targetItem.mapToItem(targetFlick.contentItem, 0, 0);
-                    const targetY = Math.max(0, Math.min(pos.y - 40, targetFlick.contentHeight - targetFlick.height));
-                    targetFlick.contentY = targetY;
-                    
+                    root.found = root.flickable || findFlickable(root.parent);
+                    if (!root.found) return;
+                    root.aim();
+                    settling.restart();
                     highlightAnim.restart();
                 });
-            }
+            } else settling.stop();
         }
+    }
+
+    // Sections above may load only now (LazySection) and push the target away: stay on it
+    // until they have, or until the finger takes the page.
+    property Flickable found: null
+    function aim(): void {
+        if (!root.found) return;
+        const pos = root.targetItem.mapToItem(root.found.contentItem, 0, 0);
+        root.found.contentY = Math.max(0, Math.min(pos.y - 40, root.found.contentHeight - root.found.height));
+    }
+    Timer { id: settling; interval: 1500 }
+    Connections {
+        target: settling.running ? root.found : null
+        function onContentHeightChanged() { settling.restart(); Qt.callLater(root.aim); }
+        function onMovementStarted() { settling.stop(); }
     }
 
     SequentialAnimation {

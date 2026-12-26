@@ -26,6 +26,12 @@ eq(types(got).slice(5), ["hotspot", "airplane", "autoRotate", "flashlight", "bat
 eq(lib.migrate(got), got);
 eq(mine.length, 5);
 
+// the folded shade: the first two rows in the user's order, never the player
+eq(lib.folded(lib.PHONE_DEFAULT, 4, 2).map(c => c.type), ["wifi", "mobileData", "bluetooth", "hotspot"]);
+eq(lib.folded([{ type: "media", size: 4 }, { type: "dnd", size: 1 }, { type: "wifi", size: 2 }, { type: "hotspot", size: 2 }], 4, 1)
+    .map(c => [c.type, c.row, c.column]), [["dnd", 0, 0], ["wifi", 0, 1]]);
+eq(lib.folded([], 4, 2), []);
+
 // packing
 const cells = lib.pack([{ type: "a", size: 2 }, { type: "b", size: 1 }, { type: "c", size: 2 }, { type: "d", size: 1 }], 4);
 eq(cells.map(c => [c.row, c.column]), [[0, 0], [0, 2], [1, 0], [1, 2]]);
