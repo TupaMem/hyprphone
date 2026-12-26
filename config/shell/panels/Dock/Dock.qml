@@ -65,9 +65,6 @@ Scope {
                     // If 'Show Only In Desktop' is ON, only show if no active windows on this monitor
                     if (Config.options.dock.showOnlyInDesktop) {
                         if (GlobalStates.launcherOpen || GlobalStates.dockMenuOpen || root.pinned) return true;
-                        // Hyprphone: the shell's own Settings / System Monitor are floating but
-                        // fill the screen, so they count as an occupied workspace.
-                        if (PhoneConfig.enabled && (GlobalStates.settingsOpen || GlobalStates.systemMonitorOpen)) return false;
                         return !hasActiveWindows;
                     }
                     
@@ -136,7 +133,11 @@ Scope {
                     
                     for (let i = 0; i < windows.length; i++) {
                         const w = windows[i];
-                        if (w.monitor === screenScope.monitorIndex && !w.floating && w.mapped && !w.hidden) return true;
+                        // Hyprphone: the shell's own Settings / System Monitor are floating but
+                        // fill the screen. Their open flags stay on when the home swipe puts
+                        // them away, so go by the window.
+                        const covers = !w.floating || PhoneConfig.enabled && w.class === "org.quickshell";
+                        if (w.monitor === screenScope.monitorIndex && covers && w.mapped && !w.hidden) return true;
                     }
                     return false;
                 }
