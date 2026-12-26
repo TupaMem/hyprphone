@@ -280,6 +280,12 @@ PanelWindow {
         });
     }
 
+    // hyprphone: Back
+    Connections {
+        target: GlobalStates
+        function onDockMenuOpenChanged() { if (!GlobalStates.dockMenuOpen) root.close(); }
+    }
+
     function close() {
         if (!visible || isClosing) return;
         isClosing = true;

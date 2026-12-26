@@ -83,6 +83,9 @@ Singleton {
     }
     property bool overviewOpen: false
     property bool screenshotGalleryOpen: false
+    // hyprphone: a step inside a panel, which Back leaves before the panel itself
+    property bool screenshotShown: false // one screenshot full size in the gallery
+    property bool calendarEditing: false // an event or a reminder being written
     property bool datePickerOpen: false
     property string datePickerCurrentDate: ""
     property var datePickerOnSelected: null

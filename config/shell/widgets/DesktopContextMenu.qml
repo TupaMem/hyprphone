@@ -481,6 +481,12 @@ PanelWindow {
         GlobalStates.desktopContextMenuOpen = true;
     }
 
+    // hyprphone: Back
+    Connections {
+        target: GlobalStates
+        function onDesktopContextMenuOpenChanged() { if (!GlobalStates.desktopContextMenuOpen) root.close(); }
+    }
+
     function close() {
         if (!root.visible || root.isClosing) return
         

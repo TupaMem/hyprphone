@@ -27,15 +27,22 @@ Singleton {
 
     // The shell's panels, front first: what is open, and how Back closes it
     readonly property var panels: [
+        { name: "polkit", open: PolkitService.active, close: () => PolkitService.cancel() },
+        { name: "dockMenu", open: GlobalStates.dockMenuOpen, close: () => GlobalStates.dockMenuOpen = false },
+        { name: "desktopMenu", open: GlobalStates.desktopContextMenuOpen, close: () => GlobalStates.desktopContextMenuOpen = false },
         { name: "datePicker", open: GlobalStates.datePickerOpen, close: () => GlobalStates.datePickerOpen = false },
         { name: "timePicker", open: GlobalStates.timePickerOpen, close: () => GlobalStates.timePickerOpen = false },
         { name: "networkPassword", open: GlobalStates.networkPasswordDialogOpen, close: () => GlobalStates.closeNetworkPassword() },
+        { name: "addNetwork", open: GlobalStates.addNetworkDialogOpen, close: () => GlobalStates.addNetworkDialogOpen = false },
+        { name: "dialog", open: DialogService.active, close: () => DialogService.escapeHandler ? DialogService.escapeHandler() : DialogService.cancel() },
         { name: "session", open: GlobalStates.sessionOpen, close: () => GlobalStates.sessionOpen = false },
         { name: "quickSettingsEdit", open: GlobalStates.quickSettingsOpen && GlobalStates.quickSettingsEditMode, close: () => GlobalStates.quickSettingsEditMode = false },
         { name: "quickSettings", open: GlobalStates.quickSettingsOpen, close: () => GlobalStates.quickSettingsOpen = false },
         { name: "notifications", open: GlobalStates.notificationCenterOpen, close: () => GlobalStates.notificationCenterOpen = false },
+        { name: "calendarEditor", open: GlobalStates.dashboardOpen && GlobalStates.calendarEditing, close: () => GlobalStates.calendarEditing = false },
         { name: "dashboard", open: GlobalStates.dashboardOpen, close: () => GlobalStates.dashboardOpen = false },
         { name: "launcher", open: GlobalStates.launcherOpen, close: () => GlobalStates.launcherOpen = false },
+        { name: "screenshotView", open: GlobalStates.screenshotGalleryOpen && GlobalStates.screenshotShown, close: () => GlobalStates.screenshotShown = false },
         { name: "screenshots", open: GlobalStates.screenshotGalleryOpen, close: () => GlobalStates.screenshotGalleryOpen = false },
         { name: "overview", open: GlobalStates.overviewOpen, close: () => GlobalStates.overviewOpen = false },
         { name: "recents", open: NavGesture.recentsOpen, close: () => NavGesture.recentsOpen = false },
@@ -68,6 +75,8 @@ Singleton {
                 root.active = false;
             } else if (word === "panels") {
                 GlobalStates.closeAllPanels();
+                // a dialog or a menu is no panel to it, but the swipe up is meant for it too
+                if (root.front !== "") root.goBack();
             } else if (word === "back") {
                 switch (args[0]) {
                 case "start":

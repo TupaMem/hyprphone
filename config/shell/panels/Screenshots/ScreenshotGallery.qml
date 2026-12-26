@@ -25,6 +25,11 @@ PanelWindow {
 
     visible: GlobalStates.screenshotGalleryOpen
     onVisibleChanged: viewing = ""
+    onViewingChanged: GlobalStates.screenshotShown = viewing !== ""
+    Connections {
+        target: GlobalStates
+        function onScreenshotShownChanged() { if (!GlobalStates.screenshotShown) root.viewing = ""; }
+    }
 
     anchors {
         left: true

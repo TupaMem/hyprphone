@@ -21,6 +21,14 @@ FocusScope {
     ]
     readonly property string tab: GlobalStates.dashboardTab
 
+    // Back leaves the event being written first (services/BackNavigation)
+    readonly property bool editing: calendar.editing && root.tab === "calendar"
+    onEditingChanged: GlobalStates.calendarEditing = editing
+    Connections {
+        target: GlobalStates
+        function onCalendarEditingChanged() { if (!GlobalStates.calendarEditing && root.editing) calendar.back(); }
+    }
+
     focus: true
     Keys.onEscapePressed: calendar.editing ? calendar.back() : root.closed()
 
