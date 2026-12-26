@@ -74,9 +74,9 @@ Variants {
         readonly property real cardTravel: 0.3 * screenH
         readonly property real gap: 16 * Appearance.effectiveScale
         readonly property real shownLift: lift.value * catchUp
-        readonly property real factor: shownLift <= 1
+        readonly property real factor: (1 - 0.3 * Math.max(0, slide)) * (shownLift <= 1
             ? 1 - (1 - cardScale) * Math.max(-0.05, shownLift)
-            : cardScale * (0.55 + 0.45 * Math.exp(-(shownLift - 1) * 1.1))
+            : cardScale * (0.55 + 0.45 * Math.exp(-(shownLift - 1) * 1.1)))
         readonly property real centerY: {
             const card = areaH * 0.45;
             return shownLift <= 1 ? areaH / 2 + (card - areaH / 2) * shownLift : card - (shownLift - 1) * cardTravel * 0.5;
@@ -128,34 +128,28 @@ Variants {
             root.shown = true;
             // under a finger the cards follow it (follow)
             if (!root.entering) catchUpAnim.restart();
-            else if (root.mode !== "drag") root.slideTo(0);
+            else root.slideTo(root.mode === "drag" ? root.slideTarget : 0);
         }
 
         // from the empty desktop the cards come in from the left, at their size
         property bool entering: false
-        property real slide: 0
-        // Chases its target no faster than this: a flick must not throw the cards in,
-        // a slow finger is followed closely.
+        // The cards have weight: the finger draws them on a spring, which lags a flick,
+        // swings a little past its place and settles.
         property real slideTarget: 0
-        readonly property real slideSpeed: 3.5 // of the whole way, per second
-        FrameAnimation {
-            id: slideAnim
-            running: root.shown && root.slide !== root.slideTarget
-            onTriggered: {
-                const t = Math.min(frameTime, 0.034), d = root.slideTarget - root.slide;
-                const step = Math.min(Math.abs(d) * (1 - Math.exp(-t / 0.05)), root.slideSpeed * t);
-                root.slide = Math.abs(d) < 0.002 ? root.slideTarget : root.slide + Math.sign(d) * step;
-            }
-        }
+        readonly property real slide: rise.value
+        Spring { id: rise; rest: 0.002; give: 0.03; response: 0.45; damping: 0.75 }
         function slideTo(to: real): void {
             root.slideTarget = to;
+            // unseen it does not move, or a quick swipe would find the cards already there
+            if (root.shown) rise.glideTo(to);
         }
         // the way up (in screen widths) at which the cards from the home screen are all in
         readonly property real riseTravel: 0.4
         onSlideChanged: MotionLog.note("slide", slide)
         function arrive(fromHome: bool): void {
             root.entering = fromHome;
-            root.slideTarget = root.slide = fromHome ? 1 : 0;
+            root.slideTarget = fromHome ? 1 : 0;
+            rise.jump(root.slideTarget);
             catchUpAnim.stop();
             root.catchUp = 1;
         }
@@ -297,7 +291,8 @@ Variants {
             root.fromApp = false;
             root.bare = false;
             root.entering = false;
-            root.slideTarget = root.slide = 0;
+            root.slideTarget = 0;
+            rise.jump(0);
             patience.stop();
             lift.jump(0);
             root.presence = 1;
@@ -313,7 +308,7 @@ Variants {
                 }
                 // on the way home the card dissolves as it shrinks
                 if (lift.to > 1) root.presence = Math.min(root.presence, 1 - Math.max(0, Math.min(1, lift.value - 1)));
-                if (Date.now() - root.leftAt >= root.switchTime && !slideAnim.running && (!root.moving || root.presence === 0)) root.done();
+                if (Date.now() - root.leftAt >= root.switchTime && !rise.running && (!root.moving || root.presence === 0)) root.done();
             }
         }
 
@@ -564,7 +559,9 @@ Variants {
 
                 StyledText {
                     anchors.centerIn: parent
-                    visible: root.mode === "open" && root.keys.length === 0
+                    // stays in the middle and fades in, from the empty desktop with the finger
+                    opacity: Math.max(0, Math.min(1, root.entering ? 1 - root.slide : root.shownLift))
+                    visible: root.keys.length === 0 && (root.mode === "open" || root.entering)
                     text: I18nService.tr("No recent apps")
                     color: "white"
                     font.pixelSize: Math.round(16 * Appearance.effectiveScale)

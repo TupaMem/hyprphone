@@ -111,8 +111,13 @@ fn the_socket() {
     w.write_all(b"locked 0\npanel 0\nback 0\n").unwrap();
     e.serve();
     swipe_up(&mut e, 6.0);
-    // on the empty desktop the bottom edge moves nothing of the shell's
+    // on the empty desktop it brings Recents in, apps or none: the shell has a placeholder
     assert_eq!(line(&mut r), "nav ready 1");
+    assert_eq!(line(&mut r), "nav start 1 0");
+    while !last.starts_with("nav end") {
+        last = line(&mut r);
+    }
+    assert!(last.starts_with("nav end recents"), "{last}");
 
     // a pull from the status bar: a shade follows it, and its lift says how fast
     e.down(0, 1300.0, 40.0, 7.0);

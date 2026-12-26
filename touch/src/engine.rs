@@ -96,8 +96,6 @@ enum Swipe {
     None,
     /// Home, Recents, neighbours.
     Nav { from_home: bool },
-    /// On an empty desktop with no apps: there are no Recents to bring.
-    Waiting,
     /// Over an open panel of the shell: up closes it.
     Panel,
     /// On an empty desktop with no shell: TS_DRAWER at the lift.
@@ -270,8 +268,7 @@ impl Engine {
                 self.swipe = match (from_home && !side && !self.stream.shell_says("flight"), self.stream.listening()) {
                     _ if self.stream.shell_says("panel") => Swipe::Panel,
                     (false, _) => Swipe::Nav { from_home },
-                    (true, true) if self.watch.now().is_some_and(|d| d.parked || !d.occupied.is_empty()) => Swipe::Nav { from_home },
-                    (true, true) => Swipe::Waiting,
+                    (true, true) => Swipe::Nav { from_home },
                     (true, false) => Swipe::Unheard,
                 };
                 if let Swipe::Nav { .. } = self.swipe {
