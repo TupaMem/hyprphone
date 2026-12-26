@@ -96,7 +96,12 @@ Singleton {
     }
 
     // --- Fetch Logic ---
+    // The change handlers above fire while the values are first set, before the
+    // cache is read: startup asks once, through startupFetchTimer.
+    property bool started: false
+
     function fetch(silent = false) {
+        if (!root.started) return;
         if (Config.ready && Config.options.weather && !Config.options.weather.enable) {
             return;
         }
@@ -174,7 +179,7 @@ Singleton {
 
     Component.onCompleted: {
         try {
-            const cacheData = cacheFileWriter.text;
+            const cacheData = cacheFileWriter.text();
             if (cacheData && cacheData.trim() !== "" && cacheData.indexOf("{") === 0) {
                 const data = JSON.parse(cacheData);
                 root.processWeatherData(data);
@@ -182,6 +187,7 @@ Singleton {
         } catch (e) {
             readCacheProc.running = true;
         }
+        root.started = true;
         startupFetchTimer.start();
         root.scheduleNext();
     }
@@ -198,8 +204,9 @@ Singleton {
         id: startupFetchTimer
         interval: 100 
         onTriggered: {
-            if (Config.ready) root.fetch(true);
-            else { interval = 500; start(); }
+            if (!Config.ready) { interval = 500; start(); }
+            else if (root.lastUpdateTime && Date.now() - root.lastUpdateTime.getTime() < 15 * 60000) root.scheduleNext();
+            else root.fetch(true);
         }
     }
 
@@ -244,6 +251,7 @@ Singleton {
 
     FileView {
         id: cacheFileWriter
+        blockLoading: true   // read before the startup fetch decides
         path: root.cachePath
     }
 
@@ -358,12 +366,14 @@ Singleton {
             actualData = data.data;
         }
 
+        // Kept in the cache, so a restarted shell knows how old it is.
+        if (!data.fetchedAt) data.fetchedAt = Date.now();
         try {
             cacheFileWriter.setText(JSON.stringify(data));
         } catch(e) {}
 
-        root.nextUpdateTime = Date.now() + (root.updateInterval * 60000);
-        root.lastUpdateTime = new Date();
+        root.nextUpdateTime = data.fetchedAt + (root.updateInterval * 60000);
+        root.lastUpdateTime = new Date(data.fetchedAt);
         root.scheduleNext();
 
         if (actualData.current_condition) {
