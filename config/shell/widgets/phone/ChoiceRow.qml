@@ -22,6 +22,7 @@ SegmentedWrapper {
     Layout.fillWidth: true
     implicitHeight: content.implicitHeight + 28 * s
     orientation: Qt.Vertical
+    maxRadius: groupRadius // alone it is no pill: that would cut into the buttons
     color: Appearance.m3colors.m3surfaceContainerHigh
 
     ColumnLayout {
