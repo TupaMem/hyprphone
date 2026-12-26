@@ -216,12 +216,13 @@ Variants {
         function take(): void {
             // over Recents, or a card still on its way somewhere: it goes on from there
             const open = root.mode === "open" || root.mode === "leave" && root.shown;
+            // before the flight is called off below: it is what tells which task to bring back
+            root.caught = root.mode === "leave" && (root.homing || lift.to > 1) ? root.leftFrom : "";
             if (root.homing) {
                 // caught on its way home: it is a card again
                 root.homing = false;
                 lift.jump(1);
             }
-            root.caught = root.mode === "leave" && (root.homing || lift.to > 1) ? root.leftFrom : "";
             root.liftBase = open ? lift.value : 0;
             root.mode = "drag";
             presenceAnim.stop();
