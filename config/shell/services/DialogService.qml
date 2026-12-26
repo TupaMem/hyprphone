@@ -31,7 +31,7 @@ Singleton {
         root.titleText = options.titleText || I18nService.tr("Are you sure?");
         root.messageText = options.messageText || I18nService.tr("This action cannot be undone.");
         root.confirmText = options.confirmText || I18nService.tr("OK");
-        root.cancelText = options.cancelText || I18nService.tr("Cancel");
+        root.cancelText = options.cancelText ?? I18nService.tr("Cancel"); // "": one button only
         root.iconText = options.iconText !== undefined ? options.iconText : "warning";
         root.isDestructive = options.isDestructive !== undefined ? options.isDestructive : false;
 

@@ -19,14 +19,18 @@ RippleButton {
     readonly property bool noShape: (Config.ready ? Config.options.search?.iconShape : "Square") === "None"
     
     width: parent ? parent.width : 0
-    height: 48 * Appearance.effectiveScale
+    height: (PhoneConfig.enabled ? 56 : 48) * Appearance.effectiveScale
     
     colBackground: root.selected ? Qt.alpha(Appearance.m3colors.m3primary, 0.1) : "transparent"
     buttonRadius: Appearance.rounding.small
 
     // Right-click toggles favorite (pins/unpins in the shared dock list).
+    // hyprphone: a long press opens the app's menu
+    signal menuRequested()
     altAction: (event) => {
-        if (result && !result.isPlugin) TaskbarApps.togglePin(result.id)
+        if (!result || result.isPlugin) return;
+        if (PhoneConfig.enabled) root.menuRequested();
+        else TaskbarApps.togglePin(result.id);
     }
     
     onClicked: {
@@ -112,7 +116,7 @@ RippleButton {
             StyledText {
                 textFormat: Text.StyledText
                 text: (result && result.subtitle) ? I18nService.tr(result.subtitle).replace(/</g, "&lt;").replace(/>/g, "&gt;") : ""
-                visible: text !== ""
+                visible: text !== "" && (!PhoneConfig.enabled || result.isPlugin) // an app's is its id
                 font.pixelSize: Math.round(11 * Appearance.effectiveScale)
                 color: root.selected ? Appearance.m3colors.m3primary : Appearance.m3colors.m3onSurfaceVariant
                 opacity: 0.7

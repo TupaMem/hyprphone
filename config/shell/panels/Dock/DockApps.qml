@@ -28,7 +28,7 @@ Item {
     
     implicitWidth: Math.min(listView.contentWidth, maxWidth)
     
-    signal requestContextMenu(var appData, real x, real y)
+    signal requestContextMenu(var appData, real x, real y, Item button)
     signal buttonHoverChanged(Item button, var appData, bool hovered)
 
     Layout.fillHeight: true
@@ -85,7 +85,7 @@ Item {
             altAction: (event) => {
                 // hyprphone: the menu stands above the button, not under the finger
                 const pos = appButton.mapToItem(null, event.x, PhoneConfig.enabled ? 0 : event.y);
-                root.requestContextMenu(modelData, pos.x, pos.y);
+                root.requestContextMenu(modelData, pos.x, pos.y, appButton);
             }
         }
     }

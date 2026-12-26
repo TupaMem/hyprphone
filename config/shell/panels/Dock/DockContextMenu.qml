@@ -13,6 +13,7 @@ import "../../widgets"
 
 /**
  * DockContextMenu.qml
+ * What can be done with an app: the menu of its icon in the dock and in the drawer.
  * Optimized for stability with reordering buttons.
  */
 PanelWindow {
@@ -29,7 +30,18 @@ PanelWindow {
     property var appToplevel: null
     property string appId: appToplevel ? appToplevel.appId : ""
     
-    property bool isPinned: (appToplevel && appId !== "") ? (appToplevel.pinned ?? false) : false
+    // hyprphone: the drawer has the same menu, without the places in the dock
+    property bool inDock: false
+    readonly property real solid: PhoneConfig.enabled ? 1 : 0.98
+    readonly property bool isShell: TaskbarApps.isShell(appId)
+    // a finger needs 48 px, and closed it has to be seen what a line does
+    readonly property real rowHeight: (PhoneConfig.enabled ? 48 : 32) * Appearance.effectiveScale
+    readonly property real rowIcon: (PhoneConfig.enabled ? 22 : 18) * Appearance.effectiveScale
+    readonly property real rowPadding: (PhoneConfig.enabled ? 16 : 8) * Appearance.effectiveScale
+    readonly property real rowText: PhoneConfig.enabled ? Appearance.font.pixelSize.normal : Appearance.font.pixelSize.small
+    readonly property real menuWidth: PhoneConfig.enabled ? 260 * Appearance.effectiveScale : Appearance.sizes.contextMenuWidth
+
+    readonly property bool isPinned: appId !== "" && TaskbarApps.pinVersion >= 0 && TaskbarApps.isPinned(appId)
     property int windowCount: (appToplevel && appToplevel.toplevels) ? appToplevel.toplevels.length : 0
     
     property bool isLauncher: false
@@ -47,11 +59,12 @@ PanelWindow {
     Rectangle {
         id: menuContainer
         x: root.targetX; y: root.targetY
-        implicitWidth: Appearance.sizes.contextMenuWidth
+        implicitWidth: root.menuWidth
+        transformOrigin: !PhoneConfig.enabled ? Item.Center : root.above ? Item.Bottom : Item.Top
         implicitHeight: menuLayout.implicitHeight + 12 * Appearance.effectiveScale
-        radius: Appearance.rounding.small
-        color: Appearance.colors.colLayer0
-        opacity: root.visible ? 0.98 : 0
+        radius: PhoneConfig.enabled ? Appearance.rounding.large : Appearance.rounding.small
+        color: PhoneConfig.enabled ? Appearance.m3colors.m3surfaceContainerHighest : Appearance.colors.colLayer0
+        opacity: root.visible ? root.solid : 0
         scale: root.visible ? 1 : 0.95
         visible: opacity > 0
 
@@ -76,6 +89,7 @@ PanelWindow {
                 
                 // Reordering Row
                 RowLayout {
+                    visible: !PhoneConfig.enabled
                     Layout.fillWidth: true; Layout.margins: 0; spacing: 1 * Appearance.effectiveScale
                     
                     RippleButton {
@@ -109,27 +123,52 @@ PanelWindow {
                     }
                 }
 
-                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Math.max(1, 1 * Appearance.effectiveScale); Layout.margins: 4 * Appearance.effectiveScale; color: Appearance.colors.colOutlineVariant; opacity: 0.1 }
+                Divider { visible: !PhoneConfig.enabled }
 
                 // Header
                 RowLayout {
-                    Layout.fillWidth: true; Layout.leftMargin: 8 * Appearance.effectiveScale; Layout.rightMargin: 8 * Appearance.effectiveScale; Layout.topMargin: 4 * Appearance.effectiveScale; Layout.bottomMargin: 4 * Appearance.effectiveScale; spacing: 8 * Appearance.effectiveScale
+                    Layout.fillWidth: true; Layout.leftMargin: root.rowPadding; Layout.rightMargin: root.rowPadding - (infoButton.visible ? 8 * Appearance.effectiveScale : 0); Layout.topMargin: 4 * Appearance.effectiveScale; Layout.bottomMargin: 4 * Appearance.effectiveScale; spacing: root.rowPadding / (PhoneConfig.enabled ? 4 / 3 : 1)
+                    Layout.minimumHeight: PhoneConfig.enabled ? root.rowHeight : 0
                     Item {
-                        Layout.preferredWidth: 20 * Appearance.effectiveScale; Layout.preferredHeight: 20 * Appearance.effectiveScale
+                        Layout.preferredWidth: PhoneConfig.enabled ? 28 * Appearance.effectiveScale : 20 * Appearance.effectiveScale; Layout.preferredHeight: Layout.preferredWidth
                         IconImage {
                             anchors.fill: parent
                             source: root.appId ? Quickshell.iconPath(AppSearch.guessIcon(root.appId), "application-x-executable") : ""
                         }
                     }
                     StyledText {
-                        text: root.desktopEntry ? root.desktopEntry.name : (root.appId ? (root.appId.charAt(0).toUpperCase() + root.appId.slice(1)) : "Application")
-                        font.pixelSize: Appearance.font.pixelSize.small
+                        text: root.appName
+                        font.pixelSize: root.rowText
                         font.weight: Font.DemiBold; color: Appearance.colors.colOnLayer0
                         elide: Text.ElideRight; Layout.fillWidth: true
                     }
+                    // hyprphone: Android keeps "App info" in the same corner
+                    RippleButton {
+                        id: infoButton
+                        visible: PhoneConfig.enabled && root.desktopEntry !== null
+                        implicitWidth: root.rowHeight; implicitHeight: root.rowHeight
+                        buttonRadius: height / 2; colBackground: "transparent"
+                        onClicked: { AppInfo.show(root.desktopEntry); root.close() }
+                        contentItem: Item {
+                            MaterialSymbol { anchors.centerIn: parent; text: "info"; iconSize: root.rowIcon; color: Appearance.colors.colOnLayer0 }
+                        }
+                    }
                 }
 
-                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Math.max(1, 1 * Appearance.effectiveScale); Layout.margins: 4 * Appearance.effectiveScale; color: Appearance.colors.colOutlineVariant; opacity: 0.1 }
+                Divider {}
+
+                // hyprphone: its place in the dock, for a thumb; stays open for more steps
+                RowLayout {
+                    visible: PhoneConfig.enabled && root.inDock
+                    Layout.fillWidth: true; spacing: 0
+                    StyledText {
+                        text: I18nService.tr("Move"); font.pixelSize: root.rowText
+                        color: Appearance.colors.colOnLayer0
+                        Layout.fillWidth: true; Layout.leftMargin: root.rowPadding
+                    }
+                    MoveButton { step: -1; symbol: "arrow_back" }
+                    MoveButton { step: 1; symbol: "arrow_forward" }
+                }
 
                 // Jump List
                 Repeater {
@@ -137,55 +176,43 @@ PanelWindow {
                     delegate: MenuItem {
                         menuText: modelData.name; menuIcon: modelData.icon || "bolt"
                         isXdgIcon: modelData.icon !== undefined && modelData.icon !== ""
-                        onClicked: { modelData.execute(); root.close() }
+                        onClicked: { LauncherSearch.launchApp(root.desktopEntry, modelData); root.leave() }
                     }
                 }
 
                 MenuItem {
-                    visible: root.appId !== "" && (!root.desktopEntry || !root.desktopEntry.actions || root.desktopEntry.actions.length === 0)
+                    // hyprphone: a tap on the icon already opens an app that is not running
+                    visible: root.appId !== "" && !root.isShell && (!root.desktopEntry || !root.desktopEntry.actions || root.desktopEntry.actions.length === 0)
+                        && (!PhoneConfig.enabled || root.windowCount > 0)
                     menuText: I18nService.tr("New Window"); menuIcon: "add_box"
                     onClicked: { 
-                        if (root.desktopEntry) root.desktopEntry.execute();
+                        if (root.desktopEntry) LauncherSearch.launchApp(root.desktopEntry);
                         else Quickshell.execDetached([root.appId]);
-                        root.close();
+                        root.leave();
                     }
                 }
 
-                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Math.max(1, 1 * Appearance.effectiveScale); Layout.margins: 4 * Appearance.effectiveScale; color: Appearance.colors.colOutlineVariant; opacity: 0.1 }
+                Divider { visible: !PhoneConfig.enabled }
 
                 MenuItem {
+                    visible: !root.isShell
                     menuText: root.isPinned ? I18nService.tr("Unpin from Dock") : I18nService.tr("Pin to Dock")
                     menuIcon: root.isPinned ? "keep_off" : "keep"
                     onClicked: { TaskbarApps.togglePin(root.appId); root.close() }
                 }
 
-                Rectangle { visible: root.windowCount > 0; Layout.fillWidth: true; Layout.preferredHeight: Math.max(1, 1 * Appearance.effectiveScale); Layout.margins: 4 * Appearance.effectiveScale; color: Appearance.colors.colOutlineVariant; opacity: 0.1 }
+                Divider { visible: root.windowCount > 0 }
 
                 MenuItem {
                     visible: root.windowCount > 0
                     menuText: root.windowCount > 1 ? I18nService.tr("Close All Windows") : I18nService.tr("Close Window"); menuIcon: "close"
-                    onClicked: {
-                        if (root.appToplevel && root.appToplevel.toplevels) {
-                            const windows = root.appToplevel.toplevels;
-                            for (let i = 0; i < windows.length; i++) { if (windows[i]) windows[i].close(); }
-                        }
-                        root.close();
-                    }
+                    onClicked: { TaskbarApps.closeWindows(root.appToplevel); root.close() }
                 }
 
                 MenuItem {
-                    visible: root.windowCount > 0
+                    visible: root.windowCount > 0 && !root.isShell
                     menuText: I18nService.tr("Force Close"); menuIcon: "gavel"
-                    onClicked: {
-                        if (root.appToplevel && root.appToplevel.toplevels && root.appToplevel.toplevels.length > 0) {
-                            const tl = root.appToplevel.toplevels[0];
-                            if (tl && tl.pid) {
-                                killProc.command = ["kill", "-9", tl.pid.toString()];
-                                killProc.running = true;
-                            }
-                        }
-                        root.close();
-                    }
+                    onClicked: { TaskbarApps.forceStop(root.appId); root.close() }
                 }
             }
 
@@ -209,31 +236,52 @@ PanelWindow {
                     menuText: I18nService.tr("System Monitor"); menuIcon: "monitoring"
                     onClicked: { GlobalStates.activateSystemMonitor(); root.close() }
                 }
-                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Math.max(1, 1 * Appearance.effectiveScale); Layout.margins: 4 * Appearance.effectiveScale; color: Appearance.colors.colOutlineVariant; opacity: 0.1 }
-                MenuItem { menuText: I18nService.tr("Lock Session"); menuIcon: "lock"; onClicked: { Session.lock(); root.close() } }
-                MenuItem { menuText: I18nService.tr("Logout"); menuIcon: "logout"; onClicked: { Session.logout(); root.close() } }
-                MenuItem { menuText: I18nService.tr("Reboot"); menuIcon: "restart_alt"; onClicked: { Session.reboot(); root.close() } }
-                MenuItem { menuText: I18nService.tr("Power Off"); menuIcon: "power_settings_new"; onClicked: { Session.poweroff(); root.close() } }
+                Divider {}
+                // hyprphone: nothing here restarts the phone by one tap
+                MenuItem { visible: PhoneConfig.enabled; menuText: I18nService.tr("Power menu"); menuIcon: "power_settings_new"; onClicked: { GlobalStates.sessionOpen = true; root.close() } }
+                MenuItem { visible: !PhoneConfig.enabled; menuText: I18nService.tr("Lock Session"); menuIcon: "lock"; onClicked: { Session.lock(); root.close() } }
+                MenuItem { visible: !PhoneConfig.enabled; menuText: I18nService.tr("Logout"); menuIcon: "logout"; onClicked: { Session.logout(); root.close() } }
+                MenuItem { visible: !PhoneConfig.enabled; menuText: I18nService.tr("Reboot"); menuIcon: "restart_alt"; onClicked: { Session.reboot(); root.close() } }
+                MenuItem { visible: !PhoneConfig.enabled; menuText: I18nService.tr("Power Off"); menuIcon: "power_settings_new"; onClicked: { Session.poweroff(); root.close() } }
             }
         }
     }
 
-    Process { id: killProc }
+    readonly property string appName: isShell ? (appToplevel.toplevels[0]?.title ?? "") : desktopEntry ? desktopEntry.name
+        : appId ? appId.charAt(0).toUpperCase() + appId.slice(1) : I18nService.tr("Application")
+
+    component Divider: Rectangle {
+        Layout.fillWidth: true; Layout.preferredHeight: Math.max(1, 1 * Appearance.effectiveScale); Layout.margins: 4 * Appearance.effectiveScale
+        color: Appearance.colors.colOutlineVariant; opacity: 0.1
+    }
+
+    component MoveButton: RippleButton {
+        id: mover
+        required property int step
+        required property string symbol
+        implicitWidth: 64 * Appearance.effectiveScale; implicitHeight: root.rowHeight
+        buttonRadius: height / 2; colBackground: "transparent"
+        enabled: root.visible && TaskbarApps.apps.length > 0 && TaskbarApps.canMove(root.appId, step)
+        onClicked: TaskbarApps.moveApp(root.appId, step)
+        contentItem: Item {
+            MaterialSymbol { anchors.centerIn: parent; text: mover.symbol; iconSize: 24 * Appearance.effectiveScale; color: Appearance.colors.colOnLayer0 }
+        }
+    }
 
     component MenuItem : RippleButton {
         id: itemRoot
         property string menuText: ""; property string menuIcon: ""
         property bool isXdgIcon: false
-        Layout.fillWidth: true; Layout.preferredHeight: 32 * Appearance.effectiveScale
+        Layout.fillWidth: true; Layout.preferredHeight: root.rowHeight
         buttonRadius: Appearance.rounding.verysmall; colBackground: "transparent"
         contentItem: RowLayout {
-            anchors.fill: parent; anchors.leftMargin: 8 * Appearance.effectiveScale; anchors.rightMargin: 8 * Appearance.effectiveScale; spacing: 8 * Appearance.effectiveScale
+            anchors.fill: parent; anchors.leftMargin: root.rowPadding; anchors.rightMargin: root.rowPadding; spacing: root.rowPadding
             Item {
-                Layout.preferredWidth: 18 * Appearance.effectiveScale; Layout.preferredHeight: 18 * Appearance.effectiveScale
+                Layout.preferredWidth: root.rowIcon; Layout.preferredHeight: root.rowIcon
                 MaterialSymbol {
                     anchors.fill: parent
                     visible: !itemRoot.isXdgIcon
-                    text: itemRoot.menuIcon; iconSize: 18 * Appearance.effectiveScale
+                    text: itemRoot.menuIcon; iconSize: root.rowIcon
                     fill: (itemRoot.menuIcon === "power_settings_new" || itemRoot.menuIcon === "logout" || itemRoot.menuIcon === "restart_alt") ? 1 : 0
                     color: (itemRoot.menuIcon === "close" || itemRoot.menuIcon === "gavel" || itemRoot.menuIcon === "power_settings_new" || itemRoot.menuIcon === "logout" || itemRoot.menuIcon === "restart_alt") ? Appearance.colors.colError : Appearance.colors.colOnLayer0
                 }
@@ -244,7 +292,7 @@ PanelWindow {
                 }
             }
             StyledText {
-                text: itemRoot.menuText; font.pixelSize: Appearance.font.pixelSize.small
+                text: itemRoot.menuText; font.pixelSize: root.rowText; elide: Text.ElideRight
                 color: (itemRoot.menuIcon === "close" || itemRoot.menuIcon === "gavel" || itemRoot.menuIcon === "power_settings_new" || itemRoot.menuIcon === "logout" || itemRoot.menuIcon === "restart_alt") ? Appearance.colors.colError : Appearance.colors.colOnLayer0
                 Layout.fillWidth: true
             }
@@ -268,6 +316,8 @@ PanelWindow {
         
         Qt.callLater(() => {
             if (!root.visible) return;
+            menuContainer.opacity = root.solid; menuContainer.scale = 1;
+            if (PhoneConfig.enabled && appData) return; // openFor has placed it
             const screenWidth = root.screen.width;
             const screenHeight = root.screen.height;
             const menuWidth = Appearance.sizes.contextMenuWidth;
@@ -276,8 +326,24 @@ PanelWindow {
             if (root._mouseY + menuHeight > screenHeight - 10 * Appearance.effectiveScale) root.targetY = root._mouseY - menuHeight;
             else root.targetY = root._mouseY;
             root.targetY = Math.max(10 * Appearance.effectiveScale, root.targetY);
-            menuContainer.opacity = 0.98; menuContainer.scale = 1;
         });
+    }
+
+    // hyprphone: beside the icon it belongs to: above it in the lower half of the screen,
+    // below it in the upper, and never past the edges
+    property bool above: false
+    function openFor(icon: rect, appData: var): void {
+        root.openAt(0, 0, appData);
+        const gap = 8 * Appearance.effectiveScale;
+        root.above = icon.y > root.screen.height / 2;
+        root.targetX = Qt.binding(() => Math.max(gap, Math.min(icon.x + icon.width / 2 - root.menuWidth / 2, root.screen.width - root.menuWidth - gap)));
+        // the height is known once the rows are there, and changes when a window closes
+        root.targetY = Qt.binding(() => root.above ? icon.y - menuContainer.height - gap : icon.y + icon.height + gap);
+    }
+    // something was started: the drawer goes too
+    function leave(): void {
+        root.close();
+        GlobalStates.launcherOpen = false;
     }
 
     // hyprphone: Back

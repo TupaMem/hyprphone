@@ -17,6 +17,7 @@ Rectangle {
     // Removed the separator line as it was causing visual issues.
     
     property var launcherContent
+    readonly property bool focused: input.activeFocus
 
     // hyprphone: the whole pill is the tap target; a tap focuses the field and opens the
     // on-screen keyboard even when the field already has focus (the input method only
@@ -76,6 +77,7 @@ Rectangle {
                         if (!PhoneConfig.enabled) focusTimer.start();
                     } else {
                         if (input) input.text = "";
+                        if (input && PhoneConfig.enabled) input.focus = false;
                         if (PhoneConfig.enabled && OnScreenKeyboard.visible) OnScreenKeyboard.hide();
                     }
                 }
@@ -83,17 +85,22 @@ Rectangle {
 
             Connections {
                 target: LauncherSearch
-                function onQueryChanged() {
-                    if (input && input.text !== LauncherSearch.query) {
-                        input.text = LauncherSearch.query;
-                        if (input.cursorPosition < input.length) input.cursorPosition = input.length;
-                        input.forceActiveFocus();
-                    }
-                }
+                function onQueryChanged() { Qt.callLater(input.follow); }
+            }
+            // hyprphone: the sign of a mode is the chip under the field, not a letter in it.
+            // Later, when the query, its mode and its words agree again.
+            function follow(): void {
+                if (input.text === LauncherSearch.typed) return;
+                input.text = LauncherSearch.typed;
+                debounceTimer.stop(); // nothing was typed
+                if (input.cursorPosition < input.length) input.cursorPosition = input.length;
+                if (GlobalStates.launcherOpen) input.forceActiveFocus();
             }
 
             Text {
-                text: I18nService.tr("Search apps, files or commands...")
+                text: LauncherSearch.mode ? LauncherSearch.mode.hint
+                    : PhoneConfig.enabled ? I18nService.tr("Search apps, settings and actions")
+                    : I18nService.tr("Search apps, files or commands...")
                 visible: !input.text
                 color: Appearance.m3colors.m3onSurfaceVariant
                 opacity: 0.6
@@ -107,11 +114,17 @@ Rectangle {
             Timer {
                 id: debounceTimer
                 interval: 20
-                onTriggered: LauncherSearch.query = input.text
+                onTriggered: LauncherSearch.type(input.text)
             }
 
             Keys.onPressed: (event) => {
                 if (!root.launcherContent) return;
+
+                if (event.key === Qt.Key_Backspace && input.text === "" && LauncherSearch.mode) {
+                    LauncherSearch.chooseMode("");
+                    event.accepted = true;
+                    return;
+                }
 
                 // Cheatsheet toggle — only when input empty so "/" can be used for division (math)
                 if (event.key === Qt.Key_Slash) {

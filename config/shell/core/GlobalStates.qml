@@ -105,6 +105,8 @@ Singleton {
     }
     property string dashboardTab: "calendar" // calendar | alarm | timer | stopwatch
     property bool dockMenuOpen: false
+    // hyprphone: what the dock takes of the screen's bottom now, 0 when it is away
+    property real dockInset: 0
     property bool desktopContextMenuOpen: false
     property bool mediaNotchOpen: false
     property bool trayOverflowOpen: false

@@ -445,6 +445,47 @@ ColumnLayout {
                     }
                 }
             }
+
+            // ── Show Screenshots Button ──────────────
+            SegmentedWrapper {
+                id: screenshotsCard
+                Layout.fillWidth: true
+                implicitHeight: Math.max(64 * Appearance.effectiveScale, screenshotsRow.implicitHeight)
+                orientation: Qt.Vertical
+                color: Appearance.m3colors.m3surfaceContainerHigh
+                enabled: Config.ready && Config.options.dock && Config.options.dock.enable
+                opacity: enabled ? 1 : 0.5
+
+                RippleButton {
+                    anchors.fill: parent
+                    colBackground: Appearance.m3colors.m3surfaceContainerHigh
+                    colBackgroundHover: Appearance.m3colors.m3surfaceContainerHigh
+                    buttonRadius: 0
+                    topLeftRadius: screenshotsCard.rTopLeft
+                    topRightRadius: screenshotsCard.rTopRight
+                    bottomLeftRadius: screenshotsCard.rBottomLeft
+                    bottomRightRadius: screenshotsCard.rBottomRight
+                    onClicked: if (Config.ready && Config.options.dock)
+                        Config.options.dock.showScreenshots = !Config.options.dock.showScreenshots
+                }
+
+                RowLayout {
+                    id: screenshotsRow
+                    anchors.fill: parent
+                    anchors {
+                        leftMargin: 16 * Appearance.effectiveScale
+                        rightMargin: 16 * Appearance.effectiveScale
+                    }
+                    spacing: 16 * Appearance.effectiveScale
+                    MaterialSymbol { text: "photo_library"; iconSize: 24 * Appearance.effectiveScale; color: Appearance.colors.colPrimary }
+                    StyledText { text: I18nService.tr("Show Screenshots Button"); Layout.fillWidth: true; color: Appearance.colors.colOnLayer1 }
+                    AndroidToggle {
+                        checked: Config.ready && Config.options.dock ? (Config.options.dock.showScreenshots ?? true) : true
+                        onToggled: if (Config.ready && Config.options.dock)
+                            Config.options.dock.showScreenshots = !Config.options.dock.showScreenshots
+                    }
+                }
+            }
         }
     }
 }

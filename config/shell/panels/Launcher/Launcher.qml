@@ -5,6 +5,7 @@ import Quickshell.Hyprland
 import "../../core"
 import "../../services"
 import "../../widgets"
+import "../Dock"
 
 PanelWindow {
     id: root
@@ -145,8 +146,14 @@ PanelWindow {
     
     readonly property var screen: Quickshell.screens[0]
 
+    DockContextMenu { id: appMenu; screen: root.screen }
+
     LauncherContent {
         id: content
+        onMenuRequested: (app, icon) => {
+            const p = icon.mapToItem(null, 0, 0);
+            appMenu.openFor(Qt.rect(p.x, p.y, icon.width, icon.height), TaskbarApps.appFor(app.id));
+        }
         
         // Ensure width is correctly scaled and doesn't exceed screen width
         // hyprphone: edge-to-edge bottom sheet sized for 4-column phone grid

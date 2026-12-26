@@ -463,8 +463,13 @@ property JsonObject background: JsonObject {
                 property bool attachedRoundCorner: true
                 property int hoverRegionHeight: 5
                 property bool pinnedOnStartup: false
-                property bool monochromeIcons: true
+                property bool monochromeIcons: false
                 property list<string> pinnedApps: ["kitty", "org.kde.dolphin"]
+                // hyprphone: false = nothing was ever pinned or moved by hand, and the dock
+                // shows what a phone has there out of the installed apps
+                property bool pinsChosen: false
+                // the defaults an older config was moved to, see TaskbarApps.migrate
+                property int phoneVersion: 0
                 property list<string> ignoredAppRegexes: ["^xwaylandvideobridge$"]
                 property real scale: 1.0
                 property bool showLauncher: true

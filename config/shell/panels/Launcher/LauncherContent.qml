@@ -19,6 +19,8 @@ Rectangle {
     property alias emojiColumns: emojiContent.emojiColumns
     property alias emojiView: emojiContent.emojiView
     readonly property bool hasQuery: LauncherSearch.query !== ""
+    // hyprphone: a long press on an app
+    signal menuRequested(var app, Item icon)
 
     function emojiNavigate(dx, dy) {
         return emojiContent.emojiNavigate(dx, dy);
@@ -46,8 +48,9 @@ Rectangle {
             return ;
         }
         if (root.resultsProxy && root.resultsProxy.length > 0 && selectedIndex >= 0 && selectedIndex < root.resultsProxy.length) {
-            root.resultsProxy[selectedIndex].execute();
-            GlobalStates.launcherOpen = false;
+            const result = root.resultsProxy[selectedIndex];
+            result.execute();
+            if (!result.keepOpen) GlobalStates.launcherOpen = false;
         }
     }
 
@@ -244,6 +247,12 @@ Rectangle {
             launcherContent: root
         }
 
+        LauncherModes {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 40 * Appearance.effectiveScale
+            visible: PhoneConfig.enabled && (searchField.focused || root.hasQuery)
+        }
+
         // ── Category Switcher ──
         Item {
             Layout.fillWidth: true
@@ -369,6 +378,7 @@ Rectangle {
                     AppIcon {
                         anchors.centerIn: parent
                         app: modelData
+                        onMenuRequested: root.menuRequested(modelData, this)
                         // hyprphone: the mark is for the arrow keys; a finger needs none
                         selected: root.selectedIndex === index && (!PhoneConfig.enabled || root.isKeyboardNavigation)
                         onHoveredChanged: {
@@ -461,6 +471,7 @@ Rectangle {
 
                     delegate: LauncherListView {
                         result: modelData
+                        onMenuRequested: root.menuRequested(modelData, this)
                         selected: root.selectedIndex === index
                         onHoveredChanged: {
                             if (hovered) {
@@ -476,7 +487,7 @@ Rectangle {
                 StyledText {
                     anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 48 * Appearance.effectiveScale }
                     visible: PhoneConfig.enabled && pluginList.count === 0
-                    text: I18nService.tr("Nothing found")
+                    text: LauncherSearch.emptyText
                     font.pixelSize: Appearance.font.pixelSize.normal
                     color: Appearance.colors.colSubtext
                 }
