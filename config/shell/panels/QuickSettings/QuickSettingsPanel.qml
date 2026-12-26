@@ -44,7 +44,10 @@ Variants {
         onDraggingChanged: if (dragging) place()
         // coming down, it is already in its shape
         onVisibleChanged: if (visible && !dragging) unfold.jump(unfolded ? 1 : 0)
-        onOpenChanged: if (!open) GlobalStates.quickSettingsEditMode = false
+        onOpenChanged: {
+            if (open) place(); // opened again while still on its way out, maybe as the other one
+            else GlobalStates.quickSettingsEditMode = false;
+        }
 
         // the quick settings take the whole sheet while they edit or show a page
         readonly property bool whole: GlobalStates.quickSettingsEditMode || panel.page !== ""
