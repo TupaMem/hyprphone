@@ -278,6 +278,13 @@ Scope {
                                         DockApps {
                                             id: dockApps; buttonPadding: 6 * Appearance.effectiveScale; spacing: 8 * Appearance.effectiveScale; height: visualContainer.height
                                             backgroundStyle: dockWindow.bgStyle
+                                            // the screen less 8 px beside the dock, its padding and its own buttons
+                                            roomWidth: {
+                                                if (!PhoneConfig.enabled) return 0;
+                                                const own = [overviewButton, screenshotsButton, launcherButton].filter(b => b.visible);
+                                                return (modelData.width - 16) / (dockWindow.dockScale / Appearance.effectiveScale) - 20 * Appearance.effectiveScale
+                                                    - own.reduce((sum, b) => sum + b.implicitWidth + mainRowContainer.spacing, 0);
+                                            }
                                             onRequestContextMenu: (appData, x, y) => {
                                                 dockContextMenu.openAt(x, (dockWindow.screenY + (y * (dockWindow.dockScale / Appearance.effectiveScale))), appData);
                                             }

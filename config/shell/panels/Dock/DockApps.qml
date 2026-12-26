@@ -22,7 +22,9 @@ Item {
     property bool buttonHovered: false
     
     readonly property real screenWidth: (parent && parent.parentWindow) ? parent.parentWindow.screen.width : 1920
-    readonly property real maxWidth: screenWidth * 0.8 // Standard dock maximum width
+    // hyprphone: what the screen leaves beside the dock's own buttons; more apps scroll
+    property real roomWidth: 0
+    readonly property real maxWidth: roomWidth > 0 ? roomWidth : screenWidth * 0.8 // Standard dock maximum width
     
     implicitWidth: Math.min(listView.contentWidth, maxWidth)
     
