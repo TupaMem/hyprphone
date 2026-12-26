@@ -240,9 +240,13 @@ Singleton {
         }
 
         // 6. Cleanup Pool (Deferred)
+        // hyprphone: against the newest list. Two updates in a row (two windows at once) left
+        // this one with the older list, and what the newer one had just made was destroyed:
+        // empty buttons in the dock.
+        current.list = finalResult;
         Qt.callLater(() => {
             for (let i = pool.length - 1; i >= 0; i--) {
-                if (pool[i] && !finalResult.includes(pool[i])) {
+                if (pool[i] && !current.list.includes(pool[i])) {
                     const old = pool.splice(i, 1)[0];
                     if (old) old.destroy();
                 }
@@ -253,6 +257,7 @@ Singleton {
     }
 
     property var pool: []
+    readonly property var current: ({ list: [] }) // the list `apps` returned last
 
     Connections {
         target: DesktopEntries.applications
