@@ -25,7 +25,9 @@ Singleton {
 
     property bool available: batteryDevice?.isLaptopBattery ?? false
     property var chargeState: batteryDevice?.state ?? UPowerDeviceState.Unknown
-    property bool isCharging: chargeState == UPowerDeviceState.Charging
+    // A phone on a cable counts as charging, as on Android: on a PC port (500 mA) the
+    // load takes more than comes in now and then, and the state would flicker.
+    property bool isCharging: chargeState == UPowerDeviceState.Charging || (PhoneConfig.enabled && !UPower.onBattery && chargeState == UPowerDeviceState.Discharging)
     property bool isPluggedIn: isCharging || chargeState == UPowerDeviceState.PendingCharge || chargeState == UPowerDeviceState.FullyCharged
     property real percentage: batteryDevice?.percentage ?? 1
 
