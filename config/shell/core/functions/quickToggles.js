@@ -97,6 +97,13 @@ function pack(list, columns) {
     });
 }
 
+// The first `rows` rows of the list, for the folded shade. Without the player: the
+// notifications below have one of their own.
+function folded(list, columns, rows) {
+    return pack(copy(list).filter(function (t) { return t.type !== "media"; }), columns)
+        .filter(function (c) { return c.row < rows; });
+}
+
 // every tile one column wide, whatever its usual size: the ones that can be added
 function packSmall(types, columns) {
     return types.map(function (type, i) {

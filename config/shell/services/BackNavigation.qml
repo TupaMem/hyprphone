@@ -32,7 +32,7 @@ Singleton {
         { name: "networkPassword", open: GlobalStates.networkPasswordDialogOpen, close: () => GlobalStates.closeNetworkPassword() },
         { name: "session", open: GlobalStates.sessionOpen, close: () => GlobalStates.sessionOpen = false },
         { name: "quickSettingsEdit", open: GlobalStates.quickSettingsOpen && GlobalStates.quickSettingsEditMode, close: () => GlobalStates.quickSettingsEditMode = false },
-        { name: "quickSettings", open: GlobalStates.quickSettingsOpen, close: () => GlobalStates.quickSettingsOpen = false },
+        { name: "quickSettings", open: GlobalStates.quickSettingsOpen, close: () => GlobalStates.quickSettingsBack() },
         { name: "notifications", open: GlobalStates.notificationCenterOpen, close: () => GlobalStates.notificationCenterOpen = false },
         { name: "dashboard", open: GlobalStates.dashboardOpen, close: () => GlobalStates.dashboardOpen = false },
         { name: "launcher", open: GlobalStates.launcherOpen, close: () => GlobalStates.launcherOpen = false },

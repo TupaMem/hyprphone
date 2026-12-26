@@ -20,6 +20,8 @@ FocusScope {
     readonly property real side: 14 * s
     // the date line gives way to the one of the quick settings above
     property real headerShown: 1
+    // and the player to the tile that is one
+    property real playerShown: 1
 
     implicitHeight: top.implicitHeight + (empty ? nothing.height : list.contentHeight) + footer.height + 44 * s
     focus: true
@@ -46,8 +48,10 @@ FocusScope {
         }
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 124 * root.s
-            visible: Config.options.media.showMediaCard && MprisController.activePlayer !== null
+            implicitHeight: 124 * root.s * root.playerShown
+            opacity: root.playerShown
+            clip: root.playerShown < 1
+            visible: Config.options.media.showMediaCard && MprisController.activePlayer !== null && root.playerShown > 0
             radius: 32 * root.s
             color: Appearance.colors.colLayer3
             PhoneMedia {

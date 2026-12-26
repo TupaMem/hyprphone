@@ -293,8 +293,8 @@ Singleton {
         // Resolved dark text: respects user setting if not ALWAYS solid
         readonly property bool resolvedStatusBarDarkText: {
             if (statusBarAlwaysSolid) return false; // background mode: use theme text (always on surface)
-            // the quick settings reach under the bar in the theme's own colour
-            if (GlobalStates.quickSettingsOpen) return !m3colors.darkmode;
+            // the shade reaches under the bar in the theme's own colour
+            if (GlobalStates.quickSettingsOpen || GlobalStates.notificationCenterOpen) return !m3colors.darkmode;
             if (!Config.ready || !Config.options.statusBar) return statusBarDarkText;
             const mode = Config.options.statusBar.textColorMode ?? "adaptive";
             if (mode === "dark") return true;

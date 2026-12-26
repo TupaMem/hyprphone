@@ -182,6 +182,8 @@ Singleton {
     // hyprphone: one shade, folded (notifications) or unfolded (quick settings). The new one
     // is set first, so it never counts as closed in between.
     property bool shadeFromNotifications: false
+    // the first swipe down shows notifications and a few tiles, the second all of them
+    readonly property bool shadeTwoSwipes: PhoneConfig.enabled && Config.ready && Config.options.phone.shade === "twoSwipes"
     function showNotifications() { notificationCenterOpen = true; quickSettingsOpen = false; }
     function showQuickSettings() {
         shadeFromNotifications = notificationCenterOpen;
@@ -189,12 +191,18 @@ Singleton {
         notificationCenterOpen = false;
     }
     // a pull from the top edge at `x` (0 left, 1 right): notifications on the left half,
-    // quick settings on the right half; with a sheet open it closes
+    // quick settings on the right half; with two swipes both are notifications first. With
+    // the notifications open it unfolds them, with the quick settings open it closes
     function pullShade(x) {
         if (notificationCenterOpen) showQuickSettings();
         else if (quickSettingsOpen) quickSettingsOpen = false;
-        else if (x > 0.5) showQuickSettings();
+        else if (x > 0.5 && !shadeTwoSwipes) showQuickSettings();
         else showNotifications();
+    }
+    // Back on the quick settings: with two swipes one step up, to the notifications
+    function quickSettingsBack() {
+        if (shadeTwoSwipes && shadeFromNotifications) showNotifications();
+        else quickSettingsOpen = false;
     }
 
     onNotificationCenterOpenChanged: {

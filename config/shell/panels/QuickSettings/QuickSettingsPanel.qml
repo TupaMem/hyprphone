@@ -12,6 +12,8 @@ import "phone"
  * left it opens as notifications, and pulled down once more the quick settings unfold;
  * swiped up they fold away again. Pulled on the right it opens unfolded, the notifications
  * in the room that is left, and a swipe up puts it away.
+ * With `phone.shade` "twoSwipes" either side opens the notifications, with the first rows of
+ * tiles above them; the second swipe down unfolds the rest, a swipe up folds it again.
  */
 Variants {
     model: Quickshell.screens
@@ -26,8 +28,9 @@ Variants {
         open: (GlobalStates.quickSettingsOpen || GlobalStates.notificationCenterOpen) && GlobalStates.activeScreen === modelData
 
         // which of the two it is, or is being pulled out as
+        readonly property bool twoSwipes: GlobalStates.shadeTwoSwipes
         readonly property bool unfolded: dragging
-            ? (DrawerPull.target !== "" ? DrawerPull.target === "quick-settings" : DrawerPull.side > 0.5)
+            ? !twoSwipes && (DrawerPull.target !== "" ? DrawerPull.target === "quick-settings" : DrawerPull.side > 0.5)
             : GlobalStates.quickSettingsOpen
         // 0 notifications, 1 quick settings unfolded
         readonly property real e: Math.max(0, Math.min(1, unfold.value))
@@ -45,26 +48,34 @@ Variants {
 
         // the quick settings take the whole sheet while they edit or show a page
         readonly property bool whole: GlobalStates.quickSettingsEditMode || panel.page !== ""
-        readonly property real quickHeight: whole ? roomHeight : Math.min(panel.implicitHeight, roomHeight - 200 * s)
-        contentHeight: (1 - e) * Math.min(list.implicitHeight, roomHeight) + e * roomHeight
+        readonly property real tilesHeight: Math.min(panel.implicitHeight, roomHeight - 200 * s)
+        readonly property real quickHeight: !whole ? tilesHeight
+            : twoSwipes ? tilesHeight + (roomHeight - tilesHeight) * e : roomHeight
+        contentHeight: (1 - e) * Math.min((twoSwipes ? quickHeight : 0) + list.implicitHeight, roomHeight) + e * roomHeight
 
         stretchDown: !GlobalStates.quickSettingsOpen
-        stretchUp: GlobalStates.quickSettingsOpen && GlobalStates.shadeFromNotifications
+        stretchUp: GlobalStates.quickSettingsOpen && GlobalStates.shadeFromNotifications && !(twoSwipes && whole)
         property real stretchFrom: 0
-        onStretchStarted: stretchFrom = unfold.value
-        onStretch: dy => unfold.jump(Math.max(0, Math.min(1, stretchFrom + dy / quickHeight)))
+        property real stretchWay: 1 // the finger's way (px) from folded to unfolded
+        onStretchStarted: {
+            stretchWay = Math.max(1, twoSwipes ? Math.min(panel.stretch, roomHeight - 200 * s) : quickHeight);
+            stretchFrom = e;
+            unfold.grab(e, true);
+        }
+        onStretch: dy => unfold.hold(Math.max(0, Math.min(1, stretchFrom + dy / stretchWay)))
         onStretched: (dy, v) => {
             // a flick decides, else a third of the way
             const down = stretchFrom < 0.5;
-            const go = down ? v > 400 * s || v > -400 * s && dy > quickHeight / 3
-                            : v < -400 * s || v < 400 * s && dy < -quickHeight / 3;
+            const go = down ? v > 400 * s || v > -400 * s && dy > stretchWay / 3
+                            : v < -400 * s || v < 400 * s && dy < -stretchWay / 3;
+            unfold.release(v / stretchWay);
             if (go) down ? GlobalStates.showQuickSettings() : GlobalStates.showNotifications();
             unfold.glideTo(unfolded ? 1 : 0);
         }
 
         onPulledOpen: right => {
             GlobalStates.closeAllPanels();
-            if (right) GlobalStates.quickSettingsOpen = true;
+            if (right && !twoSwipes) GlobalStates.quickSettingsOpen = true;
             else GlobalStates.notificationCenterOpen = true;
         }
         onDismissed: {
@@ -75,14 +86,15 @@ Variants {
         Item {
             id: quick
             anchors { left: parent.left; right: parent.right; top: parent.top }
-            height: sheet.e * sheet.quickHeight
-            visible: sheet.e > 0
-            opacity: sheet.e
+            height: sheet.twoSwipes ? sheet.quickHeight : sheet.e * sheet.quickHeight
+            visible: height > 0
+            opacity: sheet.twoSwipes ? 1 : sheet.e
             clip: true
             PhoneQuickSettings {
                 id: panel
                 anchors { left: parent.left; right: parent.right; top: parent.top }
                 height: sheet.quickHeight
+                unfold: sheet.twoSwipes ? sheet.e : 1
                 onClosed: sheet.dismissed()
             }
         }
@@ -90,7 +102,8 @@ Variants {
             id: list
             anchors { left: parent.left; right: parent.right; top: quick.bottom; bottom: parent.bottom }
             visible: !sheet.whole
-            headerShown: 1 - sheet.e
+            headerShown: sheet.twoSwipes ? 0 : 1 - sheet.e
+            playerShown: sheet.twoSwipes && QuickToggles.list.some(t => t.type === "media") ? 1 - sheet.e : 1
             onClosed: sheet.dismissed()
         }
     }

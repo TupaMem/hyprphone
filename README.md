@@ -33,7 +33,7 @@ The installer also builds `plugin/hpnav`, a Hyprland plugin that lets the app wi
 | Swipe down on the open drawer, list at its top | Closes it |
 | Swipe up from the bottom edge over an open panel | Closes the panel |
 | Swipe in from the left or right edge | Back; the arrow fills when lifting will go back, returning to the edge calls it off, a flick fires early |
-| Swipe down from the status bar | Notifications from the left half, Quick Settings from the right; the sheet follows the finger |
+| Swipe down from the status bar | Notifications from the left half, Quick Settings from the right (or "Two swipes", see below); the sheet follows the finger |
 | Swipe from a bottom corner, diagonally inward | Recents |
 | Hold both bottom corners for a second | Rescue app picker (works without the shell) |
 | 1 finger rests, a 2nd swipes left/right; or 3 fingers swipe | Next / previous desktop |
@@ -102,7 +102,7 @@ the lift, and whether it stuttered: `motion.sh phone` on the phone for 10 second
 
 ## Quick settings and power menu
 
-One shade, as on Android. Pulled down on the left it shows the notifications; pull down again for the quick settings, swipe up to fold them away. Pulled on the right it opens with the quick settings unfolded, and a swipe up closes it.
+One shade, as on Android. Pulled down on the left it shows the notifications; pull down again for the quick settings, swipe up to fold them away. Pulled on the right it opens with the quick settings unfolded, and a swipe up closes it. Settings > Customize > Overlays > Swipe down from the top > Two swipes makes it one shade for both halves: the first swipe shows the notifications with the first two rows of your tiles above them, the second brings the sliders and all tiles, a swipe up or Back folds them again.
 
 - `services/QuickToggles.qml` says what a tile is and does, `panels/QuickSettings/phone/` draws it.
   The media player is a tile too (type `media`), four or two columns wide.
