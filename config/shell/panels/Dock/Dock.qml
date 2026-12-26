@@ -136,7 +136,9 @@ Scope {
                         // Hyprphone: the shell's own Settings / System Monitor are floating but
                         // fill the screen. Their open flags stay on when the home swipe puts
                         // them away, so go by the window.
-                        const covers = !w.floating || PhoneConfig.enabled && w.class === "org.quickshell";
+                        // One left off the screen covers nothing.
+                        const covers = !w.floating || PhoneConfig.enabled && w.class === "org.quickshell"
+                            && w.at[0] < modelData.width && w.at[1] < modelData.height;
                         if (w.monitor === screenScope.monitorIndex && covers && w.mapped && !w.hidden) return true;
                     }
                     return false;
