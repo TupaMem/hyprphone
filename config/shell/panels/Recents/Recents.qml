@@ -126,14 +126,23 @@ Variants {
         function show(force: bool): void {
             if (root.shown || root.mode === "idle" || !(force || root.picturesReady || root.plugin && root.fromApp)) return;
             root.shown = true;
-            if (root.entering) slideAnim.restart();
-            else catchUpAnim.restart();
+            // under a finger the cards follow it (follow)
+            if (!root.entering) catchUpAnim.restart();
+            else if (root.mode !== "drag") root.slideTo(0);
         }
 
         // from the empty desktop the cards come in from the left, at their size
         property bool entering: false
         property real slide: 0
-        NumberAnimation on slide { id: slideAnim; running: false; from: 1; to: 0; duration: 300; easing.type: Easing.OutCubic }
+        NumberAnimation on slide { id: slideAnim; running: false; duration: 250; easing.type: Easing.OutCubic }
+        function slideTo(to: real): void {
+            slideAnim.stop();
+            slideAnim.from = root.slide;
+            slideAnim.to = to;
+            slideAnim.start();
+        }
+        // the way up (in screen widths) at which the cards from the home screen are all in
+        readonly property real riseTravel: 0.4
         onSlideChanged: MotionLog.note("slide", slide)
         function arrive(fromHome: bool): void {
             slideAnim.stop();
@@ -243,7 +252,10 @@ Variants {
         }
         function follow(): void {
             if (root.mode !== "drag") return;
-            lift.jump(Math.max(0, root.liftBase + NavGesture.up * root.screenW / root.cardTravel));
+            if (root.entering) {
+                lift.jump(1);
+                root.slide = 1 - Math.max(0, Math.min(1, NavGesture.up / root.riseTravel));
+            } else lift.jump(Math.max(0, root.liftBase + NavGesture.up * root.screenW / root.cardTravel));
             const at = root.grabbedAt - NavGesture.dx * root.screenW / root.spacing;
             position.jump(Math.max(-0.4, Math.min(root.keys.length - 0.6 + (NavGesture.fromHome ? 1 : 0), at)));
         }
@@ -276,6 +288,9 @@ Variants {
             root.homing = false;
             root.fromApp = false;
             root.bare = false;
+            slideAnim.stop();
+            root.entering = false;
+            root.slide = 0;
             patience.stop();
             lift.jump(0);
             root.presence = 1;
@@ -291,7 +306,7 @@ Variants {
                 }
                 // on the way home the card dissolves as it shrinks
                 if (lift.to > 1) root.presence = Math.min(root.presence, 1 - Math.max(0, Math.min(1, lift.value - 1)));
-                if (Date.now() - root.leftAt >= root.switchTime && (!root.moving || root.presence === 0)) root.done();
+                if (Date.now() - root.leftAt >= root.switchTime && !slideAnim.running && (!root.moving || root.presence === 0)) root.done();
             }
         }
 
@@ -317,7 +332,15 @@ Variants {
                     if (kind !== "recents" && !(kind === "home" && !NavGesture.fromHome)) { root.done(); return; }
                     root.show(true);
                 }
+                if (root.entering && kind !== "recents" && kind !== "next" && kind !== "prev") {
+                    // not far enough: the cards go back where they came from
+                    root.mode = "leave";
+                    root.leftAt = Date.now();
+                    root.slideTo(1);
+                    return;
+                }
                 if (kind === "recents") {
+                    if (root.entering) root.slideTo(0);
                     root.mode = "open";
                     root.settle(1, Math.round(position.value - vx * 0.15), vx, vy);
                 } else if (kind === "home") {
@@ -455,7 +478,7 @@ Variants {
             // on the way home the desktop itself comes up behind the flying card
             Item {
                 anchors.fill: parent
-                opacity: root.live || root.bare ? 0 : root.homing ? 1 - Math.min(1, root.homeProgress * 2) : 1
+                opacity: root.live || root.bare ? 0 : root.homing ? 1 - Math.min(1, root.homeProgress * 2) : root.entering ? 1 - root.slide : 1
                 // the shade comes over the desktop as the picture takes over
                 Behavior on opacity {
                     enabled: !root.live && !root.homing && root.mode === "open"

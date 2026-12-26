@@ -88,12 +88,15 @@ fn spawn(cmd: &mut Command, name: &str) {
     }
 }
 
+/// The way up (in screen widths) from which a swipe on an empty desktop gives Recents.
+const RISE: f64 = 0.2;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Swipe {
     None,
     /// Home, Recents, neighbours.
     Nav { from_home: bool },
-    /// On an empty desktop: nothing moves until a rest asks for Recents.
+    /// On an empty desktop with no apps: there are no Recents to bring.
     Waiting,
     /// Over an open panel of the shell: up closes it.
     Panel,
@@ -123,6 +126,9 @@ pub struct Engine {
     height: f64,
     swipe: Swipe,
     last: (f64, f64),
+    /// The swipe from an empty desktop that brings Recents, and whether it is far enough.
+    rising: bool,
+    risen: bool,
     middle: bool,
     top: bool,
     /// The shades followed the finger, so its lift is not also a command.
@@ -150,6 +156,8 @@ impl Engine {
             height: h,
             swipe: Swipe::None,
             last: (0.0, 0.0),
+            rising: false,
+            risen: false,
             middle: false,
             top: false,
             top_done: false,
@@ -262,17 +270,26 @@ impl Engine {
                 self.swipe = match (from_home && !side && !self.stream.shell_says("flight"), self.stream.listening()) {
                     _ if self.stream.shell_says("panel") => Swipe::Panel,
                     (false, _) => Swipe::Nav { from_home },
+                    (true, true) if self.watch.now().is_some_and(|d| d.parked || !d.occupied.is_empty()) => Swipe::Nav { from_home },
                     (true, true) => Swipe::Waiting,
                     (true, false) => Swipe::Unheard,
                 };
                 if let Swipe::Nav { .. } = self.swipe {
                     self.stream.send(&format!("nav start {} {}", u8::from(from_home), u8::from(side)));
                 }
+                // from an empty desktop Recents come in under the finger
+                self.rising = matches!(self.swipe, Swipe::Nav { from_home: true }) && !side && !self.stream.shell_says("flight");
+                self.last = (0.0, 0.0);
                 eprintln!("touch-shell: bottom swipe: {:?}", self.swipe);
             }
             Event::HomeMove { dx, up } => {
                 self.last = (dx, up);
                 if let Swipe::Nav { .. } = self.swipe {
+                    // the tick: lifting from here on gives Recents
+                    if self.rising && up >= RISE && !self.risen {
+                        self.haptics.tick();
+                    }
+                    self.risen = self.rising && up >= RISE;
                     self.stream.send(&format!("nav move {dx:.4} {up:.4} {}", now_ms()));
                 }
             }
@@ -306,17 +323,8 @@ impl Engine {
     /// A rest during the swipe. From an empty desktop only this brings Recents in; the app
     /// drawer is pulled from above the bottom edge (the shell's desktop).
     fn pause(&mut self, on: bool) {
-        if let Swipe::Waiting = self.swipe {
-            let apps = self.watch.now().is_some_and(|d| d.parked || !d.occupied.is_empty());
-            if !on || !apps {
-                return;
-            }
-            self.stream.send("nav start 1 0");
-            self.stream.send(&format!("nav move {:.4} {:.4} {}", self.last.0, self.last.1, now_ms()));
-            self.swipe = Swipe::Nav { from_home: true };
-        }
         if let Swipe::Nav { .. } = self.swipe {
-            if on {
+            if on && !self.rising {
                 self.haptics.tick();
             }
             self.stream.send(&format!("nav pause {}", u8::from(on)));
@@ -326,6 +334,12 @@ impl Engine {
     fn home_end(&mut self, end: End, vx: f64, vy: f64) {
         match std::mem::replace(&mut self.swipe, Swipe::None) {
             Swipe::Nav { from_home } => {
+                // how far it is, and where its speed is taking it
+                let end = match self.rising {
+                    true if self.last.1 + vy * 0.15 >= RISE => End::Recents,
+                    true => End::Cancel,
+                    false => end,
+                };
                 let desk = self.watch.now().unwrap_or_default();
                 let (word, desktop) = lead(end, &desk, from_home, self.stream.listening());
                 if let Some(d) = desktop {
