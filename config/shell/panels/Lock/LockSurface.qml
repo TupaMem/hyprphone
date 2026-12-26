@@ -105,6 +105,7 @@ FocusScope {
         }
         Item { Layout.fillWidth: true }
         MaterialSymbol { visible: Notifications.silent; text: "notifications_paused"; iconSize: 17 * root.s; fill: 1; color: "white" }
+        NetworkIcon { overrideBackground: Network.materialSymbolBackground; overrideForeground: Network.materialSymbol; iconSize: 17 * root.s; color: "white" }
         StyledText {
             visible: MobileNetwork.registered && MobileNetwork.tech !== ""
             text: MobileNetwork.tech
@@ -113,7 +114,6 @@ FocusScope {
             color: "white"
         }
         MaterialSymbol { visible: MobileNetwork.available; text: MobileNetwork.materialSymbol; iconSize: 17 * root.s; fill: 1; color: "white" }
-        NetworkIcon { overrideBackground: Network.materialSymbolBackground; overrideForeground: Network.materialSymbol; iconSize: 17 * root.s; color: "white" }
         BatteryIndicator { visible: Battery.available; color: "white" }
     }
 
