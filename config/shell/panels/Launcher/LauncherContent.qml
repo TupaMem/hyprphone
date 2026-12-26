@@ -472,6 +472,15 @@ Rectangle {
 
                 }
 
+                // hyprphone: it used to list every app as if they had been found
+                StyledText {
+                    anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 48 * Appearance.effectiveScale }
+                    visible: PhoneConfig.enabled && pluginList.count === 0
+                    text: I18nService.tr("Nothing found")
+                    font.pixelSize: Appearance.font.pixelSize.normal
+                    color: Appearance.colors.colSubtext
+                }
+
                 ClipboardPreview {
                     id: clipboardPreview
 

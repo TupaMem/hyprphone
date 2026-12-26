@@ -1243,6 +1243,6 @@ Singleton {
             }
         }
 
-        return (results.length > 0 || strippedQuery === "") ? results : allApps;
+        return (results.length > 0 || strippedQuery === "" || PhoneConfig.enabled) ? results : allApps;
     }
 }
