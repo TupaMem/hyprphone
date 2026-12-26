@@ -179,13 +179,20 @@ Singleton {
 
     readonly property bool isCenteredStatusbar: (Config.ready && Config.options.statusBar) ? (Config.options.statusBar.moduleStyle !== "m3" && Config.options.statusBar.layoutStyle === "centered") : false
 
-    // hyprphone: both sheets cover the width of the screen, so one goes when the other comes
-    function showNotifications() { quickSettingsOpen = false; notificationCenterOpen = true; }
-    function showQuickSettings() { notificationCenterOpen = false; quickSettingsOpen = true; }
+    // hyprphone: one shade, folded (notifications) or unfolded (quick settings). The new one
+    // is set first, so it never counts as closed in between.
+    property bool shadeFromNotifications: false
+    function showNotifications() { notificationCenterOpen = true; quickSettingsOpen = false; }
+    function showQuickSettings() {
+        shadeFromNotifications = notificationCenterOpen;
+        quickSettingsOpen = true;
+        notificationCenterOpen = false;
+    }
     // a pull from the top edge at `x` (0 left, 1 right): notifications on the left half,
     // quick settings on the right half; with a sheet open it closes
     function pullShade(x) {
-        if (notificationCenterOpen || quickSettingsOpen) { notificationCenterOpen = false; quickSettingsOpen = false; }
+        if (notificationCenterOpen) showQuickSettings();
+        else if (quickSettingsOpen) quickSettingsOpen = false;
         else if (x > 0.5) showQuickSettings();
         else showNotifications();
     }
@@ -205,6 +212,7 @@ Singleton {
     }
 
     onQuickSettingsOpenChanged: {
+        if (!quickSettingsOpen) shadeFromNotifications = false;
         if (quickSettingsOpen) {
             if (PhoneConfig.enabled) notificationCenterOpen = false
             accentPickerOpen = false

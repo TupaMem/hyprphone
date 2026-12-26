@@ -102,6 +102,8 @@ the lift, and whether it stuttered: `motion.sh phone` on the phone for 10 second
 
 ## Quick settings and power menu
 
+One shade, as on Android. Pulled down on the left it shows the notifications; pull down again for the quick settings, swipe up to fold them away. Pulled on the right it opens with the quick settings unfolded, and a swipe up closes it.
+
 - `services/QuickToggles.qml` says what a tile is and does, `panels/QuickSettings/phone/` draws it.
   The media player is a tile too (type `media`), four or two columns wide.
 - Everything about the device is in one script, `config/shell/scripts/hyprphone-ctl.sh`: mobile data and
@@ -199,7 +201,7 @@ working when the Quickshell shell crashes or hangs.
 
 - `config/shell/core/PhoneConfig.qml` — portrait/touch layout tokens (new singleton).
 - `config/shell/core/Appearance.qml` — sidebars become full-width sheets; calendar, dashboard, lock input and context menu sized for a ~480dp portrait screen.
-- `config/shell/panels/QuickSettings/QuickSettingsPanel.qml`, `panels/NotificationCenter/NotificationCenterPanel.qml` — full-bleed panels with zero gaps on phones.
+- `config/shell/panels/QuickSettings/QuickSettingsPanel.qml` — one full-bleed shade for quick settings and notifications, with zero gaps on phones.
 - `config/shell/panels/Launcher/Launcher.qml`, `LauncherContent.qml` — edge-to-edge 80% height bottom sheet, 4-column app grid with adaptive cell width.
 - `config/shell/panels/Recents/` — home and Recents, following the finger.
 - `config/shell/panels/Gestures/` — the Back arrow, and edge strips that stand in for touch-shell.

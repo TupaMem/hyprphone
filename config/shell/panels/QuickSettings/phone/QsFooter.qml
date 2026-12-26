@@ -11,7 +11,6 @@ RowLayout {
     property bool editMode: false
     signal settings()
     signal power()
-    signal notifications()
 
     spacing: 8 * Appearance.effectiveScale
 
@@ -38,7 +37,6 @@ RowLayout {
                 () => QuickToggles.save(before), SnackbarService.undoDuration);
         }
     }
-    PhoneRoundButton { visible: !root.editMode; symbol: "notifications"; onClicked: root.notifications() }
     PhoneRoundButton { visible: !root.editMode; symbol: "settings"; onClicked: root.settings() }
     PhoneRoundButton { visible: !root.editMode; symbol: "power_settings_new"; onClicked: root.power() }
 }

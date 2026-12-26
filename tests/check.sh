@@ -172,7 +172,7 @@ if command -v qmlformat >/dev/null 2>&1; then
              panels/Recents/Recents.qml panels/Recents/RecentsCard.qml panels/Recents/WindowPicture.qml panels/Recents/Spring.qml \
              panels/Launcher/Launcher.qml panels/Launcher/LauncherContent.qml \
              panels/QuickSettings/QuickSettingsPanel.qml \
-             panels/NotificationCenter/NotificationCenterPanel.qml shell.qml \
+             shell.qml \
              widgets/PhoneNavList.qml panels/Settings/Settings.qml \
              panels/SystemMonitor/SystemMonitorPanel.qml \
              panels/SystemMonitor/pages/OverviewPage.qml panels/SystemMonitor/pages/ProcessesPage.qml \

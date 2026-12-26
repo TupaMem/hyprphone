@@ -83,7 +83,6 @@ ShellRoot {
     NotificationPopup {}
 
     // ── Phase 4: Floating Panels (Dashboard, NotificationCenter, QuickSettings) ──
-    NotificationCenterPanel {}
     QuickSettingsPanel {}
     DashboardPanel {}
 

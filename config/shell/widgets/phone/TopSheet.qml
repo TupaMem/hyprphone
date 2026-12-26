@@ -37,11 +37,35 @@ PanelWindow {
 
     // hyprphone: the finger on the status bar pulls its half's sheet down (DrawerPull);
     // not the calendar or the wallpapers, which are sheets too
-    property bool pullable: false
-    property bool rightHalf: false
-    signal pulledOpen()
+    property bool pullable: false // by either half of the status bar
+    property string alias // a second name the desktop may pull it by
+    signal pulledOpen(bool right)
     readonly property bool dragging: DrawerPull.kind === "top" && !open
-        && (DrawerPull.target !== "" ? DrawerPull.target === name : pullable && (DrawerPull.side > 0.5) === rightHalf)
+        && (DrawerPull.target !== "" ? DrawerPull.target === name || DrawerPull.target === alias : pullable)
+    // the open sheet, pulled down once more or back up, may change its content before it
+    // closes: then the finger's way (px, down positive) is the content's
+    property bool stretchDown: false
+    property bool stretchUp: false
+    property bool stretching: false
+    signal stretchStarted()
+    signal stretch(real dy)
+    signal stretched(real dy, real speed)
+    property real stretchedBy: 0
+    // A pull from the status bar over the open sheet. Taken up only as the finger moves:
+    // the pull that opened the sheet ends while it is still going by its name.
+    property bool pulledAgain: false
+    Connections {
+        target: DrawerPull
+        function onFingerYChanged() {
+            if (DrawerPull.kind !== "top" || DrawerPull.target !== "") return;
+            if (!root.pulledAgain) {
+                if (!root.open || !root.stretchDown) return;
+                root.pulledAgain = root.stretching = true;
+                root.stretchStarted();
+            }
+            root.stretch((DrawerPull.fingerY - DrawerPull.startY) * PhoneConfig.screenHeight);
+        }
+    }
     function follow(): real {
         // from the status bar the edge is under the finger; from the desktop it goes by the travel
         const from = DrawerPull.target !== "" ? DrawerPull.startY : 0;
@@ -60,12 +84,17 @@ PanelWindow {
     Connections {
         target: DrawerPull
         function onTopReleased(y, speed) {
+            if (root.pulledAgain) {
+                root.pulledAgain = root.stretching = false;
+                root.stretched((y - DrawerPull.startY) * PhoneConfig.screenHeight, -speed * PhoneConfig.screenHeight);
+                return;
+            }
             if (!root.dragging) return;
             slide.release(-speed * PhoneConfig.screenHeight);
             // the faster the swipe down, the shorter it may be: 150 px at rest, 10 from 400 px/s
             const travel = (y - (DrawerPull.target !== "" ? DrawerPull.startY : 0)) * PhoneConfig.screenHeight;
             const down = -speed * PhoneConfig.screenHeight;
-            if (down > -200 && travel >= Math.max(10, 150 - 0.35 * down)) root.pulledOpen();
+            if (down > -200 && travel >= Math.max(10, 150 - 0.35 * down)) root.pulledOpen(DrawerPull.side > 0.5);
             else root.settle();
         }
     }
@@ -73,7 +102,19 @@ PanelWindow {
     property real pushedFrom: 0
     Speedometer { id: pushSpeed }
     function push(y: real): void {
-        const up = Math.min(0, y - root.pushedFrom);
+        const dy = y - root.pushedFrom, up = Math.min(0, dy);
+        if (!slide.held && !root.stretching && root.open && Math.abs(dy) > 4 * Appearance.effectiveScale
+                && (dy > 0 ? root.stretchDown : root.stretchUp)) {
+            root.stretching = true;
+            pushSpeed.reset(dy);
+            root.stretchStarted();
+        }
+        if (root.stretching) {
+            root.stretchedBy = dy;
+            pushSpeed.add(dy);
+            root.stretch(dy);
+            return;
+        }
         if (!slide.held) {
             if (!root.open || up > -4 * Appearance.effectiveScale) return;
             slide.grab(up, false);
@@ -84,6 +125,11 @@ PanelWindow {
     }
     // whether the finger was moving it
     function endPush(): bool {
+        if (root.stretching) {
+            root.stretching = false;
+            root.stretched(root.stretchedBy, pushSpeed.speed());
+            return true;
+        }
         if (!slide.held || root.dragging) return false;
         const v = pushSpeed.speed(), flick = 0.35 * root.height;
         MotionLog.note("release", -v);

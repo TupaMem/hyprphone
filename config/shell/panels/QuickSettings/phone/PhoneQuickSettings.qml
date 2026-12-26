@@ -61,7 +61,6 @@ Item {
         id: footer
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 14 * Appearance.effectiveScale; rightMargin: 14 * Appearance.effectiveScale }
         editMode: root.editMode
-        onNotifications: GlobalStates.showNotifications()
         onSettings: root.closeThen(() => GlobalStates.activateSettings())
         onPower: root.closeThen(() => { GlobalStates.sessionOpen = true; })
     }

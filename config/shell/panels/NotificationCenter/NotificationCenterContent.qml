@@ -18,6 +18,8 @@ FocusScope {
     readonly property real s: Appearance.effectiveScale
     readonly property bool empty: Notifications.list.length === 0
     readonly property real side: 14 * s
+    // the date line gives way to the one of the quick settings above
+    property real headerShown: 1
 
     implicitHeight: top.implicitHeight + (empty ? nothing.height : list.contentHeight) + footer.height + 44 * s
     focus: true
@@ -38,6 +40,9 @@ FocusScope {
             Layout.leftMargin: 6 * root.s
             Layout.rightMargin: 6 * root.s
             showWeather: Config.options.weather.showInNotificationCenter
+            Layout.preferredHeight: implicitHeight * root.headerShown
+            opacity: root.headerShown
+            visible: root.headerShown > 0
         }
         Rectangle {
             Layout.fillWidth: true
