@@ -188,7 +188,10 @@ Item {
                 text: {
                     if (!notificationObject) return "";
                     if (root.expanded) {
-                        return NotificationUtils.processNotificationBody(notificationObject.body, notificationObject.summary);
+                        // hyprphone: who it is from stays on top when it unfolds
+                        const text = NotificationUtils.processNotificationBody(notificationObject.body, notificationObject.summary);
+                        const from = notificationObject.summary || "";
+                        return from !== "" && text !== "" ? "<b>" + from + "</b><br/>" + text : from || text;
                     } else {
                         let summary = notificationObject.summary || "";
                         let body = notificationObject.body || "";
