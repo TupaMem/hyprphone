@@ -437,7 +437,7 @@ ColumnLayout {
                     }
                     spacing: 16 * Appearance.effectiveScale
                     MaterialSymbol { text: "grid_view"; iconSize: 24 * Appearance.effectiveScale; color: Appearance.colors.colPrimary }
-                    StyledText { text: I18nService.tr("Show Overview Button"); Layout.fillWidth: true; color: Appearance.colors.colOnLayer1 }
+                    StyledText { text: PhoneConfig.enabled ? I18nService.tr("Show Recents Button") : I18nService.tr("Show Overview Button"); Layout.fillWidth: true; color: Appearance.colors.colOnLayer1 }
                     AndroidToggle {
                         checked: Config.ready && Config.options.dock ? (Config.options.dock.showOverview ?? true) : true
                         onToggled: if (Config.ready && Config.options.dock)

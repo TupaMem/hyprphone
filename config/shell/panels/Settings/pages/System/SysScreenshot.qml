@@ -1,6 +1,7 @@
 import "../../../../core"
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import "../../../../core/functions" as Functions
 import QtQuick
 import QtQuick.Layouts
@@ -60,11 +61,6 @@ ColumnLayout {
                         Config.options.screenshot.autoSave = !Config.options.screenshot.autoSave;
                     }
                 }
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Automatically save screenshots to the storage folder.")
-                }
             }
 
             RowLayout {
@@ -81,10 +77,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Auto Save Screenshots")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Auto Save Screenshots")
+                    note: I18nService.tr("Automatically save screenshots to the storage folder.")
                 }
 
                 AndroidToggle {
@@ -120,11 +115,6 @@ ColumnLayout {
                         Config.options.screenshot.autoCopy = !Config.options.screenshot.autoCopy;
                     }
                 }
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Automatically copy the screenshot to your clipboard.")
-                }
             }
 
             RowLayout {
@@ -141,10 +131,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Auto Copy to Clipboard")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Auto Copy to Clipboard")
+                    note: I18nService.tr("Automatically copy the screenshot to your clipboard.")
                 }
 
                 AndroidToggle {
@@ -180,11 +169,6 @@ ColumnLayout {
                         Config.options.screenshot.showPreview = !Config.options.screenshot.showPreview;
                     }
                 }
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Display a floating preview overlay after capturing.")
-                }
             }
 
             RowLayout {
@@ -201,10 +185,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Show Android-style Preview")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Show Android-style Preview")
+                    note: I18nService.tr("Display a floating preview overlay after capturing.")
                 }
 
                 AndroidToggle {
@@ -240,11 +223,6 @@ ColumnLayout {
                         Config.options.regionSelector.annotation.useSatty = !Config.options.regionSelector.annotation.useSatty;
                     }
                 }
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Use Satty (modern GTK4) instead of Swappy (classic GTK3) for editing.")
-                }
             }
 
             RowLayout {
@@ -261,10 +239,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Use Satty for Annotation")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Use Satty for Annotation")
+                    note: I18nService.tr("Use Satty (modern GTK4) instead of Swappy (classic GTK3) for editing.")
                 }
 
                 AndroidToggle {

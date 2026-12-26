@@ -1,6 +1,7 @@
 import "../../../../core"
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import "../../../../core/functions" as Functions
 import QtQuick
 import QtQuick.Layouts
@@ -56,11 +57,6 @@ ColumnLayout {
                 bottomLeftRadius: priorityCard.rBottomLeft
                 bottomRightRadius: priorityCard.rBottomRight
                 onClicked: priorityInput.forceActiveFocus()
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Prioritize specific players. Put highest priority first (e.g. 'spotify, firefox'). Case-insensitive.")
-                }
             }
 
             RowLayout {
@@ -77,15 +73,14 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Media Player Priority")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Media Player Priority")
+                    note: I18nService.tr("The first one wins, e.g. spotify, firefox")
                 }
 
                 StyledTextInput {
                     id: priorityInput
-                    Layout.preferredWidth: 200 * Appearance.effectiveScale
+                    Layout.preferredWidth: 160 * Appearance.effectiveScale
                     inputRadius: 24
                     text: (Config.ready && Config.options.media) ? Config.options.media.priority : ""
                     onEditingFinished: { if (Config.ready && Config.options.media) Config.options.media.priority = text; }
@@ -115,11 +110,6 @@ ColumnLayout {
                         Config.options.media.filterDuplicatePlayers = !Config.options.media.filterDuplicatePlayers;
                     }
                 }
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Hide native browser players while Plasma browser integration is active, and merge duplicate entries.")
-                }
             }
 
             RowLayout {
@@ -136,10 +126,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Filter Duplicate Players")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Filter Duplicate Players")
+                    note: I18nService.tr("Hide native browser players while Plasma browser integration is active, and merge duplicate entries.")
                 }
 
                 AndroidToggle {
@@ -175,11 +164,6 @@ ColumnLayout {
                         Config.options.media.enableMediaHover = !Config.options.media.enableMediaHover;
                     }
                 }
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Show the media controls popup when hovering over the Dynamic Island.")
-                }
             }
 
             RowLayout {
@@ -196,10 +180,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Dynamic Island Hover")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Dynamic Island Hover")
+                    note: I18nService.tr("Show the media controls popup when hovering over the Dynamic Island.")
                 }
 
                 AndroidToggle {
@@ -227,11 +210,6 @@ ColumnLayout {
                 anchors.fill: parent
                 acceptedButtons: Qt.NoButton
                 hoverEnabled: true
-                StyledToolTip {
-                    extraVisibleCondition: false
-                    alternativeVisibleCondition: notchStyleHoverArea.containsMouse
-                    text: I18nService.tr("Choose between a compact mini HUD or a full-featured media card.")
-                }
             }
 
             RowLayout {
@@ -248,10 +226,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Notch Media Style")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Notch Media Style")
+                    note: I18nService.tr("Choose between a compact mini HUD or a full-featured media card.")
                 }
 
                 RowLayout {

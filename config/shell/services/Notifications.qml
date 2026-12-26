@@ -19,6 +19,13 @@ Singleton {
     id: root
 
     property int unread: 0
+    // Which module of the bar carries the unread badge. One that is not in the bar cannot, so
+    // without the distro icon it is the status icons.
+    readonly property string badgeHost: {
+        const host = Config.options.notifications.hostModule, bar = Config.options.statusBar;
+        const inBar = [...bar.leftModules, ...bar.rightModules].includes("distroIcon");
+        return host === "distroIcon" && !inBar ? "statusIconsGroup" : host;
+    }
     property var filePath: Directories.notificationsPath
     property list<QtObject> list: []
     property var activePopup: null

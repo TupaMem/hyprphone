@@ -2,6 +2,7 @@ import "../../../../core"
 import "../../../../core/functions" as Functions
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
@@ -62,11 +63,6 @@ ColumnLayout {
                 bottomLeftRadius: saveCard.rBottomLeft
                 bottomRightRadius: saveCard.rBottomRight
                 onClicked: presetNameInput.forceActiveFocus()
-
-                StyledToolTip {
-                    extraVisibleCondition: parent.hovered || parent.realHovered
-                    text: I18nService.tr("Save a snapshot of your current config.")
-                }
             }
 
             RowLayout {
@@ -85,10 +81,8 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Save Current Config")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Save Current Config")
                 }
 
                 RowLayout {
@@ -96,6 +90,7 @@ ColumnLayout {
 
                     StyledTextInput {
                         id: presetNameInput
+                        Layout.preferredWidth: 160 * Appearance.effectiveScale
                         inputRadius: 24
                         placeholder: I18nService.tr("Preset name")
                         onEditingFinished: savePreset()

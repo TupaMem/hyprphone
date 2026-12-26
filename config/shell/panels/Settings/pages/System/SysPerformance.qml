@@ -1,6 +1,7 @@
 import "../../../../core"
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import "../../../../core/functions" as Functions
 import QtQuick
 import QtQuick.Layouts
@@ -48,11 +49,6 @@ ColumnLayout {
                 anchors.fill: parent
                 acceptedButtons: Qt.NoButton
                 hoverEnabled: true
-                StyledToolTip {
-                    extraVisibleCondition: false
-                    alternativeVisibleCondition: intervalHoverArea.containsMouse
-                    text: I18nService.tr("How often to refresh system data (statusbar, quick settings, desktop widget).")
-                }
             }
 
             RowLayout {
@@ -69,10 +65,9 @@ ColumnLayout {
                     iconSize: 24 * Appearance.effectiveScale
                     color: Appearance.colors.colPrimary
                 }
-                StyledText {
-                    text: I18nService.tr("Update Interval")
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
+                SettingLabel {
+                    title: I18nService.tr("Update Interval")
+                    note: I18nService.tr("How often to refresh system data (statusbar, quick settings, desktop widget).")
                 }
 
                 StyledStepper {

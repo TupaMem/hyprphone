@@ -1296,5 +1296,7 @@
     "The first swipe shows notifications and the first two rows of tiles, the second all tiles": "The first swipe shows notifications and the first two rows of tiles, the second all tiles",
     "Notifications on the left half, quick settings on the right half": "Notifications on the left half, quick settings on the right half",
     "Two halves": "Two halves",
-    "Two swipes": "Two swipes"
+    "Two swipes": "Two swipes",
+    "Show Recents Button": "Show Recents Button",
+    "The first one wins, e.g. spotify, firefox": "The first one wins, e.g. spotify, firefox"
 }

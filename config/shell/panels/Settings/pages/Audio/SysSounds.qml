@@ -1,6 +1,7 @@
 import "../../../../core"
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import "../../../../core/functions" as Functions
 import "."
 import QtQuick
@@ -116,11 +117,6 @@ ColumnLayout {
                     if (!themeCombo.isOpened) themeClickArea.comboClosedAt = Date.now();
                 }
             }
-
-            StyledToolTip {
-                extraVisibleCondition: themeClickArea.hovered || themeClickArea.realHovered
-                text: I18nService.tr("System sounds source (~/.local/share/sounds, /usr/share/sounds)")
-            }
         }
 
         RowLayout {
@@ -134,10 +130,8 @@ ColumnLayout {
 
             MaterialSymbol { Layout.alignment: Qt.AlignVCenter; text: "palette"; iconSize: 24 * Appearance.effectiveScale; color: Appearance.colors.colPrimary }
 
-            StyledText {
-                text: I18nService.tr("Sound Theme")
-                color: Appearance.colors.colOnLayer1
-                Layout.fillWidth: true
+            SettingLabel {
+                title: I18nService.tr("Sound Theme")
             }
 
             StyledComboBox {

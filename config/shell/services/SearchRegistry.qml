@@ -91,7 +91,7 @@ Item {
         }
 
         // 3. Find all searchable strings
-        let propRegex = /(?:title|text|buttonText|placeholderText|mainText|label|name|description|hint|headerText)\s*:\s*(?:(?:qsTr|qsTranslate)\s*\(\s*)?["']([^"']+)["']/g
+        let propRegex = /(?:title|text|buttonText|placeholderText|mainText|label|name|description|hint|headerText)\s*:\s*(?:(?:I18nService\.tr|qsTr|qsTranslate)\s*\(\s*)?["']([^"']+)["']/g
         let propMatch
         let allStrings = []
         while ((propMatch = propRegex.exec(qmlText)) !== null) {
