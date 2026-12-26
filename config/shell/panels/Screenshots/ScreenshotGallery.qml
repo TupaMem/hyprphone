@@ -56,8 +56,7 @@ PanelWindow {
         folder: "file://" + root.folder
         nameFilters: ["*.png", "*.jpg", "*.jpeg", "*.webp"]
         showDirs: false
-        sortField: FolderListModel.Time
-        sortReversed: true
+        sortField: FolderListModel.Time // the newest first
     }
 
     Item {
@@ -67,7 +66,7 @@ PanelWindow {
         anchors.top: parent.top
         height: 56 * Appearance.effectiveScale
 
-        Text {
+        StyledText {
             anchors.left: parent.left
             anchors.leftMargin: 16 * Appearance.effectiveScale
             anchors.verticalCenter: parent.verticalCenter
@@ -106,7 +105,7 @@ PanelWindow {
 
         delegate: Item {
             id: cell
-            required property string fileURL
+            required property string fileUrl
 
             width: grid.cellWidth
             height: grid.cellHeight
@@ -114,7 +113,7 @@ PanelWindow {
             Image {
                 anchors.fill: parent
                 anchors.margins: 4 * Appearance.effectiveScale
-                source: cell.fileURL
+                source: cell.fileUrl
                 asynchronous: true
                 fillMode: Image.PreserveAspectCrop
                 sourceSize.width: 360 * Appearance.effectiveScale
@@ -122,12 +121,12 @@ PanelWindow {
 
             MouseArea {
                 anchors.fill: parent
-                onClicked: root.viewing = cell.fileURL
+                onClicked: root.viewing = cell.fileUrl
             }
         }
     }
 
-    Text {
+    StyledText {
         visible: root.viewing === "" && shots.count === 0
         anchors.centerIn: parent
         text: I18nService.tr("No screenshots yet")
