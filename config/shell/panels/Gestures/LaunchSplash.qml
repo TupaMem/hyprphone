@@ -70,12 +70,12 @@ PanelWindow {
         fade.restart();
     }
 
-    // the window is there: give Hyprland's own opening animation and the app's first
-    // frame their time under the card
-    Timer { id: settle; interval: 450; onTriggered: root.dissolve() }
+    // the window is there: go at once, a moment for its first frame. Hyprland's own opening
+    // animation ends under the dissolving card.
+    Timer { id: settle; interval: 80; onTriggered: root.dissolve() }
     // an app that opens no new window, or a very slow one
     Timer { id: patience; interval: 3000; onTriggered: root.dissolve() }
-    NumberAnimation { id: fade; target: card; property: "opacity"; to: 0; duration: 180; onFinished: root.end() }
+    NumberAnimation { id: fade; target: card; property: "opacity"; to: 0; duration: 150; onFinished: root.end() }
 
     Connections {
         target: AppLaunch
