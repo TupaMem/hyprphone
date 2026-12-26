@@ -89,9 +89,10 @@ Item {
         interactive: true
         automaticallyReset: false
         onPressed: root.wasDragging = false
-        onDraggingChanged: if (dragging) root.wasDragging = true
+        // hyprphone: a finger never rests to the pixel; within the slop it is still a tap
+        onDragDiffXChanged: if (Math.abs(dragDiffX) > 8 * Appearance.effectiveScale) root.wasDragging = true
         onClicked: {
-            if (!root.wasDragging && Math.abs(dragDiffX) < 5 * Appearance.effectiveScale) {
+            if (!root.wasDragging) {
                 root.expanded = !root.expanded;
             }
         }
