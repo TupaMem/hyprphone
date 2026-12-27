@@ -63,6 +63,8 @@ echo "ok:   phone patches wired"
 sh "$REPO/tests/ctl.sh" || fail=1
 sh "$REPO/tests/settings_pages.sh" || fail=1
 sh "$REPO/tests/app_info.sh" || fail=1
+sh "$REPO/tests/share.sh" || fail=1
+sh "$REPO/tests/volume_key.sh" || fail=1
 if command -v node >/dev/null 2>&1; then node "$REPO/tests/quick_toggles.js" && node "$REPO/tests/launcher_search.js" && node "$REPO/tests/i18n.js" || fail=1; fi
 python3 "$REPO/tests/i18n.py" || fail=1
 # systemctl suspend makes NetworkManager drop Wi-Fi, DPMS hung this panel
@@ -177,6 +179,16 @@ grep -q 'SoundLevels.routed("alarm"' "$REPO/config/shell/services/AlarmService.q
 grep -q 'SoundLevels.routed("alarm"' "$REPO/config/shell/services/TimerService.qml"
 echo "ok:   sound levels wired"
 
+# Screenshots: power + volume down goes hyprphone-screen -> hyprphone-power -> the shell,
+# and the volume key asks before it does anything
+grep -q 'power_script("screenshot")' "$REPO/touch/src/bin/hyprphone_screen.rs"
+grep -q 'ipc call screenshots take' "$REPO/scripts/hyprphone-power.sh"
+grep -q 'function take()' "$REPO/config/shell/shell.qml"
+grep -q 'hyprphone-screen" volume-down' "$REPO/config/shell/scripts/volume-key.sh"
+grep -q '"volume-down"' "$REPO/touch/src/bin/hyprphone_screen.rs"
+grep -q 'singleton Share' "$REPO/config/shell/services/qmldir"
+echo "ok:   screenshots wired"
+
 # Hyprland 0.55+ removed these; keep them from creeping back in.
 ! grep -rq 'workspace_swipe' "$REPO/config/hypr"
 ! grep -rq 'vfr' "$REPO/config/hypr"
@@ -208,13 +220,14 @@ if command -v qmlformat >/dev/null 2>&1; then
              panels/Settings/pages/About/AboutMainView.qml panels/Settings/pages/About/AboutDependency.qml \
              panels/Settings/pages/About/AboutUpdate.qml panels/Settings/pages/About/AboutCredits.qml \
              panels/Settings/pages/About/AboutSettings.qml $(cd "$REPO/config/shell" && ls panels/QuickSettings/phone/*.qml) \
+             panels/Screenshots/ScreenshotGallery.qml panels/Screenshots/ScreenshotViewer.qml panels/Share/ShareSheet.qml widgets/ScreenshotOverlay.qml \
              panels/OSD/OSD.qml panels/OSD/OsdCard.qml panels/OSD/OsdValueIndicator.qml widgets/phone/LevelSlider.qml panels/Lock/LockSurface.qml \
              $(cd "$REPO/config/shell" && ls panels/OSD/indicators/*.qml); do
         qmlformat "$REPO/config/shell/$f" >/dev/null
     done
     # qmlformat chokes on pragma Singleton/ComponentBehavior; strip pragmas to parse.
     TMPQ="$(mktemp --suffix=.qml)"
-    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml services/DrawerPull.qml services/Wakeups.qml services/SoundLevels.qml services/Osd.qml services/Audio.qml services/AlarmService.qml services/TimerService.qml services/ReminderService.qml services/PhoneControls.qml services/QuickToggles.qml services/AutoRotate.qml services/Screenshot.qml core/Appearance.qml services/TouchStream.qml services/NavGesture.qml services/BackNavigation.qml; do
+    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml services/DrawerPull.qml services/Wakeups.qml services/SoundLevels.qml services/Osd.qml services/Audio.qml services/AlarmService.qml services/TimerService.qml services/ReminderService.qml services/PhoneControls.qml services/QuickToggles.qml services/AutoRotate.qml services/Screenshot.qml services/Share.qml core/Appearance.qml services/TouchStream.qml services/NavGesture.qml services/BackNavigation.qml; do
         grep -v '^pragma ' "$REPO/config/shell/$f" > "$TMPQ"
         qmlformat "$TMPQ" >/dev/null
     done

@@ -1837,5 +1837,19 @@
     "Interactive shell": "Interactive shell",
     "Shell prompt": "Shell prompt",
     "Audio enhancement": "Audio enhancement",
-    "Cloudflare WARP client": "Cloudflare WARP client"
+    "Cloudflare WARP client": "Cloudflare WARP client",
+    "%1 did not take the picture": "%1 did not take the picture",
+    "%1 of %2": "%1 of %2",
+    "Copied: paste it into a chat": "Copied: paste it into a chat",
+    "Install %1 to edit screenshots": "Install %1 to edit screenshots",
+    "Install %1 to take screenshots": "Install %1 to take screenshots",
+    "Puts the picture on uguu.se, where anyone with the link can open it": "Puts the picture on uguu.se, where anyone with the link can open it",
+    "Screenshot deleted": "Screenshot deleted",
+    "Sent to %1": "Sent to %1",
+    "Share the screenshot": "Share the screenshot",
+    "The picture could not be uploaded": "The picture could not be uploaded",
+    "The screenshot could not be taken": "The screenshot could not be taken",
+    "This picture cannot be shown": "This picture cannot be shown",
+    "Uploading the picture": "Uploading the picture",
+    "With KDE Connect or LocalSend installed the picture goes to your other devices from here.": "With KDE Connect or LocalSend installed the picture goes to your other devices from here."
 }

@@ -1,4 +1,5 @@
-//! hyprphone-screen: turns the phone's screen off and on with the power key.
+//! hyprphone-screen: turns the phone's screen off and on with the power key, and takes a
+//! screenshot with power + volume down.
 //!
 //! Off is backlight 0 with the touchscreen taken away from everyone else, and Hyprland keeps
 //! running. touch-shell holds the touchscreen itself, so it is asked over its socket to
@@ -26,9 +27,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use evdev::{Device, EventType, KeyCode};
+use touch_shell::haptics::Haptics;
 use touch_shell::hypr;
-use touch_shell::input::{open_power_keys, open_touchscreen};
-use touch_shell::screen::{Act, Backlight, Levels, PowerKey, powered};
+use touch_shell::input::{open_side_keys, open_touchscreen};
+use touch_shell::screen::{Act, Backlight, Levels, PowerKey, VolumeDown, powered};
 
 /// How often to look again: for a power key that is not there (yet), and for the last finger
 /// to leave a screen that has just gone dark.
@@ -143,6 +145,9 @@ struct Screen {
     dimmed: Option<Levels>,
     touch: Touch,
     key: PowerKey,
+    volume: VolumeDown,
+    /// Presses of volume down that wait to hear whether they are half of a screenshot.
+    asking: Vec<UnixStream>,
     keys: Vec<Device>,
     supply: PathBuf,
     powered: bool,
@@ -180,7 +185,18 @@ impl Screen {
                 eprintln!("hyprphone-screen: on");
                 redraw();
             }
-            Act::Menu => spawn_menu(),
+            Act::Menu => power_script("menu"),
+            Act::Screenshot => {
+                self.volume.spend();
+                eprintln!("hyprphone-screen: screenshot");
+                power_script("screenshot");
+                // opened each time: it is held only as long as it is needed
+                thread::spawn(|| {
+                    let mut haptics = Haptics::open();
+                    haptics.tick();
+                    thread::sleep(Duration::from_millis(100)); // closing the device stops it
+                });
+            }
             Act::Off | Act::On => {}
         }
     }
@@ -259,50 +275,78 @@ impl Screen {
             Touch::Wait(_) => "touch waits for a finger to lift",
             Touch::Taken(_) | Touch::Asked(_) => "touch off",
         };
-        let key = if self.keys.is_empty() { "no power key" } else { "power key ok" };
+        let key = if self.has_power_key() { "power key ok" } else { "no power key" };
         format!("{}, {touch}, {key}\n", if self.on { "on" } else { "off" })
     }
 
-    /// The power key's events; a device that fails is dropped (it is looked for again).
+    fn has_power_key(&self) -> bool {
+        self.keys.iter().any(|k| k.supported_keys().is_some_and(|k| k.contains(KeyCode::KEY_POWER)))
+    }
+
+    /// The keys' events; a device that fails is dropped (it is looked for again).
     fn read_key(&mut self, i: usize) {
-        let events: io::Result<Vec<bool>> = self.keys[i].fetch_events().map(|evs| {
-            evs.filter(|e| e.event_type() == EventType::KEY && e.code() == KeyCode::KEY_POWER.0 && e.value() != 2)
-                .map(|e| e.value() == 1)
-                .collect()
+        let events: io::Result<Vec<(KeyCode, bool)>> = self.keys[i].fetch_events().map(|evs| {
+            evs.filter(|e| e.event_type() == EventType::KEY && e.value() != 2).map(|e| (KeyCode(e.code()), e.value() == 1)).collect()
         });
         let events = match events {
             Ok(evs) => evs,
             Err(e) => {
-                eprintln!("hyprphone-screen: power key: {e}");
+                eprintln!("hyprphone-screen: keys: {e}");
                 self.keys.remove(i);
                 return;
             }
         };
-        for down in events {
+        for (key, down) in events {
             let now = Instant::now();
-            let act = if down { self.key.down(self.on, now) } else { self.key.up(self.on, now) };
-            if down {
-                self.glance = None;
-            }
+            let act = match (key, down) {
+                (KeyCode::KEY_POWER, true) => {
+                    self.glance = None;
+                    let act = self.key.down(self.on, now);
+                    if self.volume.joins(now) { self.key.chord().or(act) } else { act }
+                }
+                (KeyCode::KEY_POWER, false) => self.key.up(self.on, now),
+                (KeyCode::KEY_VOLUMEDOWN, true) => {
+                    self.volume.down(now);
+                    self.key.chord()
+                }
+                (KeyCode::KEY_VOLUMEDOWN, false) => {
+                    self.volume.up(now);
+                    None
+                }
+                _ => None,
+            };
             if let Some(act) = act {
                 self.act(act);
             }
         }
     }
 
+    /// Tells the waiting presses of volume down whether to go on.
+    fn answer(&mut self) {
+        if self.asking.is_empty() {
+            return;
+        }
+        if let Some(go) = self.volume.answer(Instant::now()) {
+            for mut sock in self.asking.drain(..) {
+                let _ = sock.write_all(if go { b"go\n" } else { b"skip\n" });
+            }
+        }
+    }
+
     fn find_keys(&mut self) {
-        self.keys = open_power_keys();
+        self.keys = open_side_keys();
         for dev in &self.keys {
-            eprintln!("hyprphone-screen: power key on {}", dev.name().unwrap_or("unnamed"));
+            eprintln!("hyprphone-screen: keys on {}", dev.name().unwrap_or("unnamed"));
         }
     }
 
     fn timeout(&self) -> Option<Duration> {
         let hold = self.key.deadline().map(|d| d.saturating_duration_since(Instant::now()));
         let lift = matches!(self.touch, Touch::Wait(_)).then_some(LIFT_POLL);
-        let scan = self.keys.is_empty().then_some(KEY_RESCAN);
+        let scan = (!self.has_power_key()).then_some(KEY_RESCAN);
+        let chord = if self.asking.is_empty() { None } else { self.volume.deadline().map(|d| d.saturating_duration_since(Instant::now())) };
         let glance = self.glance.as_ref().map(|(t, _)| t.saturating_duration_since(Instant::now()));
-        [hold, lift, scan, glance].into_iter().flatten().min()
+        [hold, lift, scan, glance, chord].into_iter().flatten().min()
     }
 }
 
@@ -323,10 +367,11 @@ fn veil(what: &'static str) {
     thread::spawn(move || Command::new("quickshell").args(["-c", "nandoroid", "ipc", "call", "veil", what]).output());
 }
 
-/// The menu is opened by scripts/hyprphone-power.sh, which knows what to do without the shell.
-fn spawn_menu() {
+/// The menu and the screenshot are scripts/hyprphone-power.sh's, which knows what to do
+/// without the shell.
+fn power_script(what: &str) {
     let cmd = format!("{}/.local/bin/hyprphone-power", env::var("HOME").unwrap_or_default());
-    match Command::new(&cmd).arg("menu").spawn() {
+    match Command::new(&cmd).arg(what).spawn() {
         Ok(mut child) => {
             thread::spawn(move || child.wait());
         }
@@ -378,6 +423,11 @@ fn serve(listener: &UnixListener, screen: &mut Screen) {
         let _ = stream.set_read_timeout(Some(Duration::from_millis(300)));
         let mut line = String::new();
         if BufReader::new(&stream).read_line(&mut line).is_ok() {
+            // it is answered later, see Screen::answer
+            if line.trim() == "volume-down" {
+                screen.asking.push(stream);
+                continue;
+            }
             let reply = screen.control(&line);
             let _ = (&stream).write_all(reply.as_bytes());
         }
@@ -393,9 +443,9 @@ fn main() -> io::Result<()> {
         None => {}
         // for the service's ExecStopPost: whatever happened, do not leave the screen dark
         Some("light") => return if backlight.is_dark() { backlight.on() } else { Ok(()) },
-        Some(cmd @ ("on" | "off" | "toggle" | "status" | "dim" | "undim")) => std::process::exit(ctl(cmd)),
+        Some(cmd @ ("on" | "off" | "toggle" | "status" | "dim" | "undim" | "volume-down")) => std::process::exit(ctl(cmd)),
         Some(_) => {
-            println!("usage: hyprphone-screen                           run (power key)\n       hyprphone-screen on|off|toggle|status|dim|undim   tell the running one\n       hyprphone-screen light                     light a dark screen without it");
+            println!("usage: hyprphone-screen                           run (power key)\n       hyprphone-screen on|off|toggle|status|dim|undim   tell the running one\n       hyprphone-screen light                     light a dark screen without it\n       hyprphone-screen volume-down               go, or skip when that press took a screenshot");
             return Ok(());
         }
     }
@@ -428,6 +478,8 @@ fn main() -> io::Result<()> {
         dimmed: None,
         touch: Touch::Free,
         key: PowerKey::new(Duration::from_secs_f64(hold)),
+        volume: VolumeDown::default(),
+        asking: Vec::new(),
         keys: Vec::new(),
         powered: powered(&supply),
         supply,
@@ -443,10 +495,11 @@ fn main() -> io::Result<()> {
     }
     veil("uncover");
     screen.find_keys();
-    if screen.keys.is_empty() {
+    if !screen.has_power_key() {
         eprintln!("hyprphone-screen: no power key found (is this user in the input group?); looking again every {KEY_RESCAN:?}");
     }
 
+    let mut rescan = Instant::now() + KEY_RESCAN;
     while !QUIT.load(Ordering::SeqCst) {
         let mut fds = vec![listener.as_raw_fd()];
         fds.extend(screen.keys.iter().map(|k| k.as_raw_fd()));
@@ -478,9 +531,11 @@ fn main() -> io::Result<()> {
         if let Some(act) = screen.key.tick(Instant::now()) {
             screen.act(act);
         }
+        screen.answer();
         screen.take_touch();
-        if screen.keys.is_empty() {
+        if !screen.has_power_key() && Instant::now() >= rescan {
             screen.find_keys();
+            rescan = Instant::now() + KEY_RESCAN;
         }
     }
     screen.undim();
