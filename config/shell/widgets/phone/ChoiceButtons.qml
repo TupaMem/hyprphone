@@ -14,7 +14,8 @@ RowLayout {
 
     readonly property real s: Appearance.effectiveScale
     spacing: 4 * s
-    uniformCellSizes: true
+    // equal unless a long word needs more room than its share
+    uniformCellSizes: Math.max(0, ...Array.from(children, c => c.implicitWidth)) * choices.length + spacing * (choices.length - 1) <= width
 
     Repeater {
         model: root.choices
@@ -28,8 +29,12 @@ RowLayout {
             focusPolicy: Qt.NoFocus
             colBackground: current ? Appearance.colors.colPrimary : Appearance.m3colors.m3surfaceContainerLow
             onClicked: root.chosen(modelData.value)
+            leftPadding: 8 * root.s
+            rightPadding: 8 * root.s
             contentItem: Item {
+                implicitWidth: label.implicitWidth
                 StyledText {
+                    id: label
                     anchors.centerIn: parent
                     width: Math.min(implicitWidth, parent.width)
                     elide: Text.ElideRight

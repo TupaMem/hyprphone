@@ -72,7 +72,7 @@ Singleton {
     // --- Notifications only for Schedule DND ---
     onScheduleDndActiveChanged: {
         if (scheduleDndActive) {
-            sendNotification(I18nService.tr("Scheduled Focus Active"), I18nService.tr("Do Not Disturb has been enabled for your event."));
+            sendNotification(I18nService.tr("Scheduled Focus Active"), I18nService.tr("Do Not Disturb has been enabled for your event."), "dashboard");
         } else {
             sendNotification(I18nService.tr("Scheduled Focus Ended"), I18nService.tr("Do Not Disturb has been disabled."));
         }
@@ -329,7 +329,7 @@ Singleton {
             const lastNotified00 = event.lastNotified00Date || "";
             if (lastNotified00 !== nowDateStr) {
                 if (!event.endDate || event.recurrence !== "once" || nowDateStr === event.date) {
-                    sendNotification(I18nService.tr("Today's Schedule"), I18nService.tr("%1 at %2").arg(event.title).arg(event.time));
+                    sendNotification(I18nService.tr("Today's Schedule"), I18nService.tr("%1 at %2").arg(event.title).arg(event.time), "dashboard");
                     ScheduleService.updateEvent(event.id, { lastNotified00Date: nowDateStr });
                 }
             }
@@ -338,7 +338,7 @@ Singleton {
             const lastNotified1h = event.lastNotified1hDate || "";
             if (diffHours > 0 && diffHours <= 1.0 && lastNotified1h !== nowDateStr) {
                 if (!event.endDate || nowDateStr === event.date) {
-                    sendNotification(I18nService.tr("Starting Soon"), I18nService.tr("%1 at %2").arg(event.title).arg(event.time));
+                    sendNotification(I18nService.tr("Starting Soon"), I18nService.tr("%1 at %2").arg(event.title).arg(event.time), "dashboard");
                     ScheduleService.updateEvent(event.id, { lastNotified1hDate: nowDateStr });
                 }
             }
@@ -376,7 +376,7 @@ Singleton {
             if (rDate <= now && r.lastFiredDate !== nowDateStr) {
                 let body = r.text;
                 if (r.linkedTitle) body += " \u00b7 " + r.linkedTitle;
-                root.sendNotification(I18nService.tr("Reminder"), body);
+                root.sendNotification(I18nService.tr("Reminder"), body, "dashboard");
                 ReminderService.updateReminder(r.id, { fired: true, lastFiredDate: nowDateStr });
             }
         });
@@ -407,13 +407,14 @@ Singleton {
         });
     }
 
-    function sendNotification(title, body) {
+    function sendNotification(title, body, page = "") {
         const iconPath = Directories.home.replace("file://", "") + "/.config/quickshell/nandoroid/assets/icons/NAnDoroid.svg";
         const cmd = [
             "notify-send",
             "-a", "NAnDoroid",
             "-i", iconPath,
             "-t", "8000",
+            "-h", "string:nandoroid-page:" + page,
             title,
             body
         ];
@@ -455,6 +456,7 @@ Singleton {
                 "-a", "NAnDoroid",
                 "-i", iconPath,
                 "-t", "60000",
+                "-h", "string:nandoroid-page:dashboard",
                 "-h", "string:nandoroid-alarm-id:" + alarmId,
                 "-h", "string:nandoroid-occurrence-key:" + occurrenceKey,
                 "-A", "dismiss=" + I18nService.tr("Dismiss"),
@@ -499,7 +501,7 @@ Singleton {
                 const msg = this.text.trim();
                 if (msg !== "") {
                     root.sendNotification(I18nService.tr("Update Available"), (msg === "main" ? I18nService.tr("There are new changes.") : I18nService.tr("Version %1 is out.").arg(msg))
-                        + " " + I18nService.tr("Settings > About installs it."));
+                        + " " + I18nService.tr("Settings > About installs it."), "update");
                 }
             }
         }

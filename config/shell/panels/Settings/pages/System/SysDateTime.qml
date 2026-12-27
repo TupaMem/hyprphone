@@ -184,9 +184,9 @@ ColumnLayout {
 
                 Repeater {
                     model: [
-                        { label: I18nService.tr("Saturday"), value: 6 },
-                        { label: I18nService.tr("Sunday"), value: 0 },
-                        { label: I18nService.tr("Monday"), value: 1 }
+                        { label: I18nService.capital(I18nService.tr("Saturday")), value: 6 },
+                        { label: I18nService.capital(I18nService.tr("Sunday")), value: 0 },
+                        { label: I18nService.capital(I18nService.tr("Monday")), value: 1 }
                     ]
                     delegate: SegmentedButton {
                         required property var modelData

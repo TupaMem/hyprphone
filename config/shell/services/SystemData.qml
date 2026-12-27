@@ -100,6 +100,9 @@ Singleton {
     property var diskWriteHistory: new Array(historySize).fill(0)
     property var gpuHistory: new Array(historySize).fill(0)
 
+    /** The name given to a disk; the one the shell gives by itself goes by the language. */
+    function diskAlias(disk): string { return disk.path === "/" && disk.alias === "System" ? I18nService.tr("System") : disk.alias || ""; }
+
     function addToHistory(array, value) {
         let newArray = (array || []).slice();
         newArray.push(value);
@@ -297,7 +300,7 @@ Singleton {
 
                 if (root.diskStats.count === monitored.length) {
                     monitored.forEach((diskInfo, i) => {
-                        const path = diskInfo.path || "/", alias = diskInfo.alias || "", hasAlias = alias !== "" && alias !== path, displayLabel = hasAlias ? alias : path;
+                        const path = diskInfo.path || "/", alias = root.diskAlias(diskInfo), hasAlias = alias !== "" && alias !== path, displayLabel = hasAlias ? alias : path;
                         const disk = mounts.find(m => m.mount === path);
                         if (disk) {
                             root.diskStats.set(i, { path: path, label: displayLabel.toUpperCase(), hasAlias: hasAlias, usage: disk.usage, total: disk.totalBytes, used: disk.usedBytes });
@@ -306,7 +309,7 @@ Singleton {
                 } else {
                     root.diskStats.clear();
                     monitored.forEach(diskInfo => {
-                        const path = diskInfo.path || "/", alias = diskInfo.alias || "", hasAlias = alias !== "" && alias !== path, displayLabel = hasAlias ? alias : path;
+                        const path = diskInfo.path || "/", alias = root.diskAlias(diskInfo), hasAlias = alias !== "" && alias !== path, displayLabel = hasAlias ? alias : path;
                         const disk = mounts.find(m => m.mount === path);
                         if (disk) {
                             root.diskStats.append({ path: path, label: displayLabel.toUpperCase(), hasAlias: hasAlias, usage: disk.usage, total: disk.totalBytes, used: disk.usedBytes });
@@ -489,11 +492,7 @@ Singleton {
         fileUptime.reload();
         const uptimeText = fileUptime.text().trim();
         if (uptimeText) {
-            const seconds = Math.floor(parseFloat(uptimeText.split(/\s+/)[0]) || 0);
-            const days = Math.floor(seconds / (24 * 3600)), remHours = Math.floor((seconds % (24 * 3600)) / 3600), remMins = Math.floor((seconds % 3600) / 60);
-            if (days > 0) root.uptime = `${days}d ${remHours}h ${remMins}m`;
-            else if (remHours > 0) root.uptime = `${remHours}h ${remMins}m`;
-            else root.uptime = `${remMins}m`;
+            root.uptime = DateTime.duration(parseFloat(uptimeText.split(/\s+/)[0]) || 0);
         }
 
         // 6. Trigger Subprocesses (Temp, GPU, ProcCount & Custom Disks)
@@ -566,7 +565,7 @@ Singleton {
         }
         root.diskStats.clear();
         monitored.forEach(d => {
-            const path = d.path || "/", alias = d.alias || "", hasAlias = !!alias;
+            const path = d.path || "/", alias = root.diskAlias(d), hasAlias = !!alias;
             root.diskStats.append({ path: path, label: (alias || path).toUpperCase(), hasAlias: hasAlias, usage: 0, total: 0, used: 0 });
         });
         root.diskStatsUpdated();

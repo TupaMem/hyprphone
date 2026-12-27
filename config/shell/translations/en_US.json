@@ -1767,5 +1767,10 @@
     "%1 threads": ["%1 thread", "%1 threads"],
     "%1 processes running": ["%1 process running", "%1 processes running"],
     "%1 days in a row": ["%1 day in a row", "%1 days in a row"],
-    "%1 commits": ["%1 commit", "%1 commits"]
+    "%1 commits": ["%1 commit", "%1 commits"],
+    "%1h %2m %3s": "%1h %2m %3s",
+    "B": "B",
+    "KB": "KB",
+    "B/s": "B/s",
+    "R: %1  W: %2": "R: %1  W: %2"
 }

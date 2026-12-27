@@ -66,7 +66,7 @@ Singleton {
 
     function sendNotification(title, body) {
         const iconPath = Directories.home.replace("file://", "") + "/.config/quickshell/nandoroid/assets/icons/NAnDoroid.svg";
-        Quickshell.execDetached(["notify-send", "-a", "NAnDoroid", "-i", iconPath, title, body]);
+        Quickshell.execDetached(["notify-send", "-a", "NAnDoroid", "-i", iconPath, "-h", "string:nandoroid-page:customize", title, body]);
     }
 
     Process {

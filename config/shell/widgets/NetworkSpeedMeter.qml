@@ -29,7 +29,7 @@ ColumnLayout {
         } else {
             if (bytes >= mt) return I18nService.amount(bytes / mt, 1, /*tr*/ "MB/s");
             if (bytes >= k) return I18nService.amount(bytes / k, 1, /*tr*/ "KB/s");
-            return Math.floor(bytes) + " B/s";
+            return I18nService.amount(Math.floor(bytes), 0, /*tr*/ "B/s");
         }
     }
 

@@ -123,6 +123,7 @@ s = s.replace(anchor, '''    IpcHandler {
         function monitorPage(i: int): void { GlobalStates.systemMonitorIndex = i }
         function aboutView(v: string): void { GlobalStates.settingsAboutView = v }
         function state(name: string, value: string): void { GlobalStates[name] = JSON.parse(value) }
+        function search(query: string): void { LauncherSearch.query = query }
         // one line for each text that shows: what is wrong with it (cut, wide, out), tab, the text
         function texts(): string {
             const out = [];

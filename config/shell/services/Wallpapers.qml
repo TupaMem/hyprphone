@@ -256,6 +256,7 @@ Singleton {
             "notify-send",
             "-a", "NAnDoroid",
             "-i", iconPath,
+            "-h", "string:nandoroid-page:customize",
             title,
             body
         ];

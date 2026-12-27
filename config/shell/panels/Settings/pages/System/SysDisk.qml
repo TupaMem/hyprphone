@@ -71,7 +71,7 @@ ColumnLayout {
                         ColumnLayout {
                             spacing: 2 * Appearance.effectiveScale
                             StyledText {
-                                text: modelData.alias !== "" ? modelData.alias : modelData.path
+                                text: SystemData.diskAlias(modelData) || modelData.path
                                 color: Appearance.colors.colOnLayer1
                             }
                             StyledText {

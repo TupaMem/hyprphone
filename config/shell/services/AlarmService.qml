@@ -124,6 +124,7 @@ Singleton {
             "-a", "NAnDoroid",
             "-i", iconPath,
             "-t", "8000",
+            "-h", "string:nandoroid-page:dashboard",
             I18nService.tr("Missed alarm"),
             label + alarm.time
         ]);

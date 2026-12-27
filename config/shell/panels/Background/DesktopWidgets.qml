@@ -21,7 +21,7 @@ import Quickshell.Hyprland
  * 3. Assign the config: `configObject: Config.ready ? Config.options.appearance.yourWidget : null`
  * 4. Pass the right-click menu: 
  *      onRequestContextMenu: (reqX, reqY) => {
- *          desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.yourWidget, /*tr*/ "Title", "Search Keyword");
+ *          desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.yourWidget, "Title", "Search Keyword");
  *      }
  * 5. Add your visual component inside the wrapper! (No MouseArea needed inside your component).
  */

@@ -159,6 +159,7 @@ Singleton {
         property bool expanded: false
         property bool isRestartRequired: false
         property string desktopEntry: notification?.desktopEntry ?? ""
+        property string page: notification?.hints?.["nandoroid-page"] ?? "" // of the shell's own ones, see pageOf
         property bool seen: false // the shade was open since it came
 
         property list<var> actions: []
@@ -266,6 +267,7 @@ Singleton {
                 "time":     Date.now(),
                 "isRestartRequired": isRestart,
                 "desktopEntry": notification.desktopEntry ?? "",
+                "page": notification.hints?.["nandoroid-page"] ?? "",
                 "seen": GlobalStates.notificationCenterOpen,
                 "actions":  mappedActions
             });
@@ -391,20 +393,16 @@ Singleton {
         const about = (n.summary || "").toLowerCase();
         return windows.find(w => about !== "" && (w.title || "").toLowerCase().includes(about)) ?? windows[0] ?? null;
     }
-    // The page of the shell that one of its own notifications is about
+    // The page of the shell that one of its own notifications is about. They say it in a hint:
+    // the text changes with the language.
     function pageOf(n): var {
         if ((n.appName || "").toLowerCase() !== "nandoroid") return null;
-        const text = (n.summary + " " + n.body).toLowerCase();
-        const about = (...words) => words.some(word => text.includes(word));
-        if (about("update")) return () => {
+        if (n.page === "update") return () => {
             SettingsPages.open("about", "");
             GlobalStates.settingsAboutView = "update"; // directly to the Update sub-page
         };
-        if (about("schedule", "event", "alarm")) return () => GlobalStates.dashboardOpen = true;
-        if (about("wallpaper", "theming")) return () => SettingsPages.open("customize", "");
-        if (about("audio", "sound")) return () => SettingsPages.open("audio", "");
-        if (about("settings", "system")) return () => GlobalStates.settingsOpen = true;
-        return null;
+        if (n.page === "dashboard") return () => GlobalStates.dashboardOpen = true;
+        return n.page !== "" ? () => SettingsPages.open(n.page, "") : null;
     }
     function hasDefault(n): bool { return n.actions.some(a => a.identifier === "default" || a.identifier === ""); }
     // whether a tap leads anywhere; where it does not, it unfolds the text instead
@@ -496,6 +494,7 @@ Singleton {
             urgency: n.urgency,
             isRestartRequired: n.isRestartRequired,
             desktopEntry: n.desktopEntry,
+            page: n.page,
             seen: n.seen,
             actions: n.actions ? n.actions.map(a => ({identifier: a.identifier, text: a.text})) : []
         })), null, 2);
@@ -522,6 +521,7 @@ Singleton {
                     "urgency": n.urgency ?? "normal",
                     "isRestartRequired": n.isRestartRequired ?? false,
                     "desktopEntry": n.desktopEntry ?? "",
+                    "page": n.page ?? "",
                     "seen": n.seen ?? true,
                     "actions": n.actions ? n.actions.map(a => ({identifier: a.identifier, text: a.text})) : []
                 }));

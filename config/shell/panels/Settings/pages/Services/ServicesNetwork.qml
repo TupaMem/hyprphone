@@ -136,12 +136,12 @@ ColumnLayout {
                     spacing: 2 * Appearance.effectiveScale
 
                     Repeater {
-                        model: ["B", "KB", "MB"]
+                        model: /*tr*/ ["B", "KB", "MB"]
                         delegate: SegmentedButton {
                             required property var modelData
                             isHighlighted: (Config.ready && Config.options.bar) ? Config.options.bar.network_speed_unit === modelData : false
 
-                            buttonText: modelData
+                            buttonText: I18nService.tr(modelData)
                             leftPadding: 16 * Appearance.effectiveScale
                             rightPadding: 16 * Appearance.effectiveScale
 

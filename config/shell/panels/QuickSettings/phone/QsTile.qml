@@ -108,6 +108,8 @@ Item {
                 font.pixelSize: Appearance.font.pixelSize.small
                 font.weight: Font.DemiBold
                 color: root.ink
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 10 * root.s
                 elide: Text.ElideRight
             }
             StyledText {
@@ -197,6 +199,8 @@ Item {
         text: root.toggle?.name ?? ""
         font.pixelSize: Appearance.font.pixelSize.smaller
         color: root.available ? Appearance.colors.colOnLayer0 : Appearance.colors.colSubtext
+        fontSizeMode: Text.HorizontalFit
+        minimumPixelSize: 10 * root.s
         elide: Text.ElideRight
     }
 

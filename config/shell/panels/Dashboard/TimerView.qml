@@ -24,7 +24,7 @@ Item {
         let h = padded.substring(0, 2);
         let m = padded.substring(2, 4);
         let s = padded.substring(4, 6);
-        return h + "h " + m + "m " + s + "s";
+        return I18nService.tr("%1h %2m %3s").arg(h).arg(m).arg(s);
     }
     
     function parseInputToSeconds() {

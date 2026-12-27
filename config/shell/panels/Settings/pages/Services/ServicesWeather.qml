@@ -474,18 +474,12 @@ ColumnLayout {
                     implicitWidth: 140 * Appearance.effectiveScale
                     bgRadius: height / 2
                     searchable: false
-                    text: (Config.ready && Config.options.weather) ? (Config.options.weather.updateInterval + " mins") : "30 mins"
-                    model: ["15 mins", "30 mins", "1 hour", "2 hours", "4 hours"]
+                    readonly property var minutes: [15, 30, 60, 120, 240]
+                    text: DateTime.duration((Config.ready && Config.options.weather ? Config.options.weather.updateInterval : 30) * 60)
+                    model: minutes.map(m => DateTime.duration(m * 60))
                     onAccepted: (val) => {
-                        if (Config.ready && Config.options.weather) {
-                            let mins = 30;
-                            if (val === "15 mins") mins = 15;
-                            else if (val === "30 mins") mins = 30;
-                            else if (val === "1 hour") mins = 60;
-                            else if (val === "2 hours") mins = 120;
-                            else if (val === "4 hours") mins = 240;
-                            Config.options.weather.updateInterval = mins;
-                        }
+                        const mins = minutes[model.indexOf(val)];
+                        if (mins && Config.ready && Config.options.weather) Config.options.weather.updateInterval = mins;
                     }
                 }
             }

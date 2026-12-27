@@ -161,7 +161,7 @@ Item {
                 GraphCard {
                     title: I18nService.tr("Disk I/O")
                     value: I18nService.amount(SystemData.diskTotalRate / (1024 * 1024), 2, /*tr*/ "MB/s")
-                    subValue: `R:${I18nService.amount(SystemData.diskReadRate / (1024 * 1024), 1, /*tr*/ "MB/s")} W:${I18nService.amount(SystemData.diskWriteRate / (1024 * 1024), 1, /*tr*/ "MB/s")}`
+                    subValue: I18nService.tr("R: %1  W: %2").arg(I18nService.amount(SystemData.diskReadRate / (1024 * 1024), 1, /*tr*/ "MB/s")).arg(I18nService.amount(SystemData.diskWriteRate / (1024 * 1024), 1, /*tr*/ "MB/s"))
                     history: SystemData.diskReadHistory
                     accentColor: Appearance.m3colors.m3error
                     Layout.fillWidth: true
