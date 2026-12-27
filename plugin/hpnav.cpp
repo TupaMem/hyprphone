@@ -2,7 +2,7 @@
 // compositor moves the live window under the finger. The shell (panels/Recents) says
 //   hl.plugin.hpnav.set("0xADDR 0xADDR", factor, x, y, top, dim)   each frame of a gesture
 //   hl.plugin.hpnav.clear()                                   the windows are themselves
-//   hl.plugin.hpnav.kbd(factor, x, y, top, alpha)    the on-screen keyboard goes with them
+//   hl.plugin.hpnav.kbd(top, factor, x, y, alpha, ...)   the on-screen keyboard, one per card
 //   hl.plugin.hpnav.kbdclear()
 // x, y: the card's corner; top: where the windows' area starts; all in logical px.
 // dim: how dark the desktop behind the windows is, 0..1; only the compositor can put it there.
@@ -22,6 +22,7 @@
 #include <hyprland/src/output/Monitor.hpp>
 #include <format>
 #include <string>
+#include <vector>
 extern "C" {
 #include <lua.h>
 }
@@ -29,7 +30,11 @@ extern "C" {
 static std::string         addresses;
 static float               factor = 1, cardX, cardY, areaTop, dim;
 static CHyprSignalListener stageListener;
-static float               kbdFactor, kbdX, kbdY, kbdTop, kbdAlpha;
+struct SCard {
+    float factor, x, y, alpha;
+};
+static std::vector<SCard>  kbdCards;
+static float               kbdTop;
 static bool                kbdOn;
 static CBox                kbdHome; // where the real keyboard is, while it is kept out of the way
 
@@ -60,6 +65,8 @@ static void keyboardAway(bool away) {
     if (!layer)
         return;
     const bool is = layer->m_geometry.y >= AWAY / 2;
+    if (away && is && layer->alpha().get(0)->value() == 0)
+        return; // asked every frame: touching it again would damage, and so draw, forever
     if (away && !is) { // the first time, or Hyprland has arranged the layers again
         kbdHome = layer->m_geometry;
         layer->m_geometry.y += AWAY;
@@ -72,19 +79,25 @@ static void keyboardAway(bool away) {
 }
 
 static void drawKeyboard(PHLMONITOR monitor, auto& pass) {
+    // the last picture of it: a card keeps its keyboard after the real one has closed
+    static decltype(CTexPassElement::SRenderData::tex) picture;
+    static CBox                                        box;
     const auto layer = keyboard(monitor);
-    if (!layer || !layer->wlSurface() || !layer->wlSurface()->resource())
+    if (layer && layer->wlSurface() && layer->wlSurface()->resource() && layer->wlSurface()->resource()->m_current.texture) {
+        picture = layer->wlSurface()->resource()->m_current.texture;
+        box     = layer->m_geometry.y >= AWAY / 2 ? kbdHome : layer->m_geometry;
+    }
+    if (!picture)
         return;
-    CTexPassElement::SRenderData data;
-    data.tex = layer->wlSurface()->resource()->m_current.texture;
-    if (!data.tex)
-        return;
-    const auto  box = layer->m_geometry.y >= AWAY / 2 ? kbdHome : layer->m_geometry;
-    const auto  at  = box.pos() - monitor->m_position;
+    const auto  at = box.pos() - monitor->m_position;
     const float s  = monitor->m_scale;
-    data.box = CBox{(kbdX + at.x * kbdFactor) * s, (kbdY + (at.y - kbdTop) * kbdFactor) * s, box.w * kbdFactor * s, box.h * kbdFactor * s};
-    data.a   = kbdAlpha;
-    pass.add(makeUnique<CTexPassElement>(std::move(data)));
+    for (auto const& card : kbdCards) {
+        CTexPassElement::SRenderData data;
+        data.tex = picture;
+        data.box = CBox{(card.x + at.x * card.factor) * s, (card.y + (at.y - kbdTop) * card.factor) * s, box.w * card.factor * s, box.h * card.factor * s};
+        data.a   = card.alpha;
+        pass.add(makeUnique<CTexPassElement>(std::move(data)));
+    }
 }
 
 // Hyprland skips what an opaque window covers by where the window was, not where the hint
@@ -113,6 +126,9 @@ static void onStage(Event::SRenderStageEvent e) {
         return;
     }
     if (e.stage == RENDER_PRE_WINDOWS) {
+        // one keyboard only: a real one that comes up meanwhile waits behind its picture
+        if (kbdOn)
+            keyboardAway(true);
         if (dim > 0) {
             CRectPassElement::SRectData shade;
             shade.box   = CBox{{}, e.monitor->m_transformedSize};
@@ -167,15 +183,16 @@ static int clear(lua_State*) {
 }
 
 static int kbd(lua_State* L) {
-    const float f = lua_tonumber(L, 1);
-    if (f < 0.01F)
+    kbdTop = lua_tonumber(L, 1);
+    kbdCards.clear();
+    for (int i = 2; i + 3 <= lua_gettop(L); i += 4) {
+        const SCard card{(float)lua_tonumber(L, i), (float)lua_tonumber(L, i + 1), (float)lua_tonumber(L, i + 2), (float)lua_tonumber(L, i + 3)};
+        if (card.factor >= 0.01F)
+            kbdCards.push_back(card);
+    }
+    if (kbdCards.empty())
         return 0;
-    kbdFactor = f;
-    kbdX      = lua_tonumber(L, 2);
-    kbdY      = lua_tonumber(L, 3);
-    kbdTop    = lua_tonumber(L, 4);
-    kbdAlpha  = lua_tonumber(L, 5);
-    kbdOn     = true;
+    kbdOn = true;
     keyboardAway(true);
     redraw();
     return 0;
