@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # hyprphone updater: pulls TupaMem/hyprphone and re-runs the installer.
-# Called by the shell's Settings > About > Update page (as `update.sh <type> <channel>`)
+# Called by the shell's Settings > About > Updates page (through hyprphone-update, `all` and the channel)
 # and usable by hand:
 #
 #   ~/.local/share/hyprphone/source/update.sh            # update everything
@@ -11,8 +11,9 @@
 #   channel  canary or main (default): newest commit on main ("Latest" in the shell);
 #            stable: newest tag ("Release"; falls back to main while there are no tags)
 #
-# Packages are never installed here (they belong to the system image); the Rust parts
-# are rebuilt when cargo is there. Local changes in the checkout stop the update.
+# Packages are never installed here (they belong to the system: on Eidolon that page updates
+# them first, with eidolon-update); the Rust parts are rebuilt when cargo is there.
+# Local changes in the checkout stop the update.
 set -uo pipefail
 
 TYPE="${1:-all}"

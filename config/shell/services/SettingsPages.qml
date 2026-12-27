@@ -49,8 +49,10 @@ Singleton {
           files: ["Weather/WeatherSettings.qml"] },
         { id: "system", name: I18nService.tr("System"), canonical: "System", icon: "settings_applications", description: I18nService.tr("Date & time, language, storage"), component: "System/SystemSettings.qml",
           files: ["System/SystemSettings.qml", "System/GameModeSection.qml", "System/DiskSection.qml"] },
+        { id: "android", name: I18nService.tr("Android apps"), canonical: "Android apps", icon: "android", visible: EidolonAndroid.present, description: I18nService.tr("Density, language, restart"), component: "Android/AndroidSettings.qml",
+          files: ["Android/AndroidSettings.qml"] },
         { id: "about", name: I18nService.tr("About"), canonical: "About", icon: "info", description: I18nService.tr("Shell and system information"), component: "About/AboutSettings.qml",
-          files: ["AboutSettings", "AboutMainView", "AboutUpdate", "AboutDependency", "AboutCredits"].map(f => `About/${f}.qml`) },
+          files: ["AboutSettings", "AboutMainView", "AboutDependency", "AboutCredits"].map(f => `About/${f}.qml`) },
         // from the picture in the header, not in the list
         { id: "profile", name: I18nService.tr("Profile"), canonical: "Profile", icon: "person", visible: false, component: "Profile/ProfileSettings.qml",
           files: ["Profile/ProfileSettings.qml", "Profile/PresetSection.qml"] }

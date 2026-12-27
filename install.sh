@@ -559,7 +559,7 @@ else
     warn "Hyprland plugin not built (g++, pkgconf and Hyprland headers needed); Recents moves pictures instead"
 fi
 
-# 5c. Updater (Settings > About > Shell Update, or hyprphone-update) ─────────
+# 5c. Updater (Settings > About > Updates, or hyprphone-update) ─────────
 # It needs a git checkout of TupaMem/hyprphone. A checkout this installer runs from
 # is used as is; otherwise (Eidolon installs from an unpacked archive) a clone is
 # kept in ~/.local/share/hyprphone/source.
@@ -604,7 +604,7 @@ if [ -n "$UPDATE_DIR" ]; then
         mkdir -p "$(dirname "$STATE_JSON")"
         printf '{\n    "inject": false,\n    "install_dir": "%s",\n    "channel": "%s"\n}\n' "$UPDATE_DIR" "$channel" > "$STATE_JSON"
     fi
-    ok "updates from $HYPRPHONE_REPO_URL ($channel): Settings > About > Shell Update, or hyprphone-update"
+    ok "updates from $HYPRPHONE_REPO_URL ($channel): Settings > About > Updates, or hyprphone-update"
 fi
 
 # 6. Hyprland config ─────────────────────────────────────────────────────────

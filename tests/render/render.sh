@@ -195,7 +195,7 @@ shot() {
         cp "$R/tmp/shots/${name}_$sc.png" "$OUT/"
         case "$sc" in
             home) ;;
-            settings*) ipc settings close ;;
+            settings* | page-* | about-*) ipc settings close ;;
             monitor*) ipc systemmonitor close ;;
             wallpaper) ipc wallpaper toggle ;;
             *) ipc "$sc" close ;;

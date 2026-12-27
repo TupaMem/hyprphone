@@ -171,10 +171,16 @@ working when the Quickshell shell crashes or hangs.
 
 - **Updates**: `install.sh` keeps a git checkout of TupaMem/hyprphone (the repo you ran it from, or
   `~/.local/share/hyprphone/source` when installed from a tarball, as Eidolon does) and writes
-  `~/.config/nandoroid/install_state.json`. Settings > About > Shell Update, or `hyprphone-update`,
+  `~/.config/nandoroid/install_state.json`. Settings > About > Updates, or `hyprphone-update`,
   then runs `update.sh`: it fetches main (Latest) or the newest tag (Release), re-runs the installer
   without touching packages, rebuilds the keyboard, gestures and rescue picker, and restarts the shell.
   If the checkout is missing (no git or network during the install), `hyprphone-update` clones it first.
+- **System updates** (Eidolon only): the same page shows Eidolon's packages, Arch's and the image, and
+  "Update all" does the system first (`eidolon-update`, a service of its own), then the shell. A kernel,
+  start-up or system scripts come only with a new image; the page says when there is one to make.
+- **Android apps** (Eidolon only): Settings > Android apps sets the container's density, font, theme,
+  language, resolution and how long it stays in memory, through `eidolon-android`. Without the command
+  the page is not in the list.
 - **Dependency Check** (Settings > About) lists every package the installer puts in, with a Phone
   section for the keyboard, gestures, rescue picker and what builds them. Install opens a terminal
   with paru, yay or pacman; the hyprphone parts are rebuilt with `hyprphone-update`.

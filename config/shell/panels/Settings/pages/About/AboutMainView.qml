@@ -63,8 +63,8 @@ ColumnLayout {
                     onClicked: pushView( "update")
                     
                     SearchHandler {
-                        searchString: "Shell Update"
-                        aliases: ["Update"]
+                        searchString: "Updates"
+                        aliases: ["Shell Update", "Upgrade", "Version", "Packages", "Eidolon", "Channel"]
                     }
                     
                     RowLayout {
@@ -79,7 +79,7 @@ ColumnLayout {
                         }
                         StyledText {
                             Layout.fillWidth: true
-                            text: I18nService.tr("Shell Update")
+                            text: I18nService.tr("Updates")
                             color: Appearance.colors.colOnLayer1
                         }
                         StyledText {

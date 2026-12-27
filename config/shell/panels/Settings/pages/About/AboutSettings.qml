@@ -21,7 +21,7 @@ Flickable {
 
     readonly property string currentView: GlobalStates.settingsAboutView
     // for the header of the window
-    readonly property string title: currentView === "update" ? I18nService.tr("Shell Update")
+    readonly property string title: currentView === "update" ? I18nService.tr("Updates")
         : currentView === "dependency" ? I18nService.tr("Dependency Check")
         : currentView === "credits" ? I18nService.tr("Special Thanks") : I18nService.tr("About")
     function back(): bool {

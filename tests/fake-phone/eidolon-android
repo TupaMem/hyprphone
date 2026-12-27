@@ -1,0 +1,15 @@
+#!/bin/sh
+# Stand-in for Eidolon's eidolon-android (its docs/ANDROID_APPS.md, Settings): keeps what is
+# set in $FAKE/android-settings; $FAKE/android-state is what Android is doing.
+F="${FAKE:-/tmp/fake-phone}"; S="$F/android-settings"
+get() { sed -n "s/^$1=//p" "$S" 2>/dev/null; }
+case "$1" in
+    settings)
+        echo "state=$(cat "$F/android-state" 2>/dev/null || echo apps)"
+        for k in font theme locale screen keep dpi; do echo "$k=$(get $k)"; done
+        printf '%s\n' dpi_default=420 screen_default=1080x2400 windows=2 in_ram=1
+        if [ -n "$(get screen)" ]; then echo restart=container; elif [ -n "$(get locale)" ]; then echo restart=apps; else echo restart=; fi ;;
+    set) { grep -v "^$2=" "$S" 2>/dev/null; [ "$3" = default ] || echo "$2=$3"; } > "$S.new"; mv "$S.new" "$S" ;;
+    restart) echo "$2" >> "$F/android-restarts"; : > "$S" ;;
+    *) exit 2 ;;
+esac

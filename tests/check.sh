@@ -62,6 +62,7 @@ echo "ok:   phone patches wired"
 # Quick settings: the device script against stand-ins, and the tile list rules
 sh "$REPO/tests/ctl.sh" || fail=1
 sh "$REPO/tests/settings_pages.sh" || fail=1
+sh "$REPO/tests/shell_version.sh" || fail=1
 sh "$REPO/tests/app_info.sh" || fail=1
 sh "$REPO/tests/share.sh" || fail=1
 sh "$REPO/tests/volume_key.sh" || fail=1
@@ -217,7 +218,8 @@ if command -v qmlformat >/dev/null 2>&1; then
              widgets/RippleButton.qml panels/Session/SessionPanel.qml \
              panels/Settings/pages/About/AboutMainView.qml panels/Settings/pages/About/AboutDependency.qml \
              panels/Settings/pages/About/AboutUpdate.qml panels/Settings/pages/About/AboutCredits.qml \
-             panels/Settings/pages/About/AboutSettings.qml $(cd "$REPO/config/shell" && ls panels/QuickSettings/phone/*.qml) \
+             panels/Settings/pages/About/AboutSettings.qml panels/Settings/pages/Android/AndroidSettings.qml \
+             widgets/phone/FoldRow.qml widgets/phone/LinesCard.qml widgets/phone/PillButton.qml $(cd "$REPO/config/shell" && ls panels/QuickSettings/phone/*.qml) \
              panels/Screenshots/ScreenshotGallery.qml panels/Screenshots/ScreenshotViewer.qml panels/Share/ShareSheet.qml widgets/ScreenshotOverlay.qml \
              panels/OSD/OSD.qml panels/OSD/OsdCard.qml panels/OSD/OsdValueIndicator.qml widgets/phone/LevelSlider.qml panels/Lock/LockSurface.qml \
              $(cd "$REPO/config/shell" && ls panels/OSD/indicators/*.qml); do
@@ -225,7 +227,7 @@ if command -v qmlformat >/dev/null 2>&1; then
     done
     # qmlformat chokes on pragma Singleton/ComponentBehavior; strip pragmas to parse.
     TMPQ="$(mktemp --suffix=.qml)"
-    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml services/DrawerPull.qml services/Wakeups.qml services/SoundLevels.qml services/Osd.qml services/Audio.qml services/AlarmService.qml services/TimerService.qml services/ReminderService.qml services/PhoneControls.qml services/QuickToggles.qml services/AutoRotate.qml services/Screenshot.qml services/Share.qml core/Appearance.qml services/TouchStream.qml services/NavGesture.qml services/BackNavigation.qml; do
+    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml services/DrawerPull.qml services/Wakeups.qml services/SoundLevels.qml services/Osd.qml services/Audio.qml services/AlarmService.qml services/TimerService.qml services/ReminderService.qml services/PhoneControls.qml services/QuickToggles.qml services/AutoRotate.qml services/Screenshot.qml services/Share.qml core/Appearance.qml services/TouchStream.qml services/NavGesture.qml services/BackNavigation.qml services/VersionService.qml services/EidolonAndroid.qml; do
         grep -v '^pragma ' "$REPO/config/shell/$f" > "$TMPQ"
         qmlformat "$TMPQ" >/dev/null
     done
