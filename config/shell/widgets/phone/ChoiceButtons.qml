@@ -17,11 +17,13 @@ GridLayout {
 
     readonly property real s: Appearance.effectiveScale
     // the widest word, and how many of that width fit beside each other
-    readonly property real widest: Math.max(0, ...Array.from(children, c => c.implicitWidth ?? 0))
+    // (not from this layout's own implicitWidth: that follows from `columns`)
+    readonly property var widths: Array.from(children, c => c.implicitWidth ?? 0)
+    readonly property real widest: Math.max(0, ...widths)
     readonly property int fit: Math.max(1, Math.floor((width + columnSpacing) / (widest + columnSpacing)))
     readonly property int count: choices.length
     // words of very different length: all in one row, each as wide as it needs
-    readonly property bool uneven: fit < count && implicitWidth <= width
+    readonly property bool uneven: fit < count && widths.reduce((sum, w) => sum + w, 0) + columnSpacing * (count - 1) <= width
     columns: fit >= count || uneven || width <= 0 ? Math.max(1, count) : Math.max(1, Math.min(fit, Math.ceil(count / 2)))
     uniformCellWidths: !uneven
     columnSpacing: 4 * s

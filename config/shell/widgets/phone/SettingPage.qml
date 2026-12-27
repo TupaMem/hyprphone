@@ -68,22 +68,25 @@ Flickable {
         while (hit && hit !== column && !(hit.visible && hit.title)) hit = hit.parent;
         if (!hit || hit === column) return;
         root.found = hit;
-        Qt.callLater(() => {
-            const y = root.found.mapToItem(root.contentItem, 0, 0).y;
-            glide.to = Math.max(0, Math.min(y - root.height * 0.2, root.contentHeight - root.height));
-            glide.restart();
-            glow.restart();
-        });
+        settling.restart();
+        Qt.callLater(root.aim);
+        glow.restart();
     }
+    function aim(): void {
+        const y = root.found.mapToItem(root.contentItem, 0, 0).y;
+        light.y = y;
+        glide.to = Math.max(0, Math.min(y - root.height * 0.2, root.contentHeight - root.height));
+        glide.restart();
+    }
+    // a page just made, or a section just unfolded, takes its places a moment later
+    Timer { id: settling; interval: 600 }
+    onContentHeightChanged: if (settling.running) Qt.callLater(root.aim)
     NumberAnimation { id: glide; target: root; property: "contentY"; duration: 320; easing.type: Easing.OutCubic }
-    onMovementStarted: glide.stop()
+    onMovementStarted: { settling.stop(); glide.stop(); }
 
     Rectangle {
         id: light
         parent: root.contentItem
-        readonly property point at: root.found && glow.running ? root.found.mapToItem(root.contentItem, 0, 0) : Qt.point(0, 0)
-        x: at.x
-        y: at.y
         width: root.found?.width ?? 0
         height: root.found?.height ?? 0
         radius: 20 * Appearance.effectiveScale
@@ -93,7 +96,7 @@ Flickable {
     }
     SequentialAnimation {
         id: glow
-        PauseAnimation { duration: 200 }
+        PauseAnimation { duration: 300 }
         NumberAnimation { target: light; property: "opacity"; to: 0.28; duration: 200 }
         PauseAnimation { duration: 500 }
         NumberAnimation { target: light; property: "opacity"; to: 0; duration: 700 }

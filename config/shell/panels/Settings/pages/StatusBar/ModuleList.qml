@@ -18,8 +18,8 @@ SettingSection {
     readonly property var bar: Config.options.statusBar
     readonly property bool island: bar.centerModule === "pcIsland"
     readonly property int most: 5 // on one side
-    readonly property var left: Array.from(bar.leftModules)
-    readonly property var right: Array.from(bar.rightModules)
+    readonly property var before: Array.from(bar.leftModules)
+    readonly property var after: Array.from(bar.rightModules)
     readonly property var modules: [
         { id: "clock", name: I18nService.tr("Clock"), icon: "schedule" },
         { id: "statusIconsGroup", name: I18nService.tr("Status Icons (WiFi/Volume)"), icon: "info" },
@@ -31,45 +31,33 @@ SettingSection {
         { id: "activeWindow", name: I18nService.tr("Active Window"), icon: "subtitles" },
         { id: "workspaceIndicator", name: I18nService.tr("Workspace Indicator"), icon: "more_horiz" }
     ]
-    readonly property var unused: modules.filter(m => !left.includes(m.id) && !right.includes(m.id)
+    readonly property var unused: modules.filter(m => !before.includes(m.id) && !after.includes(m.id)
         && (m.id !== "workspaceIndicator" || island))
 
     function write(l: var, r: var): void {
         root.bar.leftModules = l;
         root.bar.rightModules = r;
-        // the clock is in one place only
-        if (root.bar.centerModule === "clock" && (l.includes("clock") || r.includes("clock"))) root.bar.centerModule = "none";
     }
     function add(id: string, onLeft: bool): void {
-        root.write(onLeft ? root.left.concat([id]) : root.left, onLeft ? root.right : root.right.concat([id]));
+        root.write(onLeft ? root.before.concat([id]) : root.before, onLeft ? root.after : root.after.concat([id]));
     }
-    function remove(id: string): void { root.write(root.left.filter(m => m !== id), root.right.filter(m => m !== id)); }
+    function remove(id: string): void { root.write(root.before.filter(m => m !== id), root.after.filter(m => m !== id)); }
     // one place along the bar; "|" is the middle
     function moved(id: string, by: int): var {
-        const all = [...root.left, "|", ...root.right], at = all.indexOf(id), to = at + by;
+        const all = [...root.before, "|", ...root.after], at = all.indexOf(id), to = at + by;
         if (to < 0 || to >= all.length) return null;
         [all[at], all[to]] = [all[to], all[at]];
         const middle = all.indexOf("|"), l = all.slice(0, middle), r = all.slice(middle + 1);
         return l.length > root.most || r.length > root.most ? null : [l, r];
     }
+    // The island of the "pcIsland" kind leaves the dots of the desktops to a module of their own
     function setCenter(now: string): void {
-        const was = root.bar.centerModule;
-        if (now === was) return;
-        let l = root.left, r = root.right;
-        const without = (list, id) => list.filter(m => m !== id);
-        // what the middle takes over leaves the sides, what it lets go goes to one
-        const put = id => {
-            if (l.includes(id) || r.includes(id)) return;
-            if (id === "clock" && r.length >= root.most) l = l.concat([id]);
-            else if (id !== "clock" && l.length < root.most) l = l.concat([id]);
-            else if (r.length < root.most) r = r.concat([id]);
-        };
-        if (now === "none") { if (was === "clock") put("clock"); }
-        else { l = without(l, "clock"); r = without(r, "clock"); }
-        if (now === "pcIsland") put("workspaceIndicator");
-        else { l = without(l, "workspaceIndicator"); r = without(r, "workspaceIndicator"); }
-        root.bar.leftModules = l;
-        root.bar.rightModules = r;
+        let l = root.before.filter(m => m !== "workspaceIndicator"), r = root.after.filter(m => m !== "workspaceIndicator");
+        if (now === "pcIsland") {
+            if (l.length < root.most) l.push("workspaceIndicator");
+            else if (r.length < root.most) r.push("workspaceIndicator");
+        }
+        root.write(l, r);
         root.bar.centerModule = now;
     }
 
@@ -79,16 +67,25 @@ SettingSection {
         title: I18nService.tr("Center Module")
         Layout.topMargin: 10 * s
         Layout.bottomMargin: 10 * s
-        choices: [{ value: "clock", text: I18nService.tr("Clock") }, { value: "pcIsland", text: I18nService.tr("pC's Island") }, { value: "none", text: I18nService.tr("None") }]
+        choices: [{ value: "clock", text: I18nService.tr("Date") }, { value: "pcIsland", text: I18nService.tr("pC's Island") }, { value: "none", text: I18nService.tr("None") }]
         value: root.bar.centerModule
         onChosen: value => root.setCenter(value)
     }
     Side { onLeft: false }
 
+    component Move: PhoneRoundButton {
+        property string module
+        property int by
+        readonly property var to: root.moved(module, by)
+        implicitWidth: 44 * Appearance.effectiveScale
+        filled: false
+        enabled: to !== null
+        onClicked: root.write(to[0], to[1])
+    }
     component Side: ColumnLayout {
         id: side
         property bool onLeft
-        readonly property var ids: onLeft ? root.left : root.right
+        readonly property var ids: onLeft ? root.before : root.after
         Layout.fillWidth: true
         spacing: 2 * Appearance.effectiveScale
 
@@ -109,17 +106,9 @@ SettingSection {
                 tappable: false
                 RowLayout {
                     spacing: 0
-                    Move { symbol: "arrow_upward"; by: -1 }
-                    Move { symbol: "arrow_downward"; by: 1 }
+                    Move { symbol: "arrow_upward"; module: row.modelData; by: -1 }
+                    Move { symbol: "arrow_downward"; module: row.modelData; by: 1 }
                     PhoneRoundButton { symbol: "close"; filled: false; implicitWidth: 44 * row.s; onClicked: root.remove(row.modelData) }
-                }
-                component Move: PhoneRoundButton {
-                    property int by
-                    readonly property var to: root.moved(row.modelData, by)
-                    implicitWidth: 44 * row.s
-                    filled: false
-                    enabled: to !== null
-                    onClicked: root.write(to[0], to[1])
                 }
             }
         }

@@ -9,9 +9,14 @@
 
 var TR = /\btr\(\s*"((?:[^"\\]|\\.)*)"/g;
 
-function strings(list) {
-    return Array.from(list.matchAll(/"((?:[^"\\]|\\.)*)"/g), m => m[1]);
+// all the matches (QML's JavaScript has no matchAll)
+function all(re, text) {
+    const out = [];
+    re.lastIndex = 0;
+    for (let m = re.exec(text); m !== null; m = re.exec(text)) out.push(m);
+    return out;
 }
+function strings(list) { return all(/"((?:[^"\\]|\\.)*)"/g, list).map(m => m[1]); }
 
 /** [{ name, section, section_: is it one, also: [other names], words: [what else it says] }] */
 function read(qml) {
@@ -19,8 +24,8 @@ function read(qml) {
     const mark = /(\w+)\s*\{([^{}]*?)\btitle:\s*I18nService\.tr\("((?:[^"\\]|\\.)*)"\)|SearchHandler\s*\{([^}]*)\}|\balso:\s*\[([^\]]*)\]/g;
     const found = [];
     let section = "", last = null, from = 0, rows = false;
-    const close = to => { if (last) for (const m of code.slice(from, to).matchAll(TR)) if (m[1] !== last.name) last.words.push(m[1]); };
-    for (const m of code.matchAll(mark)) {
+    const close = to => { if (last) for (const m of all(TR, code.slice(from, to))) if (m[1] !== last.name) last.words.push(m[1]); };
+    for (const m of all(mark, code)) {
         if (m[5] !== undefined) { if (last) last.also.push(...strings(m[5])); continue; }
         close(m.index);
         from = m.index + m[0].length;
