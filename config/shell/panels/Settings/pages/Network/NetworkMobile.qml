@@ -20,7 +20,6 @@ SettingSection {
 
     Component.onCompleted: { PhoneControls.refresh(); apn.read(); hotspotInfo.running = true; }
 
-
     SettingRow {
         symbol: "sim_card"
         tappable: false

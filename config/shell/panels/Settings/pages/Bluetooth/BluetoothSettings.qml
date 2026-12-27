@@ -23,7 +23,6 @@ SettingPage {
         return true;
     }
 
-
     property string currentView: "main" // "main" or "pair"
 
     function openPairView() {
