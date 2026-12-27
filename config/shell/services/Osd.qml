@@ -27,6 +27,11 @@ Singleton {
         root.shown = true;
         root._wait();
     }
+    // a slider on the screen moves the level itself: no card for that
+    property double _quietUntil: 0
+    function quiet(): void { root._quietUntil = Date.now() + 600; }
+    function wanted(): bool { return Date.now() > root._quietUntil; }
+
     function hide(): void {
         root.shown = false;
         root.held = false;

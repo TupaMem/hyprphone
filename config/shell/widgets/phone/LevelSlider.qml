@@ -1,5 +1,6 @@
 import QtQuick
 import "../../core"
+import "../../services"
 import ".."
 
 /**
@@ -16,6 +17,7 @@ Rectangle {
     property real least: 0
     // on a page that scrolls: a finger that goes up or down scrolls and moves nothing here
     property bool scrolls: false
+    property color track: Appearance.colors.colLayer3
     signal moved(real value)
     signal released()
 
@@ -27,7 +29,7 @@ Rectangle {
     implicitWidth: 56 * s
     implicitHeight: 56 * s
     radius: height / 2
-    color: Appearance.colors.colLayer3
+    color: track
     opacity: enabled ? 1 : 0.45
 
     Behavior on shown { enabled: !area.follows; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
@@ -88,22 +90,28 @@ Rectangle {
         preventStealing: !root.scrolls || follows
         property real touched: 0
         property real pressedAt: 0
+        property real pressedAtY: 0
         property bool follows: false
+        property bool strayed: false // up or down: not a tap
         function follow(mouse) {
+            if (root.scrolls) Osd.quiet(); // the level is seen right here
             touched = Math.max(root.least, Math.min(1, mouse.x / width));
             root.moved(touched);
         }
         onPressed: mouse => {
             pressedAt = mouse.x;
+            pressedAtY = mouse.y;
+            strayed = false;
             follows = !root.scrolls;
             if (follows) follow(mouse);
         }
         onPositionChanged: mouse => {
-            if (pressed && Math.abs(mouse.x - pressedAt) > 8 * root.s) follows = true;
+            if (!follows && Math.abs(mouse.y - pressedAtY) > 8 * root.s) strayed = true;
+            else if (!strayed && Math.abs(mouse.x - pressedAt) > 8 * root.s) follows = true;
             if (follows) follow(mouse);
         }
         onReleased: mouse => {
-            follow(mouse); // a tap too
+            if (!strayed) follow(mouse); // a tap too
             follows = false;
             root.released();
         }

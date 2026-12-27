@@ -20,11 +20,14 @@ Scope {
 
     property bool pageOpen: false
     readonly property var page: SettingsPages.list[GlobalStates.settingsPageIndex]
-    readonly property var pageItem: pages.itemAt(GlobalStates.settingsPageIndex)?.item ?? null
+    property var pageItem: null // the page itself, once it is made
     readonly property real s: Appearance.effectiveScale
 
     // Opens a page; `name`, a title in English, goes to that row or section of it
     function openPage(index: int, name: string): void {
+        SettingsPages.picking = null;
+        if (index !== SettingsPages.indexOf("network")) GlobalStates.closeNetworkDetails();
+        if (index !== SettingsPages.indexOf("bluetooth")) GlobalStates.closeBluetoothDetails();
         GlobalStates.settingsPageIndex = index;
         root.pageOpen = true;
         SearchRegistry.currentSearch = "";
@@ -192,9 +195,10 @@ Scope {
                 width: parent.width
                 height: parent.height
                 x: 0.35 * width * (1 - content.p)
-                opacity: Math.max(0, Math.min(1, 1.6 * content.p - 0.3))
-                visible: content.p > 0 && !content.detailsOpen
-                enabled: root.pageOpen
+                // under the details it is out of sight, not hidden: a hidden page starts afresh
+                opacity: content.detailsOpen ? 0 : Math.max(0, Math.min(1, 1.6 * content.p - 0.3))
+                visible: content.p > 0
+                enabled: root.pageOpen && !content.detailsOpen
 
                 RowLayout {
                     id: pageHeader
@@ -218,12 +222,13 @@ Scope {
                 }
                 // A page is made when it is first opened and kept, so that it opens at once later
                 Repeater {
-                    id: pages
                     model: SettingsPages.list
                     Loader {
                         id: loader
                         required property var modelData
                         required property int index
+                        readonly property var mine: current ? item : null
+                        onMineChanged: if (mine) root.pageItem = mine
                         readonly property bool current: GlobalStates.settingsPageIndex === index
                         parent: pageHeader.parent
                         anchors { left: parent.left; right: parent.right; top: pageHeader.bottom; bottom: parent.bottom; margins: 16 * root.s; rightMargin: 6 * root.s; bottomMargin: 0 }

@@ -31,7 +31,7 @@ Scope {
     function triggerOsd() {
         if (!root.ready) return;
         // the panel has the sliders and tiles that cause this in plain sight
-        if (GlobalStates.quickSettingsOpen) return;
+        if (GlobalStates.quickSettingsOpen || !Osd.wanted()) return;
         // Bridge to PcIsland when active, otherwise float. Bridging also
         // covers lockscreen since the lock pill renders the island OSD.
         if (root.isPcIslandActive && !root.hasFullscreen) {

@@ -39,11 +39,13 @@ SegmentedWrapper {
             StyledText { Layout.fillWidth: true; text: root.title; elide: Text.ElideRight; color: Appearance.colors.colOnLayer1 }
             StyledText { text: root.valueText; color: Appearance.colors.colSubtext }
         }
-        StyledSlider {
+        LevelSlider {
             Layout.fillWidth: true
-            stopIndicatorValues: []
+            implicitHeight: 40 * root.s
+            scrolls: true
+            track: Appearance.m3colors.m3secondaryContainer
             value: root.value
-            onMoved: root.moved(value)
+            onMoved: value => root.moved(value)
         }
     }
 }

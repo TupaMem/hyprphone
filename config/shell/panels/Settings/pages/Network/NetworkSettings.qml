@@ -22,7 +22,6 @@ SettingPage {
         return true;
     }
 
-
     property string currentView: "main" // or "saved"
 
     // Details card lives at window level; selection is kept in GlobalStates.

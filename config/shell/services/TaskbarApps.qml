@@ -108,7 +108,7 @@ Singleton {
     }
 
     // An older config: the dock had buttons for Recents, screenshots and the drawer, all on
-    // by default, and kitty and dolphin pinned. Settings > Customize > Dock brings the
+    // by default, and kitty and dolphin pinned. Settings > Home screen > Dock brings the
     // buttons back; pins that are not those two were made by the user and stay.
     readonly property int savedVersion: Config.ready ? Config.options.dock.phoneVersion : 2
     onSavedVersionChanged: Qt.callLater(root.migrate)
