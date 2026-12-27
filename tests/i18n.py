@@ -61,6 +61,12 @@ def scan():
             taken.add(m.start(1)); take(m, 2, counted)
         for m in re.finditer(STRING, code):
             if m.start() not in taken: plain.append((name, code.count("\n", 0, m.start()) + 1, m[0]))
+    # what each part is for, on the page of the dependency check
+    def described(node):
+        if isinstance(node, list): [described(n) for n in node]
+        elif "description" in node: said.setdefault(node["description"], "data/dependencies.json")
+        else: [described(n) for n in node.values()]
+    described(json.load(open(os.path.join(SHELL, "data", "dependencies.json"), encoding="utf-8")))
     # scripts/i18n.sh
     for path in sorted(glob.glob(os.path.join(SHELL, "scripts", "**", "*.sh"), recursive=True)):
         for m in re.finditer(r'\$\(t ("[^"]*")\)', open(path, encoding="utf-8").read()): said.setdefault(text(m[1]), os.path.relpath(path, SHELL))

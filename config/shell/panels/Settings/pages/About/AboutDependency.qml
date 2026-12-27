@@ -483,7 +483,7 @@ ColumnLayout {
                                             }
                                             StyledText {
                                                 Layout.fillWidth: true
-                                                text: modelData.deprecated ? (modelData.replacement !== "" ? I18nService.tr("Deprecated, use %1 instead").arg(modelData.replacement) : I18nService.tr("Deprecated")) : (modelData.description || I18nService.tr("System dependency"))
+                                                text: modelData.deprecated ? (modelData.replacement !== "" ? I18nService.tr("Deprecated, use %1 instead").arg(modelData.replacement) : I18nService.tr("Deprecated")) : I18nService.tr(modelData.description || /*tr*/ "System dependency")
                                                 font.pixelSize: Appearance.font.pixelSize.smallest
                                                 color: modelData.deprecated ? Appearance.colors.colError : Appearance.colors.colSubtext
                                                 elide: Text.ElideRight

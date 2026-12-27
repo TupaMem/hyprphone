@@ -38,8 +38,8 @@ Item {
                     Layout.fillWidth: true
                     ColumnLayout {
                         spacing: 2 * Appearance.effectiveScale
-                        StyledText { text: I18nService.tr("Total RAM: %1 GB").replace("%1", (SystemData.totalMemoryMB / 1024).toFixed(1)); font.pixelSize: Appearance.font.pixelSize.normal; font.weight: Font.Medium; color: Appearance.m3colors.m3onSurface }
-                        StyledText { text: I18nService.tr("Used: %1 GB").replace("%1", (SystemData.usedMemoryMB / 1024).toFixed(1)); color: Appearance.colors.colSubtext; font.pixelSize: Appearance.font.pixelSize.smaller }
+                        StyledText { text: I18nService.tr("Total RAM: %1 GB").replace("%1", I18nService.number(SystemData.totalMemoryMB / 1024, 1)); font.pixelSize: Appearance.font.pixelSize.normal; font.weight: Font.Medium; color: Appearance.m3colors.m3onSurface }
+                        StyledText { text: I18nService.tr("Used: %1 GB").replace("%1", I18nService.number(SystemData.usedMemoryMB / 1024, 1)); color: Appearance.colors.colSubtext; font.pixelSize: Appearance.font.pixelSize.smaller }
                     }
                     Item { Layout.fillWidth: true }
                     StyledText { 

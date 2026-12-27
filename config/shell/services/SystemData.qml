@@ -558,6 +558,10 @@ Singleton {
         if (coreMatch) root.physicalCores = parseInt(coreMatch[1]);
     }
 
+    Connections {
+        target: I18nService
+        function onTranslationsChanged() { root.prePopulateDisks(); }
+    }
     function prePopulateDisks() {
         let monitored = [{ "path": "/", "alias": "System" }];
         if (Config.options.system && Config.options.system.monitoredDisks) {

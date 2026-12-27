@@ -1598,6 +1598,7 @@ ColumnLayout {
         visible: installState.install_dir === ""
         text: I18nService.tr("No update checkout yet. Run hyprphone-update in a terminal, it fetches one.")
         color: Appearance.colors.colError
-        Layout.alignment: Qt.AlignHCenter
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
     }
 }

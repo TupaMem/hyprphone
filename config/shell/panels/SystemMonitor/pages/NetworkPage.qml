@@ -41,7 +41,7 @@ Item {
                     ColumnLayout {
                         spacing: 0
                         StyledText { text: I18nService.tr("Network Bandwidth"); font.pixelSize: Appearance.font.pixelSize.large; font.weight: Font.Medium; color: Appearance.m3colors.m3onSurface; font.family: Appearance.font.family.title }
-                        StyledText { text: I18nService.tr("Total Activity: %1 MB/s").replace("%1", ((SystemData.networkTotalRate) / (1024 * 1024)).toFixed(2)); color: Appearance.colors.colSubtext; font.pixelSize: Appearance.font.pixelSize.smaller }
+                        StyledText { text: I18nService.tr("Total Activity: %1 MB/s").replace("%1", I18nService.number(SystemData.networkTotalRate / (1024 * 1024), 2)); color: Appearance.colors.colSubtext; font.pixelSize: Appearance.font.pixelSize.smaller }
                     }
                     Item { Layout.fillWidth: true }
                     RowLayout {

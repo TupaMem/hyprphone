@@ -117,7 +117,7 @@ Singleton {
                     }
                     if (data.diskmounts) {
                         const rootDisk = data.diskmounts.find(m => m.mount === "/" || m.mountpoint === "/");
-                        if (rootDisk) hwData.storage = rootDisk.size || "Unknown";
+                        if (rootDisk) hwData.storage = root.gigabytes(rootDisk.size);
                     }
 
                     root.cpu = hwData.cpu
@@ -160,18 +160,24 @@ Singleton {
         stdout: SplitParser { onRead: data => root.gpu = data.trim() || "Unknown" }
     }
 
+    // "15Gi", "40G" from free and df
+    function gigabytes(size: var): string {
+        const n = /^([\d.]+)\s*Gi?B?$/.exec(size || "");
+        return n ? I18nService.amount(Number(n[1]), Number(n[1]) % 1 ? 1 : 0, /*tr*/ "GB") : size || "Unknown";
+    }
+
     Process {
         id: getMemoryFallback
         running: false
         command: ["bash", "-c", "LC_ALL=C free -h | awk '/^Mem:/ {print $2}' || echo Unknown"]
-        stdout: SplitParser { onRead: data => root.memory = data.trim() || "Unknown" }
+        stdout: SplitParser { onRead: data => root.memory = root.gigabytes(data.trim()) }
     }
 
     Process {
         id: getStorageFallback
         running: false
         command: ["bash", "-c", "LC_ALL=C df -h / | awk 'NR==2 {print $2}' || echo Unknown"]
-        stdout: SplitParser { onRead: data => root.storage = data.trim() || "Unknown" }
+        stdout: SplitParser { onRead: data => root.storage = root.gigabytes(data.trim()) }
     }
 
     FileView {

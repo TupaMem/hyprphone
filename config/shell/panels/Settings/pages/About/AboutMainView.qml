@@ -30,7 +30,7 @@ ColumnLayout {
                     Layout.preferredWidth: 1
                     title: I18nService.tr("Shell")
                     name: PhoneConfig.enabled ? "hyprphone" : "NAnDoroid"
-                    subText: I18nService.tr("Version %1").arg(version.startsWith("v") ? version.slice(1) : version)
+                    subText: version === "unknown" ? I18nService.tr("Version unknown") : I18nService.tr("Version %1").arg(version.replace(/^v/, ""))
                     accentColor: Appearance.colors.colPrimary
                     icon: "verified_user"
                     logoSource: "nandoroid-symbolic"
@@ -215,7 +215,7 @@ ColumnLayout {
 
                     InfoRow { label: I18nService.tr("Processor"); value: I18nService.tr(SystemInfo.cpu) }
                     InfoRow { label: I18nService.tr("Graphics"); value: I18nService.tr(SystemInfo.gpu) }
-                    InfoRow { label: I18nService.tr("Memory"); value: SystemInfo.memory.replace(/^([\d.]+)Gi?B?$/, (all, n) => I18nService.amount(n, n % 1 ? 1 : 0, /*tr*/ "GB")).replace("Unknown", I18nService.tr("Unknown")) }
+                    InfoRow { label: I18nService.tr("Memory"); value: I18nService.tr(SystemInfo.memory) }
                     InfoRow { label: I18nService.tr("Storage"); value: I18nService.tr(SystemInfo.storage) }
                     InfoRow { label: I18nService.tr("Displays"); value: I18nService.trn("%1 connected", "%1 connected", HyprlandData.monitors.length) }
                 }

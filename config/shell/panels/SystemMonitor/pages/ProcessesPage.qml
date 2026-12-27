@@ -280,7 +280,7 @@ Item {
 
                     // CPU Usage Column (width synced with sort header 112)
                     StyledText {
-                        text: modelData.cpu.toFixed(1) + "%"
+                        text: I18nService.number(modelData.cpu, 1) + "%"
                         font.family: Appearance.font.family.numbers
                         Layout.preferredWidth: (PhoneConfig.enabled ? 64 : 112) * Appearance.effectiveScale
                         horizontalAlignment: Text.AlignRight
