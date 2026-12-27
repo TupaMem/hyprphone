@@ -195,6 +195,10 @@ working when the Quickshell shell crashes or hangs.
 - **Sharing** (`config/shell/services/Share.qml`) offers what is installed: devices of KDE Connect,
   LocalSend, Thunderbird, messengers (the picture is copied, to be pasted there) and the apps that open
   pictures. Android apps are not among them: their container sees neither the files nor the clipboard.
+- **Night light** (Settings > Display > Eye Care): off, on by hand, or by itself from sunset to sunrise
+  (the place is that of the weather) or between two times. By itself it comes over half an hour and is
+  gone by the end of the night; the dark theme can follow the same hours. What is switched by hand holds
+  until the next evening or morning. `services/NightTime.qml` decides, `scripts/night-light.sh` tells `hyprsunset`.
 - **Lock screen** (Settings > Lock screen): opens with the password of the user account; a digits-only
   password makes the PIN pad enough, letters can be turned on. It shows notifications in full, only
   the apps, or none. Lock now, or automatically when the screen turns off and at the start; the

@@ -488,6 +488,16 @@ property JsonObject background: JsonObject {
             property JsonObject nightMode: JsonObject {
                 property bool active: false
                 property int colorTemperature: 4000
+                // hyprphone: services/NightTime.qml. What turns on and off with the night by
+                // itself, and when it is night: "sun" (sunset to sunrise) or "own" (from, to)
+                property bool autoLight: false
+                property bool autoDark: false
+                property string hours: "sun"
+                property string from: "22:00"
+                property string to: "07:00"
+                // when a hand last switched them, in ms: it holds until the night changes
+                property double lightHandAt: 0
+                property double darkHandAt: 0
             }
 
             // --- Weather ---

@@ -6,6 +6,7 @@ singleton DateTime DateTime.qml
 singleton HyprlandData HyprlandData.qml
 singleton HyprlandCompat HyprlandCompat.qml
 singleton Hyprsunset Hyprsunset.qml
+singleton NightTime NightTime.qml
 singleton MaterialThemeLoader MaterialThemeLoader.qml
 singleton MprisController MprisController.qml
 singleton Network Network.qml

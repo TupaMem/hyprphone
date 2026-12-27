@@ -26,6 +26,7 @@ Singleton {
     property list<var> hourly: [] 
     property list<var> daily: []  
     property string location: ""
+    property var place: null // hyprphone: { lat, lon } of the forecast, for the sunset (NightTime)
     property var lastUpdateTime: null
     
     property string todayHigh: "--"
@@ -375,6 +376,10 @@ Singleton {
         root.nextUpdateTime = data.fetchedAt + (root.updateInterval * 60000);
         root.lastUpdateTime = new Date(data.fetchedAt);
         root.scheduleNext();
+
+        const area = actualData.nearest_area?.[0] ?? actualData;
+        const lat = parseFloat(area.latitude), lon = parseFloat(area.longitude);
+        if (!isNaN(lat) && !isNaN(lon) && (root.place?.lat !== lat || root.place?.lon !== lon)) root.place = { lat: lat, lon: lon };
 
         if (actualData.current_condition) {
             processWttrInData(actualData);
