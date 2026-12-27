@@ -55,26 +55,11 @@ Singleton {
 
         switch (action) {
             case ScreenshotAction.Action.Copy:
-                const autoSave = (Config.ready && Config.options.screenshot) ? Config.options.screenshot.autoSave : true;
+                // `saveDir` is the new picture here
                 const autoCopy = (Config.ready && Config.options.screenshot) ? Config.options.screenshot.autoCopy : true;
-                const rawSaveDir = (Config.ready && Config.options.screenshot) ? Config.options.screenshot.savePath : "~/Pictures/Screenshots";
-                const finalSaveDir = Functions.FileUtils.trimFileProtocol(rawSaveDir);
-                
-                if (!autoSave || saveDir === "temp") {
-                    // Just move to temp and conditionally auto-copy to clipboard
-                    const copyCmd = autoCopy ? `${cropToStdout} | wl-copy && ` : "";
-                    return ["bash", "-c", `${copyCmd}${cropInPlace}`]
-                }
-                
-                const teeCopy = autoCopy ? " | tee >(wl-copy)" : "";
-                return [
-                    "bash", "-c",
-                    `mkdir -p '${shellEscape(finalSaveDir)}' && \
-                    saveFileName="Screenshot_$(date '+%Y-%m-%d-%H-%M-%S').png" && \
-                    savePath="${finalSaveDir}/$saveFileName" && \
-                    ${cropToStdout}${teeCopy} > "$savePath" && \
-                    ${cleanup}`
-                ]
+                const out = shellEscape(saveDir);
+                return ["bash", "-c", `mkdir -p "$(dirname '${out}')" && ${cropBase} '${out}' && { ${cleanup}; }`
+                    + (autoCopy ? ` && wl-copy --type image/png < '${out}'` : "")]
 
             case ScreenshotAction.Action.Edit:
                 return ["bash", "-c", `${cropToStdout} | ${annotationCommand} && ${cleanup}`]

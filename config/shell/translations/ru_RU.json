@@ -1624,5 +1624,19 @@
     "Wallpaper, colors, fonts": "Обои, цвета, шрифты",
     "What it shows and how it looks": "Что показывает и как выглядит",
     "s": "с",
-    "min": "мин"
+    "min": "мин",
+    "%1 did not take the picture": "%1: снимок не принят",
+    "%1 of %2": "%1 из %2",
+    "Copied: paste it into a chat": "Скопировано, осталось вставить в чат",
+    "Install %1 to edit screenshots": "Чтобы править снимки, установите %1",
+    "Install %1 to take screenshots": "Чтобы делать снимки, установите %1",
+    "Puts the picture on uguu.se, where anyone with the link can open it": "Выложит снимок на uguu.se, где его откроет любой, у кого есть ссылка",
+    "Screenshot deleted": "Снимок удалён",
+    "Sent to %1": "Отправлено: %1",
+    "Share the screenshot": "Поделиться снимком",
+    "The picture could not be uploaded": "Не удалось выложить снимок",
+    "The screenshot could not be taken": "Не удалось сделать снимок",
+    "This picture cannot be shown": "Этот снимок не открывается",
+    "Uploading the picture": "Снимок загружается",
+    "With KDE Connect or LocalSend installed the picture goes to your other devices from here.": "Если установить KDE Connect или LocalSend, снимок можно будет отправить отсюда на другие устройства."
 }

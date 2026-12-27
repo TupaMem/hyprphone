@@ -24,6 +24,7 @@ import "panels/Polkit"
 import "panels/Dialog"
 import "panels/RegionSelector"
 import "panels/Screenshots"
+import "panels/Share"
 import "panels/ScreenCorners"
 import "panels/Overview"
 import "panels/Recents"
@@ -273,6 +274,8 @@ ShellRoot {
         function open() { GlobalStates.screenshotGalleryOpen = true }
         function close() { GlobalStates.screenshotGalleryOpen = false }
         function toggle() { GlobalStates.screenshotGalleryOpen = !GlobalStates.screenshotGalleryOpen }
+        // power + volume down (scripts/hyprphone-power.sh)
+        function take(): void { Screenshot.take() }
     }
 
     IpcHandler {
@@ -308,6 +311,7 @@ ShellRoot {
     RegionSelector { id: regionSelector }
     RecordingMarker {}
     ScreenshotGallery {}
+    ShareSheet {}
 
     GlobalShortcut {
         name: "regionScreenshot"

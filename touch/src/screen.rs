@@ -21,10 +21,63 @@ pub enum Act {
     Off,
     On,
     Menu,
+    /// Power and volume down together.
+    Screenshot,
+}
+
+/// How long volume down waits for the power key before it changes the volume, as on Android:
+/// two fingers never land at the same moment.
+pub const CHORD: Duration = Duration::from_millis(150);
+/// The program that a press of volume down starts may ask this long after the release.
+const LATE: Duration = Duration::from_millis(400);
+
+/// Volume down beside the power key. Hyprland changes the volume (scripts/volume-key.sh) and
+/// asks here first, so that a screenshot leaves it alone.
+#[derive(Default)]
+pub struct VolumeDown {
+    pressed: Option<Instant>,
+    released: Option<Instant>,
+    /// This press was half of a screenshot.
+    spent: bool,
+}
+
+impl VolumeDown {
+    pub fn down(&mut self, now: Instant) {
+        *self = VolumeDown { pressed: Some(now), released: None, spent: false };
+    }
+
+    pub fn up(&mut self, now: Instant) {
+        self.pressed = None;
+        self.released = Some(now);
+    }
+
+    /// The power key came down: is this a screenshot?
+    pub fn joins(&self, now: Instant) -> bool {
+        !self.spent && self.pressed.is_some_and(|t| now.duration_since(t) <= CHORD)
+    }
+
+    pub fn spend(&mut self) {
+        self.spent = true;
+    }
+
+    /// May the volume change? None: not known yet, see `deadline`.
+    pub fn answer(&self, now: Instant) -> Option<bool> {
+        match (self.pressed, self.released) {
+            (Some(_), _) if self.spent => Some(false),
+            (Some(t), _) if now.duration_since(t) < CHORD => None,
+            (None, Some(t)) if self.spent && now.duration_since(t) < LATE => Some(false),
+            _ => Some(true),
+        }
+    }
+
+    pub fn deadline(&self) -> Option<Instant> {
+        self.pressed.map(|t| t + CHORD)
+    }
 }
 
 /// The power key, as on Android: a press wakes a dark screen at once; a short press turns a
-/// lit one off when released; a hold opens the power menu.
+/// lit one off when released; a hold opens the power menu. Volume down beside it takes a
+/// screenshot instead.
 pub struct PowerKey {
     hold: Duration,
     pressed: Option<Press>,
@@ -44,6 +97,14 @@ impl PowerKey {
     pub fn down(&mut self, screen_on: bool, now: Instant) -> Option<Act> {
         self.pressed = Some(Press { at: now, woke: !screen_on, menu: false });
         (!screen_on).then_some(Act::On)
+    }
+
+    /// Volume down came down too. A screenshot unless the menu is already there or this press
+    /// woke the screen: then there was nothing to see. It ends what the press would have done.
+    pub fn chord(&mut self) -> Option<Act> {
+        let p = self.pressed.as_mut().filter(|p| !p.menu && !p.woke)?;
+        p.menu = true;
+        Some(Act::Screenshot)
     }
 
     /// A release without its press on a dark screen wakes it too: the press that ends a
@@ -230,6 +291,58 @@ mod tests {
         assert_eq!(k.down(false, t), Some(Act::On));
         assert_eq!(k.tick(t + ms(2500)), Some(Act::Menu));
         assert_eq!(k.up(true, t + ms(2700)), None);
+    }
+
+    #[test]
+    fn power_with_volume_down_takes_a_screenshot_and_nothing_else() {
+        let (mut k, mut v, t) = (PowerKey::new(ms(2500)), VolumeDown::default(), Instant::now());
+        // volume first
+        v.down(t);
+        assert_eq!(v.answer(t + ms(20)), None);
+        assert_eq!(v.deadline(), Some(t + CHORD));
+        k.down(true, t + ms(90));
+        assert!(v.joins(t + ms(90)));
+        assert_eq!(k.chord(), Some(Act::Screenshot));
+        v.spend();
+        assert_eq!(v.answer(t + ms(100)), Some(false));
+        assert_eq!(v.answer(t + ms(900)), Some(false)); // still held: the key repeats
+        assert_eq!(k.deadline(), None); // no menu
+        assert_eq!(k.up(true, t + ms(300)), None); // and the screen stays on
+        v.up(t + ms(1000));
+        assert_eq!(v.answer(t + ms(1030)), Some(false)); // a program that was late to ask
+        // the next press is a volume key again
+        v.down(t + ms(1200));
+        assert_eq!(v.answer(t + ms(1200) + CHORD), Some(true));
+
+        // power first, even long before
+        let t = t + ms(5000);
+        k.down(true, t);
+        assert_eq!(k.chord(), Some(Act::Screenshot));
+        assert_eq!(k.chord(), None); // once
+        assert_eq!(k.up(true, t + ms(100)), None);
+    }
+
+    #[test]
+    fn volume_down_alone_changes_the_volume() {
+        let (mut v, t) = (VolumeDown::default(), Instant::now());
+        assert_eq!(v.answer(t), Some(true)); // never seen this key: not in the way
+        v.down(t);
+        v.up(t + ms(60));
+        assert_eq!(v.answer(t + ms(61)), Some(true)); // a short press does not wait
+        v.down(t + ms(500));
+        assert!(!v.joins(t + ms(1000))); // held down to go quiet, then the power key
+        assert_eq!(v.answer(t + ms(1000)), Some(true));
+    }
+
+    #[test]
+    fn no_screenshot_of_a_dark_screen_or_over_the_menu() {
+        let (mut k, t) = (PowerKey::new(ms(2500)), Instant::now());
+        k.down(false, t);
+        assert_eq!(k.chord(), None);
+        assert_eq!(k.up(true, t + ms(100)), None);
+        k.down(true, t + ms(1000));
+        k.tick(t + ms(3500));
+        assert_eq!(k.chord(), None);
     }
 
     #[test]

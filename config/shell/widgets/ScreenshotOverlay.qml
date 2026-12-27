@@ -9,11 +9,10 @@ import "."
 import "../core"
 import "../core/functions" as Functions
 import "../services"
-import "../panels/RegionSelector/utils"
 
 /**
- * Android 16 styled screenshot preview overlay.
- * Fixed: Clicks pass through transparent areas. Correct auto-hide timer.
+ * The preview after a screenshot: the picture (a tap opens it in the gallery) and what can
+ * be done with it. A swipe sideways puts it away; clicks beside it pass through.
  */
 PanelWindow {
     id: root
@@ -23,7 +22,8 @@ PanelWindow {
 
     property string imagePath: ""
     property string displayPath: "" 
-    property bool isDeleting: false
+    // long enough to look at it and reach for a button
+    readonly property int stay: PhoneConfig.enabled ? 8000 : 5000
 
     anchors {
         left: true
@@ -39,7 +39,8 @@ PanelWindow {
     onTakenChanged: if (visible) bottomInset = Math.max(bottomInset, taken)
 
     color: "transparent"
-    visible: imagePath !== "" && !isDeleting
+    visible: imagePath !== "" && !Screenshot.taking
+    onVisibleChanged: GlobalStates.screenshotPreview = visible
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -55,14 +56,23 @@ PanelWindow {
             displayPath = "file://" + imagePath + "?" + new Date().getTime();
             bottomInset = taken;
             hideTimer.restart();
+            comes.restart();
+            Share.look();
         }
     }
 
     Timer {
         id: hideTimer
-        interval: 3000
+        interval: root.stay
         repeat: false
         onTriggered: root.imagePath = ""
+    }
+
+    // The window goes and leaves its picture to what was asked for
+    function take(): string {
+        const path = root.imagePath;
+        root.imagePath = "";
+        return path;
     }
 
     // ── Content Container ──
@@ -91,6 +101,14 @@ PanelWindow {
             anchors.bottom: parent.bottom
             width: Math.max(actionPillIsland.width, thumbnailIsland.width)
             height: actionPillIsland.height + thumbnailIsland.height + thumbnailIsland.anchors.bottomMargin
+            transformOrigin: Item.BottomLeft
+
+            // the picture has just left the screen: it comes from there, larger
+            ParallelAnimation {
+                id: comes
+                NumberAnimation { target: swipeWrapper; property: "scale"; from: 1.25; to: 1; duration: 320; easing.type: Easing.OutQuint }
+                NumberAnimation { target: swipeWrapper; property: "opacity"; from: 0; to: 1; duration: 120 }
+            }
             
             Behavior on x {
                 enabled: !dragHandler.active && !destroyAnimation.running
@@ -141,7 +159,7 @@ PanelWindow {
             anchors.left: parent.left
             
             width: actionRow.implicitWidth + (16 * Appearance.effectiveScale)
-            height: 40 * Appearance.effectiveScale + (16 * Appearance.effectiveScale)
+            height: 48 * Appearance.effectiveScale + (16 * Appearance.effectiveScale)
             radius: height / 2
             
             color: Appearance.m3colors.m3surfaceContainerHigh
@@ -157,46 +175,35 @@ PanelWindow {
                 spacing: 8 * Appearance.effectiveScale
 
                 ActionCard {
+                    btnIcon: "share"
+                    label: I18nService.tr("Share")
+                    onClicked: {
+                        const path = root.take();
+                        Share.show(path);
+                    }
+                }
+
+                ActionCard {
                     btnIcon: "content_copy"
                     tooltip: I18nService.tr("Copy to clipboard")
                     visible: Config.ready && !Config.options.screenshot.autoCopy
                     onClicked: {
-                        Quickshell.execDetached(["bash", "-c", `cat "${root.imagePath}" | wl-copy --type image/png`]);
+                        Screenshot.copy(root.take());
                         SnackbarService.show(I18nService.tr("Image copied to clipboard"));
-                        root.imagePath = "";
                     }
                 }
 
                 ActionCard {
                     btnIcon: "save"
                     tooltip: I18nService.tr("Save to Gallery")
-                    visible: Config.ready && !Config.options.screenshot.autoSave
-                    onClicked: {
-                        const rawDir = Config.options.screenshot.savePath;
-                        const finalDir = Functions.FileUtils.trimFileProtocol(rawDir);
-                        Quickshell.execDetached(["bash", "-c", `mkdir -p "${finalDir}" && savePath="${finalDir}/Screenshot_$(date +%Y-%m-%d-%H-%M-%S).png" && cp "${root.imagePath}" "$savePath"`]);
-                        root.imagePath = "";
-                    }
+                    visible: Screenshot.isTemporary(root.imagePath)
+                    onClicked: Screenshot.save(root.take())
                 }
 
                 ActionCard {
-                    btnIcon: "edit" 
+                    btnIcon: "edit"
                     tooltip: I18nService.tr("Annotate / Edit")
-                    onClicked: {
-                        const command = ScreenshotAction.getCommand(0, 0, 0, 0, root.imagePath, 1); 
-                        Quickshell.execDetached(command);
-                        root.imagePath = "";
-                    }
-                }
-
-                ActionCard {
-                    btnIcon: "center_focus_strong" 
-                    tooltip: I18nService.tr("Google Lens")
-                    onClicked: {
-                        const command = ScreenshotAction.getCommand(0, 0, 0, 0, root.imagePath, 2); 
-                        Quickshell.execDetached(command);
-                        root.imagePath = "";
-                    }
+                    onClicked: Screenshot.edit(root.take())
                 }
 
                 ActionCard {
@@ -204,11 +211,8 @@ PanelWindow {
                     tooltip: I18nService.tr("Delete")
                     isError: true
                     onClicked: {
-                        root.isDeleting = true;
-                        Quickshell.execDetached(["rm", root.imagePath]);
-                        Quickshell.execDetached(["wl-copy", "--clear"]);
-                        root.imagePath = "";
-                        root.isDeleting = false;
+                        if (Config.options.screenshot.autoCopy) Quickshell.execDetached(["wl-copy", "--clear"]);
+                        Screenshot.remove(root.take());
                     }
                 }
             }
@@ -258,7 +262,12 @@ PanelWindow {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: Qt.openUrlExternally("file://" + root.imagePath)
+                    onClicked: {
+                        const path = root.take();
+                        // one that is not saved is not in the gallery
+                        if (Screenshot.isTemporary(path)) Qt.openUrlExternally(Share.url(path));
+                        else GlobalStates.showScreenshot(path);
+                    }
                 }
             }
         }
@@ -275,24 +284,39 @@ PanelWindow {
         id: actionBtn
         property string btnIcon: ""
         property string tooltip: ""
+        property string label: ""
         property bool isError: false
+        readonly property color ink: isError ? Appearance.m3colors.m3onErrorContainer : Appearance.colors.colOnPrimary
 
-        implicitWidth: 40 * Appearance.effectiveScale
-        implicitHeight: 40 * Appearance.effectiveScale
+        implicitWidth: label !== "" ? cardRow.implicitWidth + 32 * Appearance.effectiveScale : implicitHeight
+        implicitHeight: 48 * Appearance.effectiveScale
         buttonRadius: height / 2
         
         colBackground: isError ? Appearance.m3colors.m3errorContainer : Appearance.colors.colPrimary
         colBackgroundHover: isError ? Functions.ColorUtils.applyAlpha(Appearance.m3colors.m3errorContainer, 0.7) : Appearance.colors.colPrimaryHover
         
-        MaterialSymbol {
+        Row {
+            id: cardRow
             anchors.centerIn: parent
-            text: actionBtn.btnIcon
-            iconSize: 20 * Appearance.effectiveScale
-            fill: 1
-            color: actionBtn.isError ? Appearance.m3colors.m3onErrorContainer : Appearance.colors.colOnPrimary
+            spacing: 8 * Appearance.effectiveScale
+            MaterialSymbol {
+                anchors.verticalCenter: parent.verticalCenter
+                text: actionBtn.btnIcon
+                iconSize: 22 * Appearance.effectiveScale
+                fill: 1
+                color: actionBtn.ink
+            }
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: text !== ""
+                text: actionBtn.label
+                font.weight: Font.Medium
+                color: actionBtn.ink
+            }
         }
 
         StyledToolTip {
+            extraVisibleCondition: actionBtn.tooltip !== ""
             text: actionBtn.tooltip
         }
     }

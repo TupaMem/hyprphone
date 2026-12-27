@@ -62,6 +62,7 @@ singleton AlarmService AlarmService.qml
 singleton SnackbarService SnackbarService.qml
 singleton MatugenPreviewService MatugenPreviewService.qml
 singleton Screenshot Screenshot.qml
+singleton Share Share.qml
 singleton PhoneControls PhoneControls.qml
 singleton QuickToggles QuickToggles.qml
 singleton AutoRotate AutoRotate.qml

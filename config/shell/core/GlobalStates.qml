@@ -83,8 +83,17 @@ Singleton {
     }
     property bool overviewOpen: false
     property bool screenshotGalleryOpen: false
+    function showScreenshot(path) {
+        screenshotAsked = path;
+        screenshotGalleryOpen = true;
+    }
     // hyprphone: a step inside a panel, which Back leaves before the panel itself
     property bool screenshotShown: false // one screenshot full size in the gallery
+    property string screenshotAsked: "" // the gallery opens with this one
+    property bool screenshotPreview: false // the little window after a screenshot
+    property bool shareOpen: false
+    // what a row of buttons at the bottom takes: hints stand above it
+    property real bottomBarInset: 0
     property bool calendarEditing: false // an event or a reminder being written
     property bool datePickerOpen: false
     property string datePickerCurrentDate: ""
@@ -322,7 +331,7 @@ Singleton {
 
     // what closeAllPanels closes
     readonly property bool anyPanelOpen: notificationCenterOpen || quickSettingsOpen || launcherOpen || dashboardOpen
-        || sessionOpen || overviewOpen || mediaNotchOpen || screenshotGalleryOpen
+        || sessionOpen || overviewOpen || mediaNotchOpen || screenshotGalleryOpen || shareOpen
         || trayOverflowOpen || accentPickerOpen || wallpaperSelectorOpen
 
     function closeAllPanels() {
@@ -333,6 +342,7 @@ Singleton {
         sessionOpen = false
         overviewOpen = false
         screenshotGalleryOpen = false
+        shareOpen = false
         mediaNotchOpen = false
         trayOverflowOpen = false
         accentPickerOpen = false

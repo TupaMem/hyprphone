@@ -199,14 +199,14 @@ CORE_PKGS=(
     pipewire wireplumber networkmanager bluez bluez-utils
     libnotify polkit playerctl upower
     xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
-    wl-clipboard cliphist
+    wl-clipboard cliphist grim
     matugen-bin
     ttf-material-symbols-variable-git noto-fonts-emoji
 )
 
 FULL_PKGS=(
     ttf-jetbrains-mono-nerd noto-fonts-cjk
-    grim slurp wf-recorder imagemagick ffmpeg
+    slurp wf-recorder imagemagick ffmpeg
     cava hyprpicker hyprlock hyprsunset
     zenity translate-shell
     nwg-look qt5ct qt6ct adw-gtk-theme breeze breeze-icons

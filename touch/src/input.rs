@@ -29,10 +29,16 @@ pub fn open_touchscreen() -> io::Result<Device> {
         })
 }
 
-/// Every device with a power key.
-pub fn open_power_keys() -> Vec<Device> {
+/// Every device with a power key, and the phone's own volume down, which may be on another.
+/// Not that of headphones: pressed there it is no part of a screenshot.
+pub fn open_side_keys() -> Vec<Device> {
+    let has = |dev: &Device, key| dev.supported_keys().is_some_and(|k| k.contains(key));
     evdev::enumerate()
         .map(|(_, dev)| dev)
-        .filter(|dev| dev.supported_keys().is_some_and(|k| k.contains(KeyCode::KEY_POWER)))
+        .filter(|dev| has(dev, KeyCode::KEY_POWER) || has(dev, KeyCode::KEY_VOLUMEDOWN) && built_in(dev.input_id().bus_type()))
         .collect()
+}
+
+fn built_in(bus: evdev::BusType) -> bool {
+    !matches!(bus, evdev::BusType::BUS_BLUETOOTH | evdev::BusType::BUS_USB | evdev::BusType::BUS_VIRTUAL)
 }

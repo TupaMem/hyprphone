@@ -150,11 +150,13 @@ PanelWindow {
     property bool isRecording: root.action === actionRecord || root.action === actionRecordWithSound || root.action === actionRecordFullscreenWithSound
     property bool recordingShouldStop: false
     
+    property string takenPath: ""
     Process {
         id: cropProcess
         onExited: (exitCode, exitStatus) => {
-            if (root.action === actionCopy || root.action === actionEdit) {
-                GlobalStates.screenshotTaken(root.screenshotPath);
+            if (root.action === actionCopy) {
+                if (exitCode === 0) GlobalStates.screenshotTaken(root.takenPath);
+                else SnackbarService.show(I18nService.tr("The screenshot could not be taken"));
             } else if (root.action === actionQRCode) {
                 if (exitCode === 0)
                     SnackbarService.show(I18nService.tr("Content copied to clipboard"));
@@ -239,6 +241,7 @@ PanelWindow {
         }
 
         
+        root.takenPath = Screenshot.newPath();
         const command = ScreenshotAction.getCommand(
             root.regionX * root.monitorScale,
             root.regionY * root.monitorScale,
@@ -246,7 +249,7 @@ PanelWindow {
             root.regionHeight * root.monitorScale,
             root.screenshotPath,
             actionEnum,
-            root.isRecording ? "" : (Config.options.screenshot.autoSave ? Config.options.screenshot.savePath : "temp")
+            root.takenPath
         )
         
         root.visible = false; // Hide immediately

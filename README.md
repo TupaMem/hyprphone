@@ -187,6 +187,14 @@ working when the Quickshell shell crashes or hangs.
   from DPMS off and the phone reset itself. The phone does not sleep, apps keep running.
   `hyprphone-screen on|off|toggle|status` does the same from a terminal or SSH. If the screen ever
   stays dark: `pkill hyprphone-scr` (over SSH, as root too): it lights the screen as it exits and is started again.
+- **Screenshots**: power + volume down (`hyprphone-screen` sees both keys and keeps the volume, the
+  screen and the power menu out of it), or the quick settings tile. The picture stands in the corner
+  for 8 seconds with Share, Edit and Delete; a tap on it opens the gallery: swipe, pinch, double tap,
+  swipe down to put it away. A deleted picture can be brought back for 6 seconds. Needs `grim`;
+  editing needs `swappy` or `satty`.
+- **Sharing** (`config/shell/services/Share.qml`) offers what is installed: devices of KDE Connect,
+  LocalSend, Thunderbird, messengers (the picture is copied, to be pasted there) and the apps that open
+  pictures. Android apps are not among them: their container sees neither the files nor the clipboard.
 - **Lock screen** (Settings > Lock screen): opens with the password of the user account; a digits-only
   password makes the PIN pad enough, letters can be turned on. It shows notifications in full, only
   the apps, or none. Lock now, or automatically when the screen turns off and at the start; the
