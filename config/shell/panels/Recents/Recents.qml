@@ -620,8 +620,9 @@ Variants {
                             : root.screenW / 2 + (slot - position.value) * root.spacing - width / 2 - root.slide * root.screenW
                         y: flying ? homeY.value - height / 2 : root.centerY - height / 2
                         visible: distance < 2 && !!modelData
-                        // pictures of the cards in sight and of the next one, moving only in sight
-                        wanted: root.visible && distance < 2.5
+                        // pictures of the cards in sight and of the next one, moving only in sight;
+                        // kept while Recents is away: a parked window does not always give a new one
+                        wanted: distance < 2.5
                         readonly property bool isLive: root.live && index === root.liveSlot
                         live: root.visible && distance < 1.5 && !isLive
                         titleOpacity: root.homing ? 0 : Math.max(0, Math.min(1, (root.shownLift - 0.6) / 0.4)) * (1 - Math.min(1, Math.max(0, root.shownLift - 1.2) * 3))
