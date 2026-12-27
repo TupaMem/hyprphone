@@ -41,7 +41,8 @@ const REPEAT_EVERY: Duration = Duration::from_millis(55);
 const BAR: f32 = 30.0;
 const ROW: f32 = 54.0;
 const PAD: f32 = 4.0;
-const BOTTOM: f32 = 10.0;
+/// Under the keys, the strip the swipe up starts in (router.rs KEYBOARD_EDGE).
+const BOTTOM: f32 = 32.0;
 const GAP: f32 = 6.0;
 
 fn height() -> u32 {

@@ -208,6 +208,79 @@ Variants {
             }
         }
 
+        // ── The keyboard goes with the app ──
+        // It is part of the app's card (hpnav draws it there) as long as Recents is up, so the
+        // window keeps its size. Put away once the app is closed or left.
+        // the apps that have the keyboard: each one's card shows it, and they open with it
+        property var stowed: ({})
+        property bool carrying: false // the cards are drawing it
+        property string keyboardSent: ""
+        // `on` is the app in front, whose keyboard is as it is now
+        function noteKeyboard(on: string): void {
+            if (on) {
+                if (OnScreenKeyboard.visible) root.stowed[on] = true;
+                else delete root.stowed[on];
+            }
+            keyboardGone.stop();
+            root.carrying = root.plugin && Object.keys(root.stowed).length > 0;
+            root.keyboardSent = "";
+        }
+        // `only`: the card that stays on the screen
+        function driveKeyboard(only: string): void {
+            const at = [];
+            for (const key of only ? [only] : Object.keys(root.stowed)) {
+                const i = root.keys.indexOf(key);
+                const card = i < 0 ? null : cards.itemAt(i);
+                if (!card) continue;
+                // not presence: the overlay fades out over an app that is already back, keyboard and all
+                const alpha = root.homing ? (i === root.homeSlot ? root.homeAlpha : 1 - root.homeProgress)
+                    : (lift.to > 1 ? root.presence : 1) * (1 - Math.min(1, -card.lift / (card.height * 0.9)));
+                at.push(card.factor.toFixed(4), card.x.toFixed(1), (root.areaTop + card.y + card.lift).toFixed(1), alpha.toFixed(3));
+            }
+            const call = at.length ? `hl.plugin.hpnav.kbd(${root.areaTop}, ${at.join(", ")})` : "";
+            if (!call || call === root.keyboardSent) return;
+            root.keyboardSent = call;
+            Hyprland.dispatch(`function() ${call} end`);
+        }
+        function freeKeyboard(): void {
+            Hyprland.dispatch("function() hl.plugin.hpnav.kbdclear() end");
+        }
+        // Recents is over: `key` is the app now in front, "" for the home screen
+        function settleKeyboard(key: string): void {
+            const drawn = root.carrying;
+            root.carrying = false;
+            if (key && root.stowed[key]) {
+                if (OnScreenKeyboard.visible) root.freeKeyboard();
+                else {
+                    // its picture stays until the real keyboard is up, and no other one
+                    root.driveKeyboard(key);
+                    OnScreenKeyboard.show();
+                    keyboardGone.restart();
+                }
+            } else if (OnScreenKeyboard.visible && drawn) {
+                OnScreenKeyboard.hide();
+                // hidden first: freed while still there, it would flash at its own place
+                keyboardGone.restart();
+            } else root.freeKeyboard();
+        }
+        // thrown away or closed: it has no keyboard to come back to
+        function forgetKeyboard(key: string): void {
+            if (!root.stowed[key]) return;
+            delete root.stowed[key];
+            if (key === root.activeKey && OnScreenKeyboard.visible) OnScreenKeyboard.hide();
+        }
+        Connections {
+            target: OnScreenKeyboard
+            function onVisibleChanged() {
+                if (OnScreenKeyboard.visible && !root.carrying && keyboardGone.running) { keyboardGone.stop(); root.freeKeyboard(); }
+            }
+        }
+        Timer { id: keyboardGone; interval: 400; onTriggered: root.freeKeyboard() }
+        FrameAnimation {
+            running: root.carrying && root.shown
+            onTriggered: root.driveKeyboard("")
+        }
+
         // ── Following the finger ──
         property real liftBase: 0
         // the task of a card that was caught on its way home
@@ -238,6 +311,7 @@ Variants {
                 root.handed = false;
                 root.bare = false;
                 root.liveSlot = root.slotOf(root.activeKey);
+                root.noteKeyboard(root.fromApp ? root.activeKey : "");
                 // along the edge the order stands, so the next swipe goes further back
                 if (!NavGesture.sideways) Tasks.use(root.activeDesktop);
                 const slot = root.slotOf(root.activeKey);
@@ -286,6 +360,7 @@ Variants {
         readonly property int switchTime: 230
         property real leftAt: 0
         function done(): void {
+            if (root.carrying) root.settleKeyboard(!root.homing && lift.to === 0 ? root.keys[Math.round(position.to)] || "" : "");
             root.mode = "idle";
             root.shown = false;
             root.homing = false;
@@ -367,6 +442,7 @@ Variants {
                     const fromHome = slot >= root.keys.length;
                     root.fromApp = false;
                     root.mode = "open";
+                    root.noteKeyboard(fromHome ? "" : root.activeKey);
                     if (!root.shown) {
                         lift.jump(fromHome ? 1 : 0);
                         position.jump(Math.min(slot, Math.max(0, root.keys.length - 1)));
@@ -436,6 +512,8 @@ Variants {
         function open(card: var, window: var): void {
             root.handed = true;
             if (!card || !window) return;
+            // up at once, so the app is laid out for it while the card flies, not after
+            if (root.stowed[card.task] && !OnScreenKeyboard.visible) OnScreenKeyboard.show();
             Tasks.show(card.task, root.activeDesktop, window);
             root.leave(0, root.slotOf(card.task), 0, 0);
             NavGesture.recentsOpen = false;
@@ -462,9 +540,12 @@ Variants {
         }
         function close(card: var): void {
             card.closing = true;
+            root.forgetKeyboard(card.task);
             Tasks.close(card.windows.map(w => w.address));
         }
         onKeysChanged: {
+            // closed some other way; an empty list is only a list not read yet
+            if (root.keys.length) Object.keys(root.stowed).filter(k => root.keys.indexOf(k) < 0).forEach(root.forgetKeyboard);
             if (root.mode !== "open") return;
             position.glideTo(Math.max(0, Math.min(root.keys.length - 1, Math.round(position.to))));
             // the last card thrown away: nothing left to show
@@ -539,8 +620,9 @@ Variants {
                             : root.screenW / 2 + (slot - position.value) * root.spacing - width / 2 - root.slide * root.screenW
                         y: flying ? homeY.value - height / 2 : root.centerY - height / 2
                         visible: distance < 2 && !!modelData
-                        // pictures of the cards in sight and of the next one, moving only in sight
-                        wanted: root.visible && distance < 2.5
+                        // pictures of the cards in sight and of the next one, moving only in sight;
+                        // kept while Recents is away: a parked window does not always give a new one
+                        wanted: distance < 2.5
                         readonly property bool isLive: root.live && index === root.liveSlot
                         live: root.visible && distance < 1.5 && !isLive
                         titleOpacity: root.homing ? 0 : Math.max(0, Math.min(1, (root.shownLift - 0.6) / 0.4)) * (1 - Math.min(1, Math.max(0, root.shownLift - 1.2) * 3))

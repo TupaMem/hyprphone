@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 /**
  * AppSearch.qml
@@ -44,6 +45,39 @@ Singleton {
 
     readonly property int _entryCount: DesktopEntries.applications.values.length
 
+    // Qt reads the icon theme once: an app installed while the shell runs has
+    // no icon by name until a restart. Its file is found here instead.
+    property var lateIcons: ({})
+    on_EntryCountChanged: rescan.restart()
+
+    function resolve(name) {
+        const late = root.lateIcons;
+        if (!name || name.startsWith("/") || !late[name] || Quickshell.iconPath(name, true) !== "") return name;
+        return late[name];
+    }
+
+    Timer {
+        id: rescan
+        interval: 2000   // a package writes its entry and its icons one after another
+        onTriggered: finder.running = true
+    }
+    Process {
+        id: finder
+        command: ["sh", "-c", "find \"$HOME/.local/share/icons/hicolor\" /usr/share/icons/hicolor /usr/share/pixmaps -path '*symbolic*' -prune -o \\( -name '*.svg' -o -name '*.png' \\) -print 2>/dev/null"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const found = {}, size = {};
+                for (const path of text.split("\n")) {
+                    if (!path) continue;
+                    const name = path.slice(path.lastIndexOf("/") + 1, -4);
+                    const s = path.endsWith(".svg") ? 100000 : Number((path.match(/\/(\d+)x\d+\//) || [0, 1])[1]);
+                    if (s > (size[name] || 0)) { size[name] = s; found[name] = path; }
+                }
+                root.lateIcons = found;
+            }
+        }
+    }
+
     function guessIcon(clientClass, initialClass, title) {
         let dummy = root._entryCount; 
         
@@ -70,7 +104,7 @@ Singleton {
                       DesktopEntries.byId(lowClass) ||
                       DesktopEntries.byId(lowInitial);
         
-        if (entry && entry.icon) return entry.icon;
+        if (entry && entry.icon) return root.resolve(entry.icon);
 
         // 3. Manual Substitutions (Now lightning fast with single lookup)
         if (substitutions[lowClass]) return substitutions[lowClass];
@@ -104,7 +138,7 @@ Singleton {
 
         // 7. Last resort: Heuristic lookup (Expensive but thorough)
         const entryAlt = DesktopEntries.heuristicLookup(clientClass || initialClass || title || "");
-        if (entryAlt && entryAlt.icon) return entryAlt.icon;
+        if (entryAlt && entryAlt.icon) return root.resolve(entryAlt.icon);
 
         return "application-x-executable";
     }

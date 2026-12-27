@@ -25,7 +25,7 @@ RippleButton {
     
     // Icon Source logic
     readonly property bool isPlugin: Boolean(app && app.isPlugin)
-    readonly property string iconSource: isPlugin ? "" : Quickshell.iconPath(app ? app.icon : "application-x-executable", "image-missing")
+    readonly property string iconSource: isPlugin ? "" : Quickshell.iconPath(AppSearch.resolve(app ? app.icon : "application-x-executable"), "image-missing")
 
     width: (phoneLayout ? 100 : 90) * Appearance.effectiveScale
     height: (phoneLayout ? 96 : 110) * Appearance.effectiveScale
@@ -75,7 +75,7 @@ RippleButton {
                 
                 IconImage {
                     id: iconImg
-                    source: app ? Quickshell.iconPath(app.icon || "application-x-executable", "image-missing") : ""
+                    source: app ? Quickshell.iconPath(AppSearch.resolve(app.icon || "application-x-executable"), "image-missing") : ""
                     visible: app && !app.isPlugin && !app.emoji
                     width: root.iconGlyph
                     height: root.iconGlyph

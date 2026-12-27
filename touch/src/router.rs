@@ -19,9 +19,9 @@ pub const HOLD_BACK: f64 = 0.3;
 /// Sideways along the bottom edge counts only from this close to it (24 px): a slider or a
 /// row of tabs just above stays the app's.
 const SIDE_EDGE: f64 = 0.05;
-/// The bottom zone while the on-screen keyboard is up (19 px), so its lowest row types
-/// without delay.
-const KEYBOARD_EDGE: f64 = 0.04;
+/// The bottom zone while the on-screen keyboard is up: the empty strip hyprphone-kbd leaves
+/// under its keys (32 px), so its lowest row types without delay.
+const KEYBOARD_EDGE: f64 = 32.0 / 480.0;
 
 /// What is on the screen when a finger lands.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -523,7 +523,7 @@ mod tests {
     #[test]
     fn the_keyboards_lowest_row_types_without_delay() {
         let mut h = Hand::new(Scene { keyboard: true, ..APP });
-        h.down(0, 700.0, 3080.0);
+        h.down(0, 700.0, 3060.0);
         assert_eq!(h.r.touches.len(), 1);
     }
 
