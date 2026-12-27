@@ -464,7 +464,7 @@ property JsonObject background: JsonObject {
                 property int hoverRegionHeight: 5
                 property bool pinnedOnStartup: false
                 property bool monochromeIcons: false
-                property list<string> pinnedApps: ["kitty", "org.kde.dolphin"]
+                property list<string> pinnedApps: ["kitty", "org.gnome.Nautilus"]
                 // hyprphone: false = nothing was ever pinned or moved by hand, and the dock
                 // shows what a phone has there out of the installed apps
                 property bool pinsChosen: false
