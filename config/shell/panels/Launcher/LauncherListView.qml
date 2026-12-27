@@ -64,7 +64,7 @@ RippleButton {
                 
                 IconImage {
                     id: iconImg
-                    source: (result && !result.isPlugin) ? Quickshell.iconPath(result.icon || "application-x-executable", "image-missing") : ""
+                    source: (result && !result.isPlugin) ? Quickshell.iconPath(AppSearch.resolve(result.icon || "application-x-executable"), "image-missing") : ""
                     visible: result && !result.isPlugin && result.emoji === ""
                     width: (root.noShape ? 24 : 18) * Appearance.effectiveScale
                     height: (root.noShape ? 24 : 18) * Appearance.effectiveScale
