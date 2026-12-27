@@ -28,11 +28,15 @@ Item {
             shown = asked;
             filter = "";
             search.text = "";
-            list.positionViewAtIndex(Math.max(0, asked.options.findIndex(o => o.value === asked.value)), ListView.Center);
+            Qt.callLater(root.showChosen);
         }
         rise.glideTo(asked ? 1000 : 0);
     }
     visible: asked !== null || rise.value > 1
+    function showChosen(): void {
+const at = Math.max(0, options.findIndex(o => o.value === shown?.value)) * list.line;
+        list.contentY = Math.max(0, Math.min(at - (list.height - list.line) / 2, options.length * list.line - list.height));
+    }
 
     // how far up the sheet is, in thousandths
     Spring { id: rise; response: 0.32; give: 0; onArrived: if (!root.asked) root.shown = null }
@@ -80,11 +84,14 @@ Item {
             }
             ListView {
                 id: list
+                readonly property real line: 56 * root.s
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 // the room for all of them, whatever the filter leaves
-                Layout.preferredHeight: (root.shown?.options.length ?? 0) * 56 * root.s
+                Layout.preferredHeight: (root.shown?.options.length ?? 0) * line
                 clip: true
+                // the first time it gets its height after it was asked for
+                onHeightChanged: if (rise.running) root.showChosen()
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: StyledScrollBar {}
                 model: root.options
@@ -93,7 +100,7 @@ Item {
                     required property var modelData
                     readonly property bool current: root.shown !== null && modelData.value === root.shown.value
                     width: list.width
-                    implicitHeight: 56 * root.s
+                    implicitHeight: list.line
                     buttonRadius: 0
                     focusPolicy: Qt.NoFocus
                     colBackground: "transparent"

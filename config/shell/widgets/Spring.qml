@@ -67,7 +67,7 @@ FrameAnimation {
         // a flick too fast to stop in time makes it arrive sooner, not hit a wall
         const w = 2 * Math.PI / root.response, distance = Math.abs(root.offset);
         const towards = root.offset * root.velocity < 0 ? Math.abs(root.velocity) : 0;
-        root.pace = 2 * Math.PI / Math.max(w, Math.min(3 * w, towards / (distance + 2.7 * root.give)));
+        root.pace = 2 * Math.PI / Math.max(w, Math.min(3 * w, towards / Math.max(1e-6, distance + 2.7 * root.give)));
         root.running = true;
     }
     function jump(target: real): void {
