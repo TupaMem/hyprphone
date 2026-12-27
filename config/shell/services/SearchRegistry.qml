@@ -30,7 +30,7 @@ Item {
         for (const word of [s.canonical, ...s.aliases, ...s.contentStrings])
             for (const said of [word, I18nService.tr(word)]) root.tokenize(said).forEach(t => tokens.add(t));
         return {
-            pageIndex: s.pageIndex, canonical: s.canonical, aliases: s.aliases.concat(Rules.wordsFor(s.canonical)), tokens: Array.from(tokens),
+            pageIndex: s.pageIndex, canonical: s.canonical, aliases: s.aliases.concat(s.aliases.map(a => I18nService.tr(a)), Rules.wordsFor(s.canonical)), tokens: Array.from(tokens),
             translatedTitle: I18nService.tr(s.title), translatedCanonical: I18nService.tr(s.canonical)
         };
     })
@@ -162,6 +162,8 @@ Item {
             const names = [Rules.plain(section.canonical), Rules.plain(section.translatedCanonical)]
             if (names.includes(query)) score += 10000
             else if (names.some(n => n.includes(query))) score += 5000
+            // the page of that name before others that mention it
+            if (Rules.plain(section.translatedTitle) === query) score += 2000
             
             // Priority 2: Alias match
             section.aliases.forEach(a => {

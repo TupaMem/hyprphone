@@ -1157,7 +1157,7 @@
     "Run a scan to check system components.": "Проверьте компоненты системы.",
     "All critical components installed · %1/%2 total": "Всё обязательное установлено · всего %1 из %2",
     "Scan now": "Проверить",
-    "Install missing (%1)": "Установить недостающее (%1)",
+    "Install missing (%1)": "Установить все (%1)",
     "%1/%2": "%1/%2",
     "Scanning dependencies…": "Проверка компонентов…",
     "No dependency data yet. Press Scan now.": "Данных ещё нет. Нажмите «Проверить».",

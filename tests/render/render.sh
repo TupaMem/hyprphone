@@ -124,6 +124,9 @@ s = s.replace(anchor, '''    IpcHandler {
         function aboutView(v: string): void { GlobalStates.settingsAboutView = v }
         function state(name: string, value: string): void { GlobalStates[name] = JSON.parse(value) }
         function search(query: string): void { LauncherSearch.query = query }
+        function alarm(time: string, label: string): void { AlarmService.addAlarm({ time: time, label: label, days: [0, 1, 2, 3, 4], enabled: true }) }
+        function ring(): void { AlarmService.ring(AlarmService.alarms[0]) }
+        function found(query: string): string { return SearchRegistry.getResultsRanked(query).slice(0, 5).map(r => JSON.stringify(r)).join("\n") }
         // one line for each text that shows: what is wrong with it (cut, wide, out), tab, the text
         function texts(): string {
             const out = [];
