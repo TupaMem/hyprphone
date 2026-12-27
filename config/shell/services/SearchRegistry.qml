@@ -1,235 +1,82 @@
 pragma Singleton
 
-/**
- * ╔════════════ SEARCH INDEX REGISTRY ════════════╗
- * ║                                               ║
- * ║ IMPORTANT: When adding new settings pages or  ║
- * ║ sub-components, you MUST register the .qml    ║
- * ║ file path in the startIndexing() function     ║
- * ║ below to make it searchable.                  ║
- * ║                                               ║
- * ╚═══════════════════════════════════════════════╝
- */
-
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../core"
 import "../core/functions/launcherSearch.js" as Rules
+import "../core/functions/settingsIndex.js" as Index
 import "."
 
+/**
+ * What can be found in Settings: its pages (SettingsPages.list), their sections and their
+ * rows, read from the code of the pages. The window's own search and the launcher ask here.
+ */
 Item {
     id: root
 
+    // The title, in English, that the page in front goes to (SettingPage.seek, SearchHandler)
     property string currentSearch: ""
-    // Read from the pages of Settings, in English; `sections` adds how it is said on the screen
-    property var indexed: []
-    property var _found: []
-    readonly property var sections: root.indexed.map(s => {
-        const tokens = new Set();
-        for (const word of [s.canonical, ...s.aliases, ...s.contentStrings])
-            for (const said of [word, I18nService.tr(word)]) root.tokenize(said).forEach(t => tokens.add(t));
-        return {
-            pageIndex: s.pageIndex, canonical: s.canonical, aliases: s.aliases.concat(s.aliases.map(a => I18nService.tr(a)), Rules.wordsFor(s.canonical)), tokens: Array.from(tokens),
-            translatedTitle: I18nService.tr(s.title), translatedCanonical: I18nService.tr(s.canonical)
-        };
-    })
-    property bool isIndexing: pageFile.currentIndex < pageFile.files.length && pageFile.files.length > 0
-    // Requested jump from the launcher: { pageIndex, query }.
-    // Settings.qml consumes it to switch pages and trigger the SearchHandler highlight.
+    // Asked for from outside the window: { pageIndex, query }; Settings.qml takes it
     property var pendingJump: null
 
-    function startIndexing() {
-        root._found = [];
-        const files = [];
-        SettingsPages.list.forEach((page, i) => page.files.forEach(f => files.push({ file: SettingsPages.dir + f, pageIndex: i })));
-        pageFile.startIndex(files);
-    }
+    // As the code has it, in English; `sections` adds how it is said on the screen
+    property var indexed: []
+    readonly property var sections: SettingsPages.list.map((p, i) => ({
+        pageIndex: i, canonical: p.canonical, section: "", kind: "page", aliases: root.known(p.canonical, []), names: [p.canonical, p.name], words: [p.description ?? ""]
+    })).concat(root.indexed.map(s => ({
+        pageIndex: s.pageIndex, canonical: s.name, section: s.section, kind: s.isSection ? "section" : "row", aliases: root.known(s.name, s.also),
+        names: [s.name, I18nService.tr(s.name)], words: s.words.concat(s.words.map(w => I18nService.tr(w)))
+    })))
+    function known(name: string, also: var): var { return also.concat(also.map(a => I18nService.tr(a)), Rules.wordsFor(name)); }
 
-    Component.onCompleted: startIndexing()
+    readonly property bool isIndexing: pageFile.at < pageFile.files.length
+    Component.onCompleted: pageFile.next()
 
     FileView {
         id: pageFile
-        property var files: []
-        property int currentIndex: 0
+        readonly property var files: [].concat(...SettingsPages.list.map((p, i) => p.files.map(f => ({ file: SettingsPages.dir + f, pageIndex: i }))))
+        property int at: 0
+        property var found: []
 
-        function startIndex(filesArray) {
-            files = filesArray
-            currentIndex = 0
-            loadNext()
+        function next(): void {
+            if (at < files.length) path = Quickshell.shellPath(files[at].file);
+            else root.indexed = found;
         }
-
-        function loadNext() {
-            if (currentIndex >= files.length) return
-            path = Quickshell.shellPath(files[currentIndex].file)
-            reload()
-        }
-
         onLoaded: {
-            const content = text();
-            if (content) {
-                root.indexQmlFile(content, files[currentIndex].pageIndex);
-            }
-            currentIndex++
-            if (currentIndex < files.length) Qt.callLater(() => loadNext());
-            else root.indexed = root._found;
+            const pageIndex = files[at].pageIndex;
+            for (const f of Index.read(text())) found.push(Object.assign({ pageIndex }, f));
+            at++;
+            Qt.callLater(next);
         }
-        
-        onLoadFailed: (error) => {
-            console.error("[SearchRegistry] Failed to load file:", path, "Error:", error);
-            currentIndex++;
-            if (currentIndex < files.length) Qt.callLater(() => loadNext());
-            else root.indexed = root._found;
+        onLoadFailed: error => {
+            console.error("[SearchRegistry]", path, FileViewError.toString(error));
+            at++;
+            Qt.callLater(next);
         }
     }
 
-    function indexQmlFile(qmlText, pageIndex) {
-        if (!qmlText) return
-
-        // 1. First, find all SearchHandlers to identify "Portals"
-        let handlerRegex = /SearchHandler\s*\{[\s\S]*?searchString\s*:\s*["']([^"']+)["'](?:[\s\S]*?aliases\s*:\s*\[([\s\S]*?)\])?/g
-        let handlerMatch
-        let portals = []
-        while ((handlerMatch = handlerRegex.exec(qmlText)) !== null) {
-            let canonical = handlerMatch[1]
-            let aliasStr = handlerMatch[2] || ""
-            let aliases = aliasStr.split(",").map(s => s.replace(/["']/g, "").trim()).filter(s => s !== "")
-            portals.push({ canonical: canonical, aliases: aliases })
-        }
-
-        // 2. If no portals found, use page title as fallback
-        if (portals.length === 0) {
-            portals.push({ canonical: getPageName(pageIndex), aliases: [] })
-        }
-
-        // 3. Find all searchable strings
-        let propRegex = /(?:title|text|buttonText|placeholderText|mainText|label|name|description|hint|headerText)\s*:\s*(?:I18nService\.tr\s*\(\s*|\/\*tr\*\/\s*)?["']([^"']+)["']/g
-        let propMatch
-        let allStrings = []
-        while ((propMatch = propRegex.exec(qmlText)) !== null) {
-            let str = propMatch[1]
-            if (str.length >= 2 && !allStrings.includes(str)) allStrings.push(str)
-        }
-
-        // Register each portal as a searchable section
-        portals.forEach(portal => {
-            registerSection({
-                pageIndex: pageIndex,
-                title: getPageName(pageIndex),
-                canonical: portal.canonical,
-                aliases: portal.aliases,
-                contentStrings: allStrings // Map all strings in file to these portals for now
-            })
-        })
+    function result(s: var): var {
+        const page = SettingsPages.list[s.pageIndex];
+        return {
+            pageIndex: s.pageIndex, title: page.name, icon: page.icon, matchedString: s.kind === "page" ? "" : s.canonical,
+            name: s.kind === "page" ? page.name : I18nService.tr(s.canonical),
+            where: s.kind === "page" ? (page.description ?? "") : page.name + (s.section ? ` · ${I18nService.tr(s.section)}` : "")
+        };
+    }
+    function unique(list: var): var {
+        const seen = new Set();
+        return list.filter(s => {
+            const key = `${s.pageIndex}|${s.kind === "page" ? "" : s.canonical}`;
+            return !seen.has(key) && seen.add(key);
+        });
     }
 
-    function getPageName(index) {
-        return SettingsPages.list[index]?.canonical ?? "Unknown";
+    /** What answers to the words, best first: names, then other words for it, then what it says. */
+    function getResultsRanked(query: string): var {
+        if (query.trim() === "") return [];
+        const find = words => Rules.find(query, root.sections.map(s => ({ names: s.names, words: words(s), s }))).map(r => r.item.s);
+        return root.unique(find(s => s.aliases).concat(find(s => s.words))).map(root.result);
     }
-
-    function registerSection(data) { root._found.push(data); }
-
-    function tokenize(text) {
-        if (!text) return []
-        return Rules.plain(text).split(/[^a-z0-9_\u0400-\u04ff]+/).filter(t => t.length >= 2)
-    }
-
-    function levenshtein(a, b) {
-        if (a.length === 0) return b.length;
-        if (b.length === 0) return a.length;
-        let matrix = [];
-        for (let i = 0; i <= b.length; i++) matrix[i] = [i];
-        for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
-        for (let i = 1; i <= b.length; i++) {
-            for (let j = 1; j <= a.length; j++) {
-                if (b.charAt(i - 1) === a.charAt(j - 1)) matrix[i][j] = matrix[i - 1][j - 1];
-                else matrix[i][j] = Math.min(matrix[i - 1][j - 1] + 1, matrix[i][j - 1] + 1, matrix[i - 1][j] + 1);
-            }
-        }
-        return matrix[b.length][a.length];
-    }
-
-    function getResultsRanked(query) {
-        if (!query || query.trim() === "") return []
-        query = Rules.plain(query)
-        let queryTokens = tokenize(query)
-        
-        let results = []
-        for (let section of sections) {
-            let score = 0
-            
-            // Priority 1: Canonical match
-            const names = [Rules.plain(section.canonical), Rules.plain(section.translatedCanonical)]
-            if (names.includes(query)) score += 10000
-            else if (names.some(n => n.includes(query))) score += 5000
-            // the page of that name before others that mention it
-            if (Rules.plain(section.translatedTitle) === query) score += 2000
-            
-            // Priority 2: Alias match
-            section.aliases.forEach(a => {
-                if (Rules.plain(a) === query) score += 8000
-                else if (Rules.plain(a).includes(query)) score += 4000
-            })
-            
-            // Priority 3: Token match
-            for (let qToken of queryTokens) {
-                for (let sToken of section.tokens) {
-                    if (sToken === qToken) score += 1000
-                    else if (sToken.includes(qToken)) score += 200
-                }
-            }
-            
-            if (score > 0) {
-                results.push({
-                    pageIndex: section.pageIndex,
-                    title: section.translatedTitle,
-                    matchedString: section.canonical, // Always return the canonical portal name
-                    score: score
-                })
-            }
-        }
-        
-        results.sort((a, b) => b.score - a.score)
-        
-        // --- STRICT DEDUPLICATION ---
-        let uniqueResults = []
-        let seenTargets = new Set()
-        
-        for (let res of results) {
-            // deduplicate by page + canonical target
-            let key = res.pageIndex + "|" + res.matchedString.toLowerCase()
-            if (!seenTargets.has(key)) {
-                uniqueResults.push(res)
-                seenTargets.add(key)
-            }
-        }
-        
-        return uniqueResults
-    }
-
-    function getBestResult(query) {
-        let results = getResultsRanked(query)
-        return results.length > 0 ? results[0] : null
-    }
-
-    function getAllResults() {
-        let uniqueResults = []
-        let seenTargets = new Set()
-        for (let section of sections) {
-            let key = section.pageIndex + "|" + section.canonical.toLowerCase()
-            if (!seenTargets.has(key)) {
-                uniqueResults.push({
-                    pageIndex: section.pageIndex,
-                    title: section.translatedTitle,
-                    matchedString: section.canonical
-                })
-                seenTargets.add(key)
-            }
-        }
-        uniqueResults.sort((a, b) => {
-            if (a.pageIndex !== b.pageIndex) return a.pageIndex - b.pageIndex
-            return a.title.localeCompare(b.title)
-        })
-        return uniqueResults
-    }
+    function getAllResults(): var { return root.unique(root.sections).map(root.result); }
 }

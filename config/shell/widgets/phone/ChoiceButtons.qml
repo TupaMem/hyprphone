@@ -4,8 +4,11 @@ import QtQuick.Layouts
 import "../../core"
 import ".."
 
-/** A few values as one row of equal buttons. choices: [{ value, text }] */
-RowLayout {
+/**
+ * A few values as equal buttons, in one row, or in two when the words need it.
+ * choices: [{ value, text }] or, for a sign in place of the word, [{ value, symbol }]
+ */
+GridLayout {
     id: root
 
     property var choices: []
@@ -13,9 +16,16 @@ RowLayout {
     signal chosen(var value)
 
     readonly property real s: Appearance.effectiveScale
-    spacing: 4 * s
-    // equal unless a long word needs more room than its share
-    uniformCellSizes: Math.max(0, ...Array.from(children, c => c.implicitWidth)) * choices.length + spacing * (choices.length - 1) <= width
+    // the widest word, and how many of that width fit beside each other
+    readonly property real widest: Math.max(0, ...Array.from(children, c => c.implicitWidth ?? 0))
+    readonly property int fit: Math.max(1, Math.floor((width + columnSpacing) / (widest + columnSpacing)))
+    readonly property int count: choices.length
+    // words of very different length: all in one row, each as wide as it needs
+    readonly property bool uneven: fit < count && implicitWidth <= width
+    columns: fit >= count || uneven || width <= 0 ? Math.max(1, count) : Math.max(1, Math.min(fit, Math.ceil(count / 2)))
+    uniformCellWidths: !uneven
+    columnSpacing: 4 * s
+    rowSpacing: 4 * s
 
     Repeater {
         model: root.choices
@@ -24,7 +34,7 @@ RowLayout {
             required property var modelData
             readonly property bool current: modelData.value === root.value
             Layout.fillWidth: true
-            implicitHeight: 44 * root.s
+            implicitHeight: 48 * root.s
             buttonRadius: current ? height / 2 : 12 * root.s
             focusPolicy: Qt.NoFocus
             colBackground: current ? Appearance.colors.colPrimary : Appearance.m3colors.m3surfaceContainerLow
@@ -32,13 +42,21 @@ RowLayout {
             leftPadding: 8 * root.s
             rightPadding: 8 * root.s
             contentItem: Item {
-                implicitWidth: label.implicitWidth
+                implicitWidth: choice.modelData.symbol ? sign.implicitWidth : label.implicitWidth
+                MaterialSymbol {
+                    id: sign
+                    anchors.centerIn: parent
+                    visible: !!choice.modelData.symbol
+                    text: choice.modelData.symbol ?? ""
+                    iconSize: 24 * root.s
+                    color: choice.current ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
+                }
                 StyledText {
                     id: label
                     anchors.centerIn: parent
                     width: Math.min(implicitWidth, parent.width)
                     elide: Text.ElideRight
-                    text: choice.modelData.text
+                    text: choice.modelData.text ?? ""
                     font.pixelSize: Appearance.font.pixelSize.small
                     color: choice.current ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
                 }

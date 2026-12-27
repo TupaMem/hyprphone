@@ -238,7 +238,7 @@ Singleton {
                     name: whole ? page.name : I18nService.tr(name), subtitle: whole ? I18nService.tr("Settings") : `${I18nService.tr("Settings")} · ${page.name}`,
                     id: "settings-" + key, icon: page.icon, isPlugin: true, emoji: "",
                     execute: () => {
-                        SearchRegistry.pendingJump = { pageIndex: SettingsPages.indexOf(page.id), query: name };
+                        SearchRegistry.pendingJump = { pageIndex: SettingsPages.indexOf(page.id), query: whole ? "" : name };
                         root.showSettings();
                         root.closeAll();
                     }
@@ -246,7 +246,7 @@ Singleton {
             });
         };
         for (const page of SettingsPages.list) if (page.visible !== false) add(page, page.canonical, []);
-        for (const s of SearchRegistry.sections) add(SettingsPages.list[s.pageIndex], s.canonical, s.aliases);
+        for (const s of SearchRegistry.sections) if (s.kind !== "page") add(SettingsPages.list[s.pageIndex], s.canonical, s.aliases);
         return items;
     }
     // Settings may be open on a desktop of its own, or put away
@@ -1352,8 +1352,8 @@ Singleton {
                 const allSettings = SearchRegistry.getAllResults();
                 for (const res of allSettings) {
                     results.push({
-                        name: res.title + " · " + I18nService.tr(res.matchedString),
-                        subtitle: I18nService.tr(res.matchedString),
+                        name: res.name,
+                        subtitle: res.where,
                         id: "settings-all-" + res.pageIndex + "-" + res.matchedString,
                         icon: "settings",
                         isPlugin: true,
@@ -1369,8 +1369,8 @@ Singleton {
                 const settingsResults = SearchRegistry.getResultsRanked(settingsQuery);
                 for (const res of settingsResults) {
                     results.push({
-                        name: res.title,
-                        subtitle: I18nService.tr(res.matchedString),
+                        name: res.name,
+                        subtitle: res.where,
                         id: "settings-" + res.pageIndex + "-" + res.matchedString,
                         icon: "settings",
                         isPlugin: true,

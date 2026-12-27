@@ -20,8 +20,8 @@
 #   sudo tests/render/render.sh ipc hpdebug state dashboardTab '"alarm"'    # any property of GlobalStates
 #   sudo tests/render/render.sh run CMD...     # e.g. run notify-send Hello, run player.py
 #
-# Scenes: home, settings (category list), settingsN (page N, 0-9), monitorN,
-# about-main / about-update / about-dependency / about-credits,
+# Scenes: home, settings (the list), settings-ID (a page of services/SettingsPages.qml, with
+# @N scrolled down by N px: settings-display@400), monitorN, about-main / about-update / about-dependency / about-credits,
 # wallpaper, and any IPC target with open/close (dashboard, session,
 # launcher, quicksettings, notifications, overview).
 # UI_LANG=ru_RU starts the shell in that language.
@@ -113,13 +113,17 @@ def patch(name, old, new):
     p = f"{sys.argv[1]}/{name}"; s = open(p).read()
     assert old in s, name
     open(p, "w").write(s.replace(old, new, 1))
-patch("core/GlobalStates.qml", "    property string dashboardTab", "    property var previewTexts: []\n    property string dashboardTab")
+patch("core/GlobalStates.qml", "    property string dashboardTab", "    property var previewTexts: []\n    property real previewScroll: 0\n    property string previewSearch: \"\"\n    property string dashboardTab")
 patch("widgets/StyledText.qml", "    id: root\n", "    id: root\n    Component.onCompleted: GlobalStates.previewTexts.push(root)\n")
+patch("widgets/phone/SettingPage.qml", "    id: root\n", "    id: root\n    Connections { target: GlobalStates; enabled: root.enabled; function onPreviewScrollChanged() { root.contentY = Math.min(GlobalStates.previewScroll, Math.max(0, root.contentHeight - root.height)) } }\n")
+patch("panels/Settings/Settings.qml", "                        id: search\n", "                        id: search\n                        Connections { target: GlobalStates; function onPreviewSearchChanged() { search.text = GlobalStates.previewSearch } }\n")
 p = f"{sys.argv[1]}/shell.qml"; s = open(p).read()
 anchor = '    IpcHandler {\n        target: "settings"'
 s = s.replace(anchor, '''    IpcHandler {
         target: "hpdebug"
-        function settingsPage(i: int): void { GlobalStates.settingsPageIndex = (i + 1) % 10; GlobalStates.settingsPageIndex = i }
+        function settingsPage(id: string, down: int): void { GlobalStates.previewScroll = 0; SearchRegistry.pendingJump = { pageIndex: SettingsPages.indexOf(id), query: "" }; Qt.callLater(() => GlobalStates.previewScroll = down) }
+        function settingsFind(id: string, name: string): void { SearchRegistry.pendingJump = { pageIndex: SettingsPages.indexOf(id), query: name } }
+        function settingsSearch(text: string): void { GlobalStates.previewSearch = text }
         function monitorPage(i: int): void { GlobalStates.systemMonitorIndex = i }
         function aboutView(v: string): void { GlobalStates.settingsAboutView = v }
         function state(name: string, value: string): void { GlobalStates[name] = JSON.parse(value) }
@@ -180,9 +184,9 @@ shot() {
         case "$sc" in
             home) ;;
             settings) ipc settings open_direct ;;
-            settings[0-9]) ipc settings open_direct; ipc hpdebug settingsPage "${sc#settings}" ;;
+            settings-*) ipc settings open_direct; local at="${sc#settings-}"; ipc hpdebug settingsPage "${at%@*}" "$( [ "$at" = "${at#*@}" ] && echo 0 || echo "${at#*@}")" ;;
             monitor[0-9]) ipc systemmonitor open_direct; ipc hpdebug monitorPage "${sc#monitor}" ;;
-            about-*) ipc settings open_direct; ipc hpdebug settingsPage 8; sleep 1; ipc hpdebug aboutView "${sc#about-}" ;;
+            about-*) ipc settings open_direct; ipc hpdebug settingsPage about 0; sleep 1; ipc hpdebug aboutView "${sc#about-}" ;;
             wallpaper) ipc wallpaper toggle ;;
             *) ipc "$sc" open ;;
         esac

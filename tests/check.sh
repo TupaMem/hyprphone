@@ -63,15 +63,13 @@ echo "ok:   phone patches wired"
 sh "$REPO/tests/ctl.sh" || fail=1
 sh "$REPO/tests/settings_pages.sh" || fail=1
 sh "$REPO/tests/app_info.sh" || fail=1
-if command -v node >/dev/null 2>&1; then node "$REPO/tests/quick_toggles.js" && node "$REPO/tests/launcher_search.js" && node "$REPO/tests/i18n.js" || fail=1; fi
+if command -v node >/dev/null 2>&1; then node "$REPO/tests/quick_toggles.js" && node "$REPO/tests/launcher_search.js" && node "$REPO/tests/settings_index.js" && node "$REPO/tests/i18n.js" || fail=1; fi
 python3 "$REPO/tests/i18n.py" || fail=1
 # systemctl suspend makes NetworkManager drop Wi-Fi, DPMS hung this panel
 ! grep -vE '^ *#' "$REPO/config/shell/scripts/hyprphone-ctl.sh" | grep -qiE 'systemctl|dpms'
 
 # Phone window layouts: full-screen single-pane windows instead of desktop sidebars.
-grep -q 'PhoneNavList 1.0 PhoneNavList.qml' "$REPO/config/shell/widgets/qmldir"
-grep -q 'PhoneNavList {' "$REPO/config/shell/panels/Settings/Settings.qml"
-grep -q 'phonePageOpen' "$REPO/config/shell/panels/Settings/Settings.qml"
+grep -q 'Keys.onEscapePressed: root.back()' "$REPO/config/shell/panels/Settings/Settings.qml"
 grep -q 'phoneTabs' "$REPO/config/shell/panels/SystemMonitor/SystemMonitorPanel.qml"
 grep -q 'TopSheet {' "$REPO/config/shell/panels/Dashboard/DashboardPanel.qml"
 grep -q 'TopSheet {' "$REPO/config/shell/panels/WallpaperSelector/WallpaperSelector.qml"
@@ -193,7 +191,7 @@ if command -v qmlformat >/dev/null 2>&1; then
              panels/Launcher/Launcher.qml panels/Launcher/LauncherContent.qml \
              panels/QuickSettings/QuickSettingsPanel.qml \
              shell.qml \
-             widgets/PhoneNavList.qml panels/Settings/Settings.qml \
+             panels/Settings/Settings.qml \
              panels/SystemMonitor/SystemMonitorPanel.qml \
              panels/SystemMonitor/pages/OverviewPage.qml panels/SystemMonitor/pages/ProcessesPage.qml \
              panels/Dashboard/DashboardContent.qml panels/Dashboard/DashCalendar.qml \

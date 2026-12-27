@@ -33,18 +33,15 @@ ColumnLayout {
         }
     }
 
-    // Embed the Wallpaper & Style Settings component
+    // The two wallpapers, as in Settings
     Rectangle {
         Layout.fillWidth: true
         Layout.fillHeight: true
         color: "transparent"
         clip: true
 
-        WallpaperStyleSettings {
-            id: wsSettings
-            anchors.fill: parent
-            anchors.leftMargin: 24 * Appearance.effectiveScale
-            isOnboarding: true
+        WallpaperPreviews {
+            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
         }
     }
 }

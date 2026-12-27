@@ -1,8 +1,3 @@
+DiskSection 1.0 DiskSection.qml
+GameModeSection 1.0 GameModeSection.qml
 SystemSettings 1.0 SystemSettings.qml
-SysDateTime 1.0 SysDateTime.qml
-SysLanguage 1.0 SysLanguage.qml
-SysScreenshot 1.0 SysScreenshot.qml
-SysPerformance 1.0 SysPerformance.qml
-SysGameMode 1.0 SysGameMode.qml
-SysDisk 1.0 SysDisk.qml
-SysSystemInterface 1.0 SysSystemInterface.qml

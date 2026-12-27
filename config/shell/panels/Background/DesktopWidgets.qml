@@ -380,7 +380,7 @@ Variants {
                 }
 
                 onRequestContextMenu: (reqX, reqY) => {
-                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.clock, /*tr*/ "Clock", "Clock Style");
+                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.clock, /*tr*/ "Clock", "Clock");
                 }
 
                 // Read config directly — avoid circular dep (nandoClockItem.visible depends on clockWrapper.visible)
@@ -494,7 +494,7 @@ Variants {
                 }
 
                 onRequestContextMenu: (reqX, reqY) => {
-                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.systemMonitor, /*tr*/ "System Monitor", "System Monitor");
+                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.systemMonitor, /*tr*/ "System Monitor", "Resources");
                 }
 
                  DesktopSystemMonitorWidget {
@@ -560,7 +560,7 @@ Variants {
                 }
 
                 onRequestContextMenu: (reqX, reqY) => {
-                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.currencyWidget, /*tr*/ "Currency", "Currency");
+                    desktopContextMenu.openAt(reqX, reqY, Config.options.appearance.currencyWidget, /*tr*/ "Currency", "Currency Tracker");
                 }
 
                 DesktopCurrencyWidget {

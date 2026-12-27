@@ -1,84 +1,52 @@
 import "../../../../core"
 import "../../../../services"
 import "../../../../widgets"
-import "."
-import "../WallpaperStyle"
+import "../../../../widgets/phone"
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
-import Qt5Compat.GraphicalEffects
-import Quickshell
-import Quickshell.Io
 
-Flickable {
+SettingPage {
     id: root
-    anchors.fill: parent
-    contentHeight: mainCol.implicitHeight + (48 * Appearance.effectiveScale)
-    clip: true
-    
-    property bool isOnboarding: false
-    
-    ScrollBar.vertical: StyledScrollBar {}
+    title: I18nService.tr("Widgets")
+    readonly property var looks: Config.options.appearance
 
-    ColumnLayout {
-        id: mainCol
-        width: parent.width - (24 * Appearance.effectiveScale)
-        spacing: 24 * Appearance.effectiveScale
-
-        // ── Header Section ──
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 4 * Appearance.effectiveScale
-            visible: !root.isOnboarding
-
-            StyledText {
-                text: I18nService.tr("Widgets")
-                font.pixelSize: Appearance.font.pixelSize.huge
-                font.family: Appearance.font.family.title
-                font.weight: Font.DemiBold
-                color: Appearance.colors.colOnLayer1
-            }
-
-            StyledText {
-                text: I18nService.tr("Manage your desktop widgets.")
-                font.pixelSize: Appearance.font.pixelSize.normal
-                color: Appearance.colors.colSubtext
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
+    // a widget is moved by hand on the desktop; -1 puts it back to its usual place
+    component WidgetRow: SwitchRow {
+        id: row
+        property var config
+        on: config.showOnDesktop
+        onFlip: config.showOnDesktop = !on
+        PhoneRoundButton {
+            visible: row.on && (row.config.desktopX !== -1 || row.config.desktopY !== -1)
+            symbol: "restart_alt"
+            filled: false
+            onClicked: {
+                row.config.desktopX = -1;
+                row.config.desktopY = -1;
+                SnackbarService.show(I18nService.tr("Back in its usual place"));
             }
         }
-
-        SearchHandler {
-            searchString: "Desktop Clock"
-            aliases: ["Clock"]
-        }
-
-        // ── Desktop Clock Settings ──
-        WsClock { 
-            Layout.fillWidth: true
-            visible: !root.isOnboarding
-            isDedicatedContext: true
-            dedicatedIsLock: false
-        }
-
-        // ── At a Glance Settings ──
-        WsAtAGlance { Layout.fillWidth: true; visible: !root.isOnboarding }
-
-        // ── Desktop Minimalist Widgets (2-Column Grid) ──
-        GridLayout {
-            columns: 2
-            columnSpacing: 12 * Appearance.effectiveScale
-            rowSpacing: 12 * Appearance.effectiveScale
-            Layout.fillWidth: true
-            visible: !root.isOnboarding
-
-            WsDesktopMedia { Layout.fillWidth: true }
-            WsSystemMonitor { Layout.fillWidth: true }
-            WsWeather { Layout.fillWidth: true }
-            WsCurrency { Layout.fillWidth: true }
-            WsGithub { Layout.fillWidth: true }
-        }
-
-        Item { Layout.fillHeight: true; Layout.preferredHeight: 32 * Appearance.effectiveScale }
     }
+
+    ClockSection {}
+    GlanceSection {}
+
+    SettingSection {
+        symbol: "widgets"
+        title: I18nService.tr("More widgets")
+
+        WidgetRow { symbol: "play_circle"; title: I18nService.tr("Media Player"); config: root.looks.mediaWidget }
+        WidgetRow { symbol: "monitoring"; title: I18nService.tr("Resources"); also: ["System Monitor"]; config: root.looks.systemMonitor }
+        WidgetRow {
+            symbol: "partly_cloudy_day"
+            title: I18nService.tr("Weather")
+            note: enabled ? "" : I18nService.tr("Enable Weather Service first")
+            enabled: Config.options.weather.enable
+            config: root.looks.weatherWidget
+        }
+        WidgetRow { symbol: "payments"; title: I18nService.tr("Currency Tracker"); also: ["Rates", "Money"]; config: root.looks.currencyWidget }
+        WidgetRow { symbol: "hub"; title: I18nService.tr("GitHub"); config: root.looks.githubWidget }
+    }
+
+    VisualizerSection {}
 }

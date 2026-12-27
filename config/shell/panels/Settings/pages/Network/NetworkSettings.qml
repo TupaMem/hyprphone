@@ -1,6 +1,7 @@
 import "../../../../core"
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import "../../../../core/functions" as Functions
 import "."
 import QtQuick
@@ -12,10 +13,17 @@ import Quickshell
  * Functional Network Settings page.
  * Provides WiFi scanning, listing, and connection management.
  */
-Item {
+SettingPage {
     id: root
+    title: currentView === "saved" ? I18nService.tr("Saved Networks") : I18nService.tr("Network & Internet")
+    function back(): bool {
+        if (currentView === "main") return false;
+        currentView = "main";
+        return true;
+    }
 
-    property string currentView: "main" // "main" or "saved"
+
+    property string currentView: "main" // or "saved"
 
     // Details card lives at window level; selection is kept in GlobalStates.
     function openDetails(ap) {
@@ -58,7 +66,7 @@ Item {
 
     // Reset scroll when changing views
     onCurrentViewChanged: {
-        mainFlicking.contentY = 0
+        contentY = 0
         if (currentView !== "main") GlobalStates.closeNetworkDetails()
     }
 
@@ -80,95 +88,6 @@ Item {
         }
     }
 
-    ColumnLayout {
-        anchors.fill: parent
-        anchors.margins: 0
-        spacing: 24 * Appearance.effectiveScale
-
-        // ── Header ──
-            ColumnLayout {
-                spacing: 4 * Appearance.effectiveScale
-                Layout.fillWidth: true
-                Layout.rightMargin: 24 * Appearance.effectiveScale
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12 * Appearance.effectiveScale
-
-                    // Back Button (only in sub-pages)
-                    RippleButton {
-                        visible: root.currentView !== "main"
-                        implicitWidth: 40 * Appearance.effectiveScale
-                        implicitHeight: 40 * Appearance.effectiveScale
-                        buttonRadius: 20 * Appearance.effectiveScale
-                        colBackground: Appearance.colors.colLayer1
-                        onClicked: root.currentView = "main"
-                        contentItem: MaterialSymbol {
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            text: "arrow_back"
-                            iconSize: 24 * Appearance.effectiveScale
-                            color: Appearance.colors.colOnLayer1
-                        }
-                    }
-
-                    StyledText {
-                        text: {
-                            if (root.currentView === "main") return I18nService.tr("Network & Internet")
-                            if (root.currentView === "saved") return I18nService.tr("Saved Networks")
-                            return I18nService.tr("Network")
-                        }
-                        font.pixelSize: Appearance.font.pixelSize.huge
-                        font.family: Appearance.font.family.title
-                        font.weight: Font.DemiBold
-                        color: Appearance.colors.colOnLayer1
-                        Layout.fillWidth: true
-                    }
-                }
-                StyledText {
-                    text: {
-                        if (root.currentView === "main") return I18nService.tr("Wi-Fi, mobile data and sharing them.")
-                        if (root.currentView === "saved") return I18nService.tr("Manage and forget your saved WiFi networks.")
-                        return ""
-                    }
-                    font.pixelSize: Appearance.font.pixelSize.normal
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    color: Appearance.colors.colSubtext
-                }
-            }
-
-            // ── Scrollable Content Area ──
-            Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-
-                Flickable {
-                    id: mainFlicking
-                    anchors.fill: parent
-                    contentHeight: contentCol.implicitHeight
-                    clip: true
-                    interactive: true
-
-                    ScrollBar.vertical: ScrollBar {}
-
-                    ColumnLayout {
-                        id: contentCol
-                        width: parent.width - (24 * Appearance.effectiveScale)
-                        spacing: 24 * Appearance.effectiveScale
-
-                        NetworkMainView {
-                            id: mainViewCol
-                            Layout.fillWidth: true
-                            visible: root.currentView === "main"
-                        }
-                        NetworkSavedView {
-                            id: savedViewCol
-                            Layout.fillWidth: true
-                            visible: root.currentView === "saved"
-                        }
-                    }
-                } // End Flickable
-            }
-        }
-    }
+    NetworkMainView { visible: root.currentView === "main" }
+    NetworkSavedView { visible: root.currentView === "saved" }
+}

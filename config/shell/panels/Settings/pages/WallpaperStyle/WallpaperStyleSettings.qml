@@ -1,340 +1,102 @@
 import "../../../../core"
+import "../../../../core/functions" as Functions
 import "../../../../services"
 import "../../../../widgets"
-import "."
+import "../../../../widgets/phone"
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
-import Qt5Compat.GraphicalEffects
-import Quickshell
 import Quickshell.Io
 
-/**
- * Wallpaper & Style settings page.
- * Phase 1: Wallpaper Management (Refactored)
- */
-Flickable {
+/** How the shell looks: wallpapers, colours, fonts. */
+SettingPage {
     id: root
-    anchors.fill: parent
-    contentHeight: mainCol.implicitHeight + (48 * Appearance.effectiveScale)
-    clip: true
-    
-    property bool isOnboarding: false
-    
-    ScrollBar.vertical: StyledScrollBar {}
+    title: I18nService.tr("Customize")
+    readonly property var background: Config.options.appearance.background
+    readonly property var fonts: Config.options.appearance.fonts
 
-    SequentialAnimation {
-        id: highlightAnim
-        property var target: null
-        NumberAnimation { target: highlightAnim.target; property: "opacity"; from: 1; to: 0.3; duration: 200 }
-        NumberAnimation { target: highlightAnim.target; property: "opacity"; from: 0.3; to: 1; duration: 400 }
+    SettingSection {
+        symbol: "wallpaper"
+        title: I18nService.tr("Wallpaper")
+        also: ["Background"]
+
+        WallpaperPreviews { Layout.bottomMargin: 10 * Appearance.effectiveScale }
+        SwitchRow {
+            symbol: "sync"
+            title: I18nService.tr("Use same wallpaper for lock screen")
+            on: !Config.options.lock.useSeparateWallpaper
+            onFlip: {
+                Config.options.lock.useSeparateWallpaper = on;
+                if (!on) return;
+                // the same from now on; of a moving one, its picture
+                Wallpapers.selectForLockscreen(WallpaperEngineService.active ? "file://" + WallpaperEngineService.screenshotPath
+                    : MpvpaperService.active ? "file://" + MpvpaperService.framePath : root.background.wallpaperPath, false);
+            }
+        }
+        PickRow {
+            symbol: "animation"
+            title: I18nService.tr("Wallpaper transition")
+            options: [
+                { text: I18nService.tr("Random"), value: "random" }, { text: I18nService.tr("None"), value: "" },
+                { text: I18nService.tr("Material Shape"), value: "materialshape" }, { text: I18nService.tr("Circle"), value: "circleSelect" },
+                { text: I18nService.tr("Circle Pit"), value: "circlePit" }, { text: I18nService.tr("Magic"), value: "magic" },
+                { text: I18nService.tr("Doom"), value: "Doom" }, { text: I18nService.tr("Peel"), value: "Peel" },
+                { text: I18nService.tr("Fade"), value: "transition" }, { text: I18nService.tr("Pixelate"), value: "pixelate" },
+                { text: I18nService.tr("Stripes"), value: "stripes" }, { text: I18nService.tr("CRT"), value: "crt" },
+                { text: I18nService.tr("Dissolve"), value: "dissolve" }, { text: I18nService.tr("Glitch"), value: "glitch" },
+                { text: I18nService.tr("Ripple"), value: "ripple" }, { text: I18nService.tr("Shatter"), value: "shatter" }
+            ]
+            value: root.background.wallpaperTransition
+            onPicked: value => root.background.wallpaperTransition = value
+        }
+        SwitchRow {
+            symbol: "auto_mode"
+            title: I18nService.tr("Desktop wallpaper slideshow")
+            also: ["Auto Cycle", "Wallpaper Slideshow"]
+            on: root.background.autoCycleEnabled
+            onFlip: Wallpapers.setAutoCycle(!on)
+        }
+        StepperRow {
+            symbol: "schedule"
+            title: I18nService.tr("Interval")
+            visible: root.background.autoCycleEnabled
+            from: 1; to: 120
+            suffix: " " + I18nService.tr("min")
+            value: root.background.autoCycleInterval
+            onChanged: value => Wallpapers.setAutoCycleInterval(Math.round(value))
+        }
+        SettingRow {
+            symbol: "folder_open"
+            title: I18nService.tr("Source folder")
+            visible: root.background.autoCycleEnabled
+            note: root.background.autoCycleDirectory ? Functions.FileUtils.shortenHomePath(root.background.autoCycleDirectory) : I18nService.tr("Not selected")
+            leads: true
+            onTapped: folderPicker.running = true
+        }
     }
 
-    // Delegated to shared service (single cache for Settings + Launcher)
-    readonly property var matugenSchemes: MatugenPreviewService.matugenSchemes
-    readonly property var basicColors: MatugenPreviewService.basicColors
+    ColorSection {}
 
-    // ── Shared preview service (single cache for Settings + Launcher) ──
-    readonly property var matugenPreviews: MatugenPreviewService.previews
-    readonly property bool isPreviewLoading: MatugenPreviewService.loading
-    function refreshPreviews() { MatugenPreviewService.refreshPreviews() }
-    Connections {
-        target: Config.ready ? Config.options.appearance.background : null
-        function onWallpaperPathChanged() { MatugenPreviewService.refreshPreviews() }
-    }
-    Connections {
-        target: WallpaperEngineService
-        function onScreenshotVersionChanged() { MatugenPreviewService.refreshPreviews() }
-    }
+    SettingSection {
+        symbol: "font_download"
+        title: I18nService.tr("Typography")
+        also: ["Font", "Typeface"]
 
-
-    IpcHandler {
-        target: "settings_wallpaper"
-        function test() {
+        FontRow { title: I18nService.tr("Main Font"); emptyIsDefault: false; value: root.fonts.main; onPicked: value => root.fonts.main = value }
+        FontRow { title: I18nService.tr("Title Font"); emptyIsDefault: false; symbol: "title"; value: root.fonts.title; onPicked: value => root.fonts.title = value }
+        FontRow { title: I18nService.tr("Numbers Font"); emptyIsDefault: false; symbol: "123"; value: root.fonts.numbers; onPicked: value => root.fonts.numbers = value }
+        FontRow { title: I18nService.tr("Monospace Font"); emptyIsDefault: false; symbol: "code"; fonts: SystemFonts.mono; value: root.fonts.monospace; onPicked: value => root.fonts.monospace = value }
+        SettingRow {
+            symbol: "refresh"
+            title: I18nService.tr("Look for new fonts")
+            onTapped: SystemFonts.fetchAndCache()
         }
     }
 
-    ColumnLayout {
-        id: mainCol
-        width: parent.width - (24 * Appearance.effectiveScale)
-        spacing: 24 * Appearance.effectiveScale
-        anchors.margins: 4 * Appearance.effectiveScale
-        visible: Config.ready
-        opacity: visible ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 250 } }
-
-        // RESET LOGS ON LOAD
-
-        // ── Header ──
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 4 * Appearance.effectiveScale
-            visible: !root.isOnboarding
-            StyledText {
-                text: I18nService.tr("Customize")
-                font.pixelSize: Appearance.font.pixelSize.huge
-                font.family: Appearance.font.family.title
-                font.weight: Font.DemiBold
-                color: Appearance.colors.colOnLayer1
-            }
-            StyledText {
-                text: I18nService.tr("Personalize your desktop and lock screen.")
-                font.pixelSize: Appearance.font.pixelSize.normal
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                color: Appearance.colors.colSubtext
-            }
+    Process {
+        id: folderPicker
+        command: ["zenity", "--file-selection", "--directory", "--title=" + I18nService.tr("Select Wallpaper Folder"), "--modal"]
+        stdout: StdioCollector {
+            onStreamFinished: if (text.trim() !== "") Wallpapers.setAutoCycleDirectory(text.trim())
         }
-
-        // ── Wallpaper Style Options Group ──
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 12 * Appearance.effectiveScale // Loose between separate features (like About nav); tight 4 stays inside each unit
-
-            // ── Wallpaper Auto-Cycle ──
-            WsWallpaperCycle {
-                Layout.fillWidth: true
-                visible: !root.isOnboarding
-            }
-
-            // ── Wallpaper Transition ──
-            WsWallpaperTransition {
-                Layout.fillWidth: true
-                visible: !root.isOnboarding
-            }
-
-            // ── Use Same Wallpaper for Lock Screen ──
-            SegmentedWrapper {
-                id: syncCard
-                Layout.fillWidth: true
-                implicitHeight: Math.max(64 * Appearance.effectiveScale, syncToggleRow.implicitHeight)
-                orientation: Qt.Vertical
-                color: Appearance.m3colors.m3surfaceContainerHigh
-
-                RippleButton {
-                    anchors.fill: parent
-                    colBackground: Appearance.m3colors.m3surfaceContainerHigh
-                    colBackgroundHover: Appearance.m3colors.m3surfaceContainerHigh
-                    buttonRadius: 0
-                    topLeftRadius: syncCard.rTopLeft
-                    topRightRadius: syncCard.rTopRight
-                    bottomLeftRadius: syncCard.rBottomLeft
-                    bottomRightRadius: syncCard.rBottomRight
-                    onClicked: {
-                        if (Config.ready && Config.options.lock) {
-                            const current = Config.options.lock.useSeparateWallpaper
-                            Config.options.lock.useSeparateWallpaper = !current
-                            if (current) {
-                                let targetPath = Config.options.appearance.background.wallpaperPath;
-                                if (WallpaperEngineService.active) {
-                                    targetPath = "file://" + WallpaperEngineService.screenshotPath;
-                                } else if (MpvpaperService.active) {
-                                    targetPath = "file://" + MpvpaperService.framePath;
-                                }
-                                Wallpapers.selectForLockscreen(targetPath, false)
-                            }
-                        }
-                    }
-                }
-
-                RowLayout {
-                    id: syncToggleRow
-                    anchors.fill: parent
-                    anchors {
-                        leftMargin: 16 * Appearance.effectiveScale
-                        rightMargin: 16 * Appearance.effectiveScale
-                    }
-                    spacing: 16 * Appearance.effectiveScale
-
-                    RowLayout {
-                        spacing: 16 * Appearance.effectiveScale
-                        MaterialSymbol {
-                            text: "sync"
-                            iconSize: 24 * Appearance.effectiveScale
-                            color: Appearance.colors.colPrimary
-                        }
-                        StyledText {
-                            text: I18nService.tr("Use same wallpaper for lock screen")
-                            color: Appearance.colors.colOnLayer1
-                            Layout.fillWidth: true
-                        }
-                    }
-
-                    AndroidToggle {
-                        id: syncToggle
-                        checked: Config.ready && (Config.options.lock ? !Config.options.lock.useSeparateWallpaper : false)
-                        onToggled: {
-                            if (Config.ready && Config.options.lock) {
-                                const current = Config.options.lock.useSeparateWallpaper
-                                Config.options.lock.useSeparateWallpaper = !current
-                                if (current) { // Was true (separate), now false (synced)
-                                    // If Live Wallpaper is active, sync with the sharp screenshot instead of thumbnail
-                                    let targetPath = Config.options.appearance.background.wallpaperPath;
-                                    if (WallpaperEngineService.active) {
-                                        targetPath = "file://" + WallpaperEngineService.screenshotPath;
-                                    } else if (MpvpaperService.active) {
-                                        targetPath = "file://" + MpvpaperService.framePath;
-                                    }
-                                    Wallpapers.selectForLockscreen(targetPath, false)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        SearchHandler {
-            searchString: "Wallpaper"
-            aliases: ["Background"]
-        }
-
-        // ── Wallpaper Previews ──
-        RowLayout {
-            id: previewRow
-            Layout.fillWidth: true
-            spacing: 12 * Appearance.effectiveScale
-
-            property string selection: "desktop"
-
-                WallpaperPreview {
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    title: I18nService.tr("Desktop wallpaper")
-                    source: {
-                        if (WallpaperEngineService.active) return "file://" + WallpaperEngineService.screenshotPath + "?v=" + WallpaperEngineService.screenshotVersion;
-                        if (MpvpaperService.active) return MpvpaperService.livePreviewSource();
-                        return (Config.ready && Config.options.appearance && Config.options.appearance.background) ? Config.options.appearance.background.wallpaperPath : "";
-                    }
-                    showCheckmark: false
-                    clickable: true
-                    onClicked: {
-                        GlobalStates.wallpaperSelectorTarget = "desktop";
-                        GlobalStates.wallpaperSelectorOpen = true;
-                    }
-                }
-
-                WallpaperPreview {
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    title: I18nService.tr("Lock screen wallpaper")
-                    source: {
-                        if (!Config.ready || !Config.options.lock) return "";
-                        if (!Config.options.lock.useSeparateWallpaper) {
-                            if (WallpaperEngineService.active) return "file://" + WallpaperEngineService.screenshotPath + "?v=" + WallpaperEngineService.screenshotVersion;
-                            if (MpvpaperService.active) return MpvpaperService.livePreviewSource();
-                            return (Config.options.appearance && Config.options.appearance.background ? Config.options.appearance.background.wallpaperPath : "");
-                        }
-                        return Config.options.lock.wallpaperPath;
-                    }
-                     showCheckmark: Config.ready && (Config.options.lock ? !Config.options.lock.useSeparateWallpaper : false)
-                     clickable: true
-                     onClicked: {
-                         GlobalStates.wallpaperSelectorTarget = "lock";
-                         GlobalStates.wallpaperSelectorOpen = true;
-                     }
-                }
-        }
-
-        // Theme (lazy)
-        LazySection {
-            Layout.fillWidth: true
-            visible: !root.isOnboarding
-            estimate: 500 * Appearance.effectiveScale
-            viewportY: root.contentY
-            viewportH: root.height
-            content: WsThemeColor {}
-            searchEntries: [["Theme Color", ["Colors", "Matugen", "Material You", "Accent Color"]]]
-        }
-
-        // Launcher (lazy)
-        LazySection {
-            Layout.fillWidth: true
-            visible: !root.isOnboarding
-            estimate: 400 * Appearance.effectiveScale
-            viewportY: root.contentY
-            viewportH: root.height
-            content: WsLauncher {}
-            searchEntries: [["Launcher", ["App Launcher", "Search Bar", "Drawer"]], ["Icon Shapes", ["Icons", "Shapes", "App Icons"]]]
-        }
-
-        // Dock (lazy)
-        LazySection {
-            Layout.fillWidth: true
-            visible: !root.isOnboarding
-            estimate: 600 * Appearance.effectiveScale
-            viewportY: root.contentY
-            viewportH: root.height
-            content: WsDock {}
-            searchEntries: [["Dock", ["Taskbar", "App Dock", "Pinned Apps"]]]
-        }
-
-        // Overview (lazy)
-        LazySection {
-            Layout.fillWidth: true
-            visible: !root.isOnboarding
-            estimate: 400 * Appearance.effectiveScale
-            viewportY: root.contentY
-            viewportH: root.height
-            content: WsOverview {}
-            searchEntries: [["Overview", ["Workspaces", "Window Manager", "Expose"]]]
-        }
-
-        // Visualizer (lazy)
-        LazySection {
-            Layout.fillWidth: true
-            visible: !root.isOnboarding
-            estimate: 800 * Appearance.effectiveScale
-            viewportY: root.contentY
-            viewportH: root.height
-            content: WsCava {}
-            searchEntries: [["Visualizer", ["Cava", "Audio", "Desktop Cava"]]]
-        }
-
-        // Overlay (lazy)
-        LazySection {
-            Layout.fillWidth: true
-            visible: !root.isOnboarding
-            estimate: 400 * Appearance.effectiveScale
-            viewportY: root.contentY
-            viewportH: root.height
-            content: WsOverlay {}
-            searchEntries: [["Overlays", ["Notification Center", "Quick Settings", "Media Card", "Weather Card", "Performance Stats", "System Monitor", "Banner Image", "Shade", "Swipe down", "Two swipes"]]]
-        }
-
-        // Status bar (lazy)
-        LazySection {
-            Layout.fillWidth: true
-            visible: !root.isOnboarding
-            estimate: 2200 * Appearance.effectiveScale
-            viewportY: root.contentY
-            viewportH: root.height
-            content: WsStatusBar {}
-            searchEntries: [["Status Bar", ["Bar", "Top Bar", "Panel", "Statusbar", "Distro Icon", "Notification Counter", "Notification Position"]]]
-        }
-
-        // Screen decor (lazy)
-        LazySection {
-            Layout.fillWidth: true
-            visible: !root.isOnboarding
-            estimate: 350 * Appearance.effectiveScale
-            viewportY: root.contentY
-            viewportH: root.height
-            content: WsScreenDecor {}
-            searchEntries: [["Screen Decor", ["Corners", "Borders", "Rounding"]]]
-        }
-
-        // Typography (lazy)
-        LazySection {
-            Layout.fillWidth: true
-            visible: !root.isOnboarding
-            estimate: 500 * Appearance.effectiveScale
-            viewportY: root.contentY
-            viewportH: root.height
-            content: WsTypography {}
-            searchEntries: [["Typography", ["Font", "Fonts", "Typeface", "Font Family"]]]
-        }
-
-        Item { Layout.fillHeight: true; Layout.preferredHeight: 32 * Appearance.effectiveScale }
     }
 }

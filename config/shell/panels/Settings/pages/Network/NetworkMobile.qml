@@ -11,6 +11,7 @@ SettingSection {
     id: root
     symbol: "signal_cellular_alt"
     title: I18nService.tr("Mobile network")
+    also: ["SIM", "Operator", "Cellular", "LTE", "5G"]
 
     readonly property var data: QuickToggles.get("mobileData")
     readonly property var hotspot: QuickToggles.get("hotspot")
@@ -19,7 +20,6 @@ SettingSection {
 
     Component.onCompleted: { PhoneControls.refresh(); apn.read(); hotspotInfo.running = true; }
 
-    SearchHandler { visible: false; searchString: "Mobile network"; aliases: ["SIM", "Mobile data", "APN", "Access point name", "Operator", "Cellular", "LTE", "5G", "Hotspot", "Tethering", "Airplane mode"] }
 
     SettingRow {
         symbol: "sim_card"
@@ -43,6 +43,7 @@ SettingSection {
     SettingRow {
         symbol: "cell_tower"
         title: I18nService.tr("Access point (APN)")
+        also: ["Access point name"]
         note: I18nService.tr("Empty: chosen by the operator")
         enabled: root.data.available
         onTapped: field.forceActiveFocus()
@@ -57,6 +58,7 @@ SettingSection {
     SwitchRow {
         symbol: "wifi_tethering"
         title: I18nService.tr("Hotspot")
+        also: ["Tethering"]
         note: !root.hotspot.available ? root.hotspot.reason : root.hotspotNote
         enabled: root.hotspot.available
         on: root.hotspot.on

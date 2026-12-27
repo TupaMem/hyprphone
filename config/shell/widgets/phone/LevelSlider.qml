@@ -14,13 +14,15 @@ Rectangle {
     property string name: ""
     // it goes no lower than this
     property real least: 0
+    // on a page that scrolls: a finger that goes up or down scrolls and moves nothing here
+    property bool scrolls: false
     signal moved(real value)
     signal released()
 
     readonly property bool pressed: area.pressed
     readonly property real s: Appearance.effectiveScale
     // while a finger is on it the bar follows the finger, not the device's answer
-    property real shown: area.pressed ? area.touched : Math.max(0, Math.min(1, value))
+    property real shown: area.follows ? area.touched : Math.max(0, Math.min(1, value))
 
     implicitWidth: 56 * s
     implicitHeight: 56 * s
@@ -28,7 +30,7 @@ Rectangle {
     color: Appearance.colors.colLayer3
     opacity: enabled ? 1 : 0.45
 
-    Behavior on shown { enabled: !area.pressed; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+    Behavior on shown { enabled: !area.follows; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
     Labels { color: Appearance.colors.colOnLayer3 }
     // The filled part is a window onto a bar with the track's own corners, so that its
@@ -83,14 +85,28 @@ Rectangle {
     MouseArea {
         id: area
         anchors.fill: parent
-        preventStealing: true
+        preventStealing: !root.scrolls || follows
         property real touched: 0
+        property real pressedAt: 0
+        property bool follows: false
         function follow(mouse) {
             touched = Math.max(root.least, Math.min(1, mouse.x / width));
             root.moved(touched);
         }
-        onPressed: mouse => follow(mouse)
-        onPositionChanged: mouse => { if (pressed) follow(mouse); }
-        onReleased: root.released()
+        onPressed: mouse => {
+            pressedAt = mouse.x;
+            follows = !root.scrolls;
+            if (follows) follow(mouse);
+        }
+        onPositionChanged: mouse => {
+            if (pressed && Math.abs(mouse.x - pressedAt) > 8 * root.s) follows = true;
+            if (follows) follow(mouse);
+        }
+        onReleased: mouse => {
+            follow(mouse); // a tap too
+            follows = false;
+            root.released();
+        }
+        onCanceled: follows = false
     }
 }

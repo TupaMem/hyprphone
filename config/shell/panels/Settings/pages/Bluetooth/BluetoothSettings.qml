@@ -1,6 +1,7 @@
 import "../../../../core"
 import "../../../../services"
 import "../../../../widgets"
+import "../../../../widgets/phone"
 import "../../../../core/functions" as Functions
 import "."
 import QtQuick
@@ -13,8 +14,15 @@ import Quickshell.Bluetooth
  * Functional Bluetooth Settings page.
  * Provides adapter management and device listing/pairing.
  */
-Item {
+SettingPage {
     id: root
+    title: currentView === "pair" ? I18nService.tr("Pair new device") : I18nService.tr("Bluetooth")
+    function back(): bool {
+        if (currentView === "main") return false;
+        currentView = "main";
+        return true;
+    }
+
 
     property string currentView: "main" // "main" or "pair"
 
@@ -61,7 +69,7 @@ Item {
 
     // Reset scroll and stop scanning when changing views
     onCurrentViewChanged: {
-        mainFlicking.contentY = 0
+        contentY = 0
         if (currentView !== "pair") BluetoothStatus.stopDiscovery()
         if (currentView !== "main") root.closeDetails()
     }
@@ -92,95 +100,6 @@ Item {
         function onPairedButNotConnectedDevicesChanged() { root.closeIfDeviceGone() }
     }
 
-    ColumnLayout {
-        anchors.fill: parent
-        anchors.margins: 0
-        spacing: 24 * Appearance.effectiveScale
-
-        // ── Header ──
-        ColumnLayout {
-            spacing: 4 * Appearance.effectiveScale
-            Layout.fillWidth: true
-            Layout.rightMargin: 24 * Appearance.effectiveScale
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 12 * Appearance.effectiveScale
-
-                // Back Button (only in sub-pages)
-                RippleButton {
-                    visible: root.currentView !== "main"
-                    implicitWidth: 40 * Appearance.effectiveScale
-                    implicitHeight: 40 * Appearance.effectiveScale
-                    buttonRadius: 20 * Appearance.effectiveScale
-                    colBackground: Appearance.colors.colLayer1
-                    onClicked: root.currentView = "main"
-                    contentItem: MaterialSymbol {
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        text: "arrow_back"
-                        iconSize: 24 * Appearance.effectiveScale
-                        color: Appearance.colors.colOnLayer1
-                    }
-                }
-
-                StyledText {
-                    text: {
-                        if (root.currentView === "main") return I18nService.tr("Bluetooth")
-                        if (root.currentView === "pair") return I18nService.tr("Pair new device")
-                        return I18nService.tr("Bluetooth")
-                    }
-                    font.pixelSize: Appearance.font.pixelSize.huge
-                    font.family: Appearance.font.family.title
-                    font.weight: Font.DemiBold
-                    color: Appearance.colors.colOnLayer1
-                    Layout.fillWidth: true
-                }
-            }
-            StyledText {
-                text: {
-                    if (root.currentView === "main") return I18nService.tr("Pair and manage your Bluetooth devices.")
-                    if (root.currentView === "pair") return I18nService.tr("Select a nearby device to pair.")
-                    return ""
-                }
-                font.pixelSize: Appearance.font.pixelSize.normal
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                color: Appearance.colors.colSubtext
-            }
-        }
-
-        // ── Scrollable Content Area ──
-        Item {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-
-            Flickable {
-                id: mainFlicking
-                anchors.fill: parent
-                contentHeight: contentCol.implicitHeight
-                clip: true
-                interactive: true
-
-                ScrollBar.vertical: ScrollBar {}
-
-                ColumnLayout {
-                    id: contentCol
-                    width: parent.width - (24 * Appearance.effectiveScale)
-                    spacing: 24 * Appearance.effectiveScale
-
-                    BluetoothMainView {
-                        id: mainViewCol
-                        Layout.fillWidth: true
-                        visible: root.currentView === "main"
-                    }
-                    BluetoothPairView {
-                        id: pairViewCol
-                        Layout.fillWidth: true
-                        visible: root.currentView === "pair"
-                    }
-                }
-            } // End Flickable
-        }
-    }
+    BluetoothMainView { visible: root.currentView === "main" }
+    BluetoothPairView { visible: root.currentView === "pair" }
 }

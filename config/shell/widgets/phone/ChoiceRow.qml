@@ -14,6 +14,8 @@ SegmentedWrapper {
     property string symbol
     property string title
     property string note: ""
+    // other words the search finds it by, in English
+    property var also: []
     property var choices: []
     property var value
     signal chosen(var value)
@@ -24,6 +26,7 @@ SegmentedWrapper {
     orientation: Qt.Vertical
     maxRadius: groupRadius // alone it is no pill: that would cut into the buttons
     color: Appearance.m3colors.m3surfaceContainerHigh
+    opacity: enabled ? 1 : 0.5
 
     ColumnLayout {
         id: content

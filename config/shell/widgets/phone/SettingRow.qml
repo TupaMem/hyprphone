@@ -6,7 +6,7 @@ import ".."
 /**
  * One line of the settings: icon, title, a second line when there is something to say, and
  * the control at the end (its children). The whole line can be tapped. Lines that stand
- * together in a Column or ColumnLayout look like one card.
+ * together in a Column or ColumnLayout look like one card. `leads`: a tap goes to another page.
  */
 SegmentedWrapper {
     id: root
@@ -15,6 +15,9 @@ SegmentedWrapper {
     property string title
     property string note: ""
     property bool tappable: true
+    property bool leads: false
+    // other words the search finds it by, in English
+    property var also: []
     default property alias control: end.data
     signal tapped()
 
@@ -23,6 +26,7 @@ SegmentedWrapper {
     implicitHeight: Math.max(64 * s, texts.implicitHeight + 22 * s)
     orientation: Qt.Vertical
     color: Appearance.m3colors.m3surfaceContainerHigh
+    opacity: enabled ? 1 : 0.5
 
     RippleButton {
         anchors.fill: parent
@@ -56,5 +60,6 @@ SegmentedWrapper {
             }
         }
         RowLayout { id: end; spacing: 8 * root.s }
+        MaterialSymbol { visible: root.leads; text: "chevron_right"; iconSize: 24 * root.s; color: Appearance.colors.colSubtext }
     }
 }

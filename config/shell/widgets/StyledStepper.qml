@@ -120,12 +120,15 @@ RowLayout {
                 btn.pressed = false
                 repeatTimer.stop()
             }
+            // the step comes with the tap, not with the touch: a finger that only scrolls the
+            // page over the button changes nothing. Held, it goes on by itself.
             onPressed: {
                 btn.pressed = true
-                if (btn.increase) root.increment()
-                else root.decrement()
+                repeatTimer.steps = 0
+                repeatTimer.interval = 400
                 repeatTimer.restart()
             }
+            onClicked: if (repeatTimer.steps === 0) btn.step()
             onReleased: {
                 btn.pressed = false
                 repeatTimer.stop()
@@ -136,13 +139,19 @@ RowLayout {
             }
         }
 
+        function step() {
+            if (btn.increase) root.increment()
+            else root.decrement()
+        }
+
         Timer {
             id: repeatTimer
-            interval: 120
+            property int steps: 0
             repeat: true
             onTriggered: {
-                if (btn.increase) root.increment()
-                else root.decrement()
+                interval = 120
+                steps++
+                btn.step()
             }
         }
 

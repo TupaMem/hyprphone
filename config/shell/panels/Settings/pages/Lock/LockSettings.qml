@@ -11,13 +11,12 @@ SettingPage {
     SettingSection {
         symbol: "lock_clock"
         title: I18nService.tr("Locking")
-        SearchHandler { visible: false; searchString: "Lock screen"; aliases: ["Lock", "PIN", "Password", "Lock automatically"] }
-
         SwitchRow {
             symbol: "lock"
             title: I18nService.tr("Lock automatically")
+            also: ["PIN", "Password"]
             note: I18nService.tr("When the screen turns off and at the start. Lock once by hand first and see that your password opens it.")
-            on: Config.ready && Config.options.lock.auto
+            on: Config.options.lock.auto
             onFlip: Config.options.lock.auto = !Config.options.lock.auto
         }
         SettingRow {
@@ -29,24 +28,29 @@ SettingPage {
     SettingSection {
         symbol: "visibility"
         title: I18nService.tr("What it shows")
-        SearchHandler { visible: false; searchString: "Notifications on the lock screen"; aliases: ["Privacy", "Lock notifications"] }
-
         ChoiceRow {
             symbol: "notifications"
             title: I18nService.tr("Notifications")
+            also: ["Privacy", "Lock notifications"]
             choices: [
                 { value: "full", text: I18nService.tr("All") },
                 { value: "apps", text: I18nService.tr("Without text") },
                 { value: "none", text: I18nService.tr("None") }
             ]
-            value: Config.ready ? Config.options.lock.notifications : "full"
+            value: Config.options.lock.notifications
             onChosen: value => Config.options.lock.notifications = value
         }
         SwitchRow {
             symbol: "music_note"
             title: I18nService.tr("Media player")
-            on: Config.ready && Config.options.lock.showMediaCard
+            on: Config.options.lock.showMediaCard
             onFlip: Config.options.lock.showMediaCard = !Config.options.lock.showMediaCard
+        }
+        SettingRow {
+            symbol: "wallpaper"
+            title: I18nService.tr("Lock screen wallpaper")
+            leads: true
+            onTapped: SettingsPages.open("customize", "Wallpaper")
         }
     }
 }

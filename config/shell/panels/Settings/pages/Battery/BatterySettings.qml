@@ -60,38 +60,34 @@ SettingPage {
     SettingSection {
         symbol: "battery_saver"
         title: I18nService.tr("Saving")
-        SearchHandler { visible: false; searchString: "Battery saver"; aliases: ["Battery", "Power", "Power saver", "Charge"] }
-
         SwitchRow {
-            readonly property string reason: PhoneControls.reason("saver")
             symbol: "battery_plus"
             title: I18nService.tr("Battery saver")
+            readonly property string reason: PhoneControls.reason("saver")
             note: reason
             enabled: reason === ""
             on: PhoneControls.isOn("saver")
             onFlip: PhoneControls.toggle("saver")
         }
-        ScreenTimeoutRow {}
         ChoiceRow {
             symbol: "battery_alert"
             title: I18nService.tr("Warn when low")
             choices: [10, 15, 20, 30].map(v => ({ value: v, text: `${v}%` }))
-            value: Config.ready ? Config.options.battery.low : 20
+            value: Config.options.battery.low
             onChosen: value => Config.options.battery.low = value
         }
     }
 
     SettingSection {
-        visible: Battery.available
         symbol: "monitor_heart"
         title: I18nService.tr("Condition")
-        SearchHandler { visible: false; searchString: "Battery health"; aliases: ["Condition", "Cycles", "Capacity"] }
-
-        Fact { visible: Battery.health > 0; title: I18nService.tr("Health"); value: `${Math.round(Battery.health)}%` }
-        Fact { visible: Battery.cycles > 0; title: I18nService.tr("Charge cycles"); value: Battery.cycles }
-        Fact { visible: Battery.energyFull > 0; title: I18nService.tr("Full charge"); value: `${I18nService.amount(Battery.energyFull, 1, /*tr*/ "Wh")}` }
+        also: ["Battery health", "Cycles", "Capacity"]
+        visible: Battery.available
+        Fact { title: I18nService.tr("Health"); visible: Battery.health > 0; value: `${Math.round(Battery.health)}%` }
+        Fact { title: I18nService.tr("Charge cycles"); visible: Battery.cycles > 0; value: Battery.cycles }
+        Fact { title: I18nService.tr("Full charge"); visible: Battery.energyFull > 0; value: `${I18nService.amount(Battery.energyFull, 1, /*tr*/ "Wh")}` }
         Fact { visible: Math.abs(Battery.energyRate) > 0.01; title: Battery.isCharging ? I18nService.tr("Charging with") : I18nService.tr("Using"); value: `${I18nService.amount(Math.abs(Battery.energyRate), 1, /*tr*/ "W")}` }
-        Fact { visible: Battery.voltage > 0; title: I18nService.tr("Voltage"); value: `${I18nService.amount(Battery.voltage, 2, /*tr*/ "V")}` }
+        Fact { title: I18nService.tr("Voltage"); visible: Battery.voltage > 0; value: `${I18nService.amount(Battery.voltage, 2, /*tr*/ "V")}` }
     }
 
     component Fact: SettingRow {

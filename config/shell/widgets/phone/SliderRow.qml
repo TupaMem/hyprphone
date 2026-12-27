@@ -8,6 +8,8 @@ SegmentedWrapper {
     id: root
     property string symbol
     property string title
+    property string picture: "" // an app's icon in place of the symbol
+    property var also: []
     property real value: 0
     property string valueText: `${Math.round(value * 100)}%`
     signal moved(real value)
@@ -17,6 +19,7 @@ SegmentedWrapper {
     implicitHeight: content.implicitHeight + 24 * s
     orientation: Qt.Vertical
     color: Appearance.m3colors.m3surfaceContainerHigh
+    opacity: enabled ? 1 : 0.5
 
     ColumnLayout {
         id: content
@@ -24,8 +27,16 @@ SegmentedWrapper {
         spacing: 8 * root.s
         RowLayout {
             spacing: 16 * root.s
-            MaterialSymbol { visible: root.symbol !== ""; text: root.symbol; iconSize: 24 * root.s; color: Appearance.colors.colPrimary }
-            StyledText { Layout.fillWidth: true; text: root.title; color: Appearance.colors.colOnLayer1 }
+            Image {
+                id: picture
+                visible: status === Image.Ready
+                Layout.preferredWidth: 24 * root.s
+                Layout.preferredHeight: 24 * root.s
+                source: root.picture
+                sourceSize: Qt.size(48 * root.s, 48 * root.s)
+            }
+            MaterialSymbol { visible: root.symbol !== "" && !picture.visible; text: root.symbol; iconSize: 24 * root.s; color: Appearance.colors.colPrimary }
+            StyledText { Layout.fillWidth: true; text: root.title; elide: Text.ElideRight; color: Appearance.colors.colOnLayer1 }
             StyledText { text: root.valueText; color: Appearance.colors.colSubtext }
         }
         StyledSlider {
