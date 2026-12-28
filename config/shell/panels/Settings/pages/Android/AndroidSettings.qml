@@ -95,7 +95,7 @@ SettingPage {
         SwitchRow {
             symbol: "dark_mode"
             title: I18nService.tr("Dark theme")
-            on: EidolonAndroid.value("theme", "light") === "dark"
+            on: EidolonAndroid.value("theme", "dark") === "dark"
             onFlip: EidolonAndroid.set("theme", on ? "light" : "dark")
         }
     }
