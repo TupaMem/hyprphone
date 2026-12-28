@@ -66,7 +66,7 @@ Item {
                         leftMargin: 14 * Appearance.effectiveScale
                     }
                     StyledText {
-                        text: I18nService.tr("Rates")
+                        text: CurrencyService.errorMessage || I18nService.tr("Rates")
                         font.pixelSize: Appearance.font.pixelSize.smallest
                         font.weight: Font.DemiBold
                         color: Appearance.colors.colOnPrimaryContainer
@@ -218,7 +218,7 @@ Item {
                     spacing: -4 * Appearance.effectiveScale
 
                     StyledText {
-                        text: I18nService.tr("Rates")
+                        text: CurrencyService.errorMessage || I18nService.tr("Rates")
                         font.pixelSize: Appearance.font.pixelSize.small
                         font.weight: Font.Bold
                         color: Appearance.colors.colOnPrimaryContainer
@@ -280,8 +280,8 @@ Item {
 
                                 StyledText {
                                     text: {
-                                        if (CurrencyService.loading) return "...";
-                                        if (rateVal === 0.0) return CurrencyService.errorMessage || "...";
+                                        // what went wrong stands on the left, once and in full
+                                        if (CurrencyService.loading || rateVal === 0.0) return "…";
                                         return I18nService.number(rateVal, rateVal < 1000 ? 2 : 0);
                                     }
                                     font.pixelSize: Appearance.font.pixelSize.small

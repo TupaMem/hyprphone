@@ -120,6 +120,7 @@ Item {
         else {
             arriving.stop();
             here.glideTo(0);
+            if (chosen) editor.chosen = null;
         }
     }
     // it has its size a moment after it was made
@@ -139,7 +140,9 @@ Item {
     property string sizeBefore: ""
     property bool sizing: false // by the finger: it settles when that lifts
     onSizeChanged: {
-        if (live && shown && !sizing && !arriving.running && sizeBefore !== size) sized(sizeBefore);
+        const before = sizeBefore;
+        // later: `place` has not heard of it yet
+        if (live && shown && !sizing && !arriving.running && before !== size) Qt.callLater(() => root.sized(before));
         if (!sizing) sizeBefore = size;
     }
     // back to `before` when the new size has no room anywhere

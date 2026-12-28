@@ -343,7 +343,8 @@ Item {
 
         // ── Content stack: schedule, bluetooth, quote — di posisi yang sama ──
         Item {
-            Layout.fillWidth: cfg.customWidth > 0
+            Layout.fillWidth: true
+            implicitWidth: Math.max(...[scheduleContent, btContent, quoteContent].map(c => c.visible ? c.implicitWidth : 0))
             implicitHeight: Math.max(scheduleContent._currentHeight, btContent._currentHeight, quoteContent._currentHeight)
 
             // Schedule (priority 1)

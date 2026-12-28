@@ -22,7 +22,8 @@ Item {
     readonly property real s: Appearance.effectiveScale
 
     // ── Where a widget may stand ──
-    property real dock: 0 // what the dock took last: it is away while the widgets are changed
+    // what the dock took last: it is away while the widgets are changed
+    property real dock: GlobalStates.dockInset
     Connections {
         target: GlobalStates
         function onDockInsetChanged() { if (GlobalStates.dockInset > 0) root.dock = GlobalStates.dockInset; }
