@@ -6,7 +6,8 @@ import Quickshell.Io
 
 // hyprphone: mobile network state for the status bar, from ModemManager (mmcli).
 // Without a modem (or without ModemManager) `available` stays false and the bar
-// shows no mobile icon.
+// shows no mobile icon. ModemManager is asked when it says that something changed,
+// not on a timer, so a quiet network leaves the processor asleep.
 Singleton {
     id: root
 
@@ -43,6 +44,7 @@ Singleton {
         }
         onStarted: lines = []
         onExited: {
+            if (root._again) { root._again = false; root.soon(300); }
             const kv = {};
             for (const l of lines) {
                 const i = l.indexOf(":");
@@ -61,11 +63,35 @@ Singleton {
         }
     }
 
-    Timer {
-        interval: 10000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: if (!poll.running) poll.running = true
+    property bool _again: false   // something changed while mmcli was answering
+    function refresh(): void {
+        if (poll.running) root._again = true;
+        else poll.running = true;
     }
+    // the nearest time wins, so a stream of signals cannot put it off for ever
+    function soon(ms: int): void {
+        if (settle.running && settle.interval <= ms) return;
+        settle.interval = ms;
+        settle.restart();
+    }
+    Timer { id: settle; onTriggered: root.refresh() }
+
+    // One line of gdbus. The modem and its place in the network matter, not the traffic
+    // counters, the messages or the calls; the bare signal strength can wait for 10 s.
+    function heard(line: string): void {
+        const modem = /^\/org\/freedesktop\/ModemManager1\/Modem\/\d+: org\.freedesktop\.(DBus\.Properties\.PropertiesChanged \('org\.freedesktop\.ModemManager1\.Modem(\.Modem3gpp)?'|ModemManager1\.Modem\.StateChanged )/;
+        if (modem.test(line)) root.soon(/\{'SignalQuality': <[^>]*>\}/.test(line) ? 10000 : 300);
+        else if (/^\/org\/freedesktop\/ModemManager1: .*\.Interfaces(Added|Removed) /.test(line) || line.startsWith("The name ")) root.soon(300);
+    }
+    Process {
+        id: watch
+        running: true
+        environment: ({ LC_ALL: "C" })
+        command: ["sh", "-c", "command -v mmcli >/dev/null || exit 3; exec gdbus monitor --system --dest org.freedesktop.ModemManager1"]
+        stdout: SplitParser { onRead: data => root.heard(data) }
+        // no gdbus or no system bus: ask every 10 s, as without events
+        onExited: exitCode => { retry.interval = exitCode === 3 ? 60000 : 10000; retry.restart(); }
+    }
+    Timer { id: retry; onTriggered: { root.refresh(); watch.running = true; } }
+    Component.onCompleted: root.refresh()
 }

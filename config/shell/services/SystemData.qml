@@ -115,16 +115,18 @@ Singleton {
     // State for adaptive polling
     property int cycleCount: 0
     readonly property bool isMonitorActive: GlobalStates.systemMonitorOpen
-    readonly property bool isQuickSettingsOpen: GlobalStates.quickSettingsOpen
+    // hyprphone: only while somebody shows the numbers. Every reading costs six files and
+    // a bash, and keeps the processor from sleeping deeply.
+    readonly property bool isQuickSettingsOpen: GlobalStates.quickSettingsOpen && Config.ready && Config.options.quickSettings.showPerformanceStats
     readonly property bool isFullscreen: HyprlandData.fullscreenActive
     
     readonly property bool isProcessesTabActive: isMonitorActive && GlobalStates.systemMonitorIndex === 2
     
     readonly property bool showSpeed: Config.options.bar ? Config.options.bar.show_network_speed : false
-    readonly property bool showSystemMonitorOnStatusBar: Config.ready && Config.options.statusBar ? (Config.options.statusBar.systemMonitorPosition !== "hidden") : false
+    readonly property bool showSystemMonitorOnStatusBar: Config.ready && Config.options.statusBar ? [...Config.options.statusBar.leftModules, ...Config.options.statusBar.rightModules].includes("systemMonitor") : false
     readonly property bool isDesktopWidgetVisible: Config.ready && Config.options.appearance.systemMonitor ? (Config.options.appearance.systemMonitor.showOnDesktop && !GlobalStates.screenLocked) : false
     
-    readonly property bool isAnyPanelOpen: isMonitorActive || isQuickSettingsOpen || isDesktopWidgetVisible || (!isFullscreen && (showSpeed || showSystemMonitorOnStatusBar))
+    readonly property bool isAnyPanelOpen: isMonitorActive || isQuickSettingsOpen || isDesktopWidgetVisible || (!isFullscreen && !GlobalStates.screenLocked && (showSpeed || showSystemMonitorOnStatusBar))
     readonly property bool shouldPause: !isAnyPanelOpen
 
     readonly property int activeInterval: {
@@ -376,6 +378,17 @@ Singleton {
         }
     }
 
+    // Somebody looks again: at once, and not with an average over the whole pause.
+    onShouldPauseChanged: {
+        if (root.shouldPause) return;
+        if (Date.now() - root.lastUpdateTime > 3 * root.activeInterval) {
+            root.previousCpuTotal = 0;
+            root.lastNetworkStats = null;
+            root.lastDiskStats = null;
+        }
+        Qt.callLater(root.update);
+    }
+
     // Main Update Function using Native Linux Files (/proc)
     function update() {
         if (shouldPause) return;
@@ -523,7 +536,7 @@ Singleton {
     Timer {
         id: updateTimer
         interval: root.activeInterval
-        running: true
+        running: !root.shouldPause
         repeat: true
         triggeredOnStart: false
         onTriggered: root.update()
@@ -533,14 +546,14 @@ Singleton {
         target: GlobalStates
         function onSystemMonitorOpenChanged() {
             if (GlobalStates.systemMonitorOpen) {
-                root.update();
+                Qt.callLater(root.update);
             }
         }
         function onQuickSettingsOpenChanged() {
             // Refresh immediately on open so the panel shows fresh data
             // instead of waiting up to a full poll interval.
             if (GlobalStates.quickSettingsOpen) {
-                root.update();
+                Qt.callLater(root.update);
             }
         }
     }
@@ -588,7 +601,7 @@ Singleton {
     Component.onCompleted: {
         root.initCpuInfo();
         root.prePopulateDisks();
-        Qt.callLater(() => root.update());
+        Qt.callLater(root.update);
     }
 
     Component.onDestruction: {
