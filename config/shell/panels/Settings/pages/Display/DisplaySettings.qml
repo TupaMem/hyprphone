@@ -10,6 +10,7 @@ SettingPage {
     title: I18nService.tr("Display")
 
     readonly property var monitor: Brightness.monitors[0] ?? null
+    readonly property var night: Config.options.nightMode
     readonly property var rotate: QuickToggles.get("autoRotate")
     Component.onCompleted: { PhoneControls.refresh(); Brightness.refresh(); }
 
@@ -41,6 +42,7 @@ SettingPage {
         SwitchRow {
             symbol: "contrast"
             title: I18nService.tr("Dark theme")
+            note: !root.night.autoDark ? "" : on ? I18nService.tr("On until %1").arg(NightTime.offAt) : I18nService.tr("Turns on at %1").arg(NightTime.onAt)
             on: Config.options.appearance.background.darkmode
             onFlip: Wallpapers.toggleDarkMode()
         }
@@ -57,22 +59,65 @@ SettingPage {
     SettingSection {
         symbol: "bedtime"
         title: I18nService.tr("Eye Care")
+        also: ["Blue light", "Schedule"]
 
         SwitchRow {
             symbol: "nightlight"
             title: I18nService.tr("Night Light")
-            note: I18nService.tr("Reduce eye strain by displaying warmer colors.")
+            note: !root.night.autoLight ? I18nService.tr("Reduce eye strain by displaying warmer colors.")
+                : on ? I18nService.tr("On until %1").arg(NightTime.offAt) : I18nService.tr("Turns on at %1").arg(NightTime.onAt)
             on: Hyprsunset.active
             onFlip: Hyprsunset.toggle()
         }
-        StepperRow {
-            symbol: "thermostat"
+        WarmthRow {
             title: I18nService.tr("Color Temperature")
-            enabled: Hyprsunset.active
-            from: 1200; to: 6500; stepSize: 100
-            suffix: "K"
-            value: Config.options.nightMode.colorTemperature
-            onChanged: value => Config.options.nightMode.colorTemperature = value
+            also: ["Strength", "Warmth", "Intensity"]
+        }
+        SwitchRow {
+            symbol: "schedule"
+            title: I18nService.tr("Turn on at night by itself")
+            also: ["Schedule", "Sunset", "Automatic"]
+            note: I18nService.tr("Slowly, over half an hour. What you switch by hand stays until the next change.")
+            on: root.night.autoLight
+            onFlip: NightTime.followLight(!on)
+        }
+        SwitchRow {
+            symbol: "contrast"
+            title: I18nService.tr("Dark theme at night, light by day")
+            also: ["Schedule", "Automatic"]
+            on: root.night.autoDark
+            onFlip: NightTime.followDark(!on)
+        }
+        ChoiceRow {
+            visible: root.night.autoLight || root.night.autoDark
+            symbol: "routine"
+            title: I18nService.tr("When it is night")
+            note: !NightTime.bySun ? "" : NightTime.placeKnown ? I18nService.tr("From %1 to %2, by the place of the weather").arg(NightTime.from).arg(NightTime.to)
+                : I18nService.tr("The place is not known yet. Until then: from %1 to %2").arg(NightTime.from).arg(NightTime.to)
+            choices: [{ value: "sun", text: I18nService.tr("Sunset to sunrise") }, { value: "own", text: I18nService.tr("My hours") }]
+            value: root.night.hours
+            onChosen: value => NightTime.setHours(value)
+        }
+        SettingRow {
+            visible: (root.night.autoLight || root.night.autoDark) && NightTime.bySun && !NightTime.placeKnown
+            symbol: "location_on"
+            title: I18nService.tr("Set the place")
+            leads: true
+            onTapped: SettingsPages.open("weather", "Location Settings")
+        }
+        TimeRow {
+            visible: (root.night.autoLight || root.night.autoDark) && !NightTime.bySun
+            symbol: "wb_twilight"
+            title: I18nService.tr("Night begins")
+            time: root.night.from
+            onChanged: time => NightTime.setFrom(time)
+        }
+        TimeRow {
+            visible: (root.night.autoLight || root.night.autoDark) && !NightTime.bySun
+            symbol: "wb_sunny"
+            title: I18nService.tr("Night ends")
+            time: root.night.to
+            onChanged: time => NightTime.setTo(time)
         }
     }
 

@@ -46,7 +46,7 @@ var WORDS = {
     "Battery saver": ["power saving", "экономия заряда", "энергосбережение"],
     "Do not disturb": ["dnd", "silent", "mute", "не беспокоить", "без звука"],
     "Dark theme": ["dark mode", "light mode", "night", "тёмная тема", "светлая тема"],
-    "Night light": ["blue light", "night mode", "ночной режим", "тёплый экран"],
+    "Night light": ["blue light", "night mode", "eye care", "защита глаз", "ночной режим", "тёплый экран"],
     "Keep awake": ["caffeine", "не гасить экран"],
     "Screenshot": ["screen capture", "скриншот", "снимок экрана"],
     "Screen record": ["video", "capture", "запись экрана"],

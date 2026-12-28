@@ -128,12 +128,16 @@ Singleton {
             type: "darkMode"; key: /*tr*/ "Dark theme"
             icon: "contrast"
             on: Config.options.appearance.background.darkmode
+            status: !Config.options.nightMode.autoDark ? (on ? I18nService.tr("On") : I18nService.tr("Off"))
+                : on ? I18nService.tr("Until %1").arg(NightTime.offAt) : I18nService.tr("From %1").arg(NightTime.onAt)
             run: () => Wallpapers.toggleDarkMode()
         },
         Toggle {
             type: "nightLight"; key: /*tr*/ "Night light"
             icon: "bedtime"
             on: Hyprsunset.active
+            status: !Config.options.nightMode.autoLight ? (on ? I18nService.tr("On") : I18nService.tr("Off"))
+                : on ? I18nService.tr("Until %1").arg(NightTime.offAt) : I18nService.tr("From %1").arg(NightTime.onAt)
             page: "nightLight"
             run: () => Hyprsunset.toggle()
         },

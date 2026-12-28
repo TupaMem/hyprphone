@@ -25,19 +25,13 @@ Singleton {
 
     readonly property string currentDate: I18nService.dateLine(clock.date ?? new Date(), I18nService.tr(Config.dateFormat))
 
-    readonly property string currentTime: {
-        const h = root.hours
-        const m = root.minutes
-        const is24 = Config.ready && Config.options.time ? Config.options.time.timeStyle === "24H" : true
-
-        if (is24) {
-            return h.toString().padStart(2, "0") + ":" + m.toString().padStart(2, "0")
-        } else {
-            const upper = Config.ready && Config.options.time ? Config.options.time.timeStyle === "12H_PM" : true
-            const ap = h >= 12 ? (upper ? "PM" : "pm") : (upper ? "AM" : "am")
-            const h12 = h % 12 || 12
-            return h12.toString().padStart(2, "0") + ":" + m.toString().padStart(2, "0") + " " + ap
-        }
+    readonly property string currentTime: root.clockText(root.hours, root.minutes)
+    function clockText(h: int, m: int): string {
+        const style = Config.ready && Config.options.time ? Config.options.time.timeStyle : "24H";
+        const mm = m.toString().padStart(2, "0");
+        if (style === "24H") return h.toString().padStart(2, "0") + ":" + mm;
+        const upper = style === "12H_PM";
+        return (h % 12 || 12).toString().padStart(2, "0") + ":" + mm + " " + (h >= 12 ? (upper ? "PM" : "pm") : (upper ? "AM" : "am"));
     }
 
     readonly property string time12h: {
