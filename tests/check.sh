@@ -67,7 +67,7 @@ sh "$REPO/tests/app_info.sh" || fail=1
 sh "$REPO/tests/share.sh" || fail=1
 sh "$REPO/tests/night_light.sh" || fail=1
 sh "$REPO/tests/volume_key.sh" || fail=1
-if command -v node >/dev/null 2>&1; then node "$REPO/tests/quick_toggles.js" && node "$REPO/tests/launcher_search.js" && node "$REPO/tests/settings_index.js" && node "$REPO/tests/night.js" && node "$REPO/tests/widget_grid.js" && node "$REPO/tests/i18n.js" || fail=1; fi
+if command -v node >/dev/null 2>&1; then node "$REPO/tests/quick_toggles.js" && node "$REPO/tests/launcher_search.js" && node "$REPO/tests/settings_index.js" && node "$REPO/tests/night.js" && node "$REPO/tests/widget_grid.js" && node "$REPO/tests/tasks.js" && node "$REPO/tests/i18n.js" || fail=1; fi
 python3 "$REPO/tests/i18n.py" || fail=1
 # systemctl suspend makes NetworkManager drop Wi-Fi, DPMS hung this panel
 ! grep -vE '^ *#' "$REPO/config/shell/scripts/hyprphone-ctl.sh" | grep -qiE 'systemctl|dpms'
@@ -141,6 +141,9 @@ for w in nav recents panels back pull release cancel hello; do
 done
 ! grep -rqE 'hyprgrass\.(bind|gesture)\(' "$REPO/config/hypr"
 grep -q 'require("nandoroid/desktops")' "$REPO/config/hypr/nandoroid/gestures.lua"
+# an app picked in Recents: the shell's word to Hyprland is one that desktops.lua knows
+grep -q 'package.loaded\["nandoroid/desktops"\]' "$REPO/config/shell/services/Tasks.qml"
+grep -q 'function M.expect(names, beside)' "$REPO/config/hypr/nandoroid/desktops.lua"
 grep -q 'ipc call recents toggle' "$REPO/config/systemd/hyprphone-touch.service"
 grep -q 'target: "recents"' "$REPO/config/shell/shell.qml"
 grep -q 'property string newApps: "desktop"' "$REPO/config/shell/core/Config.qml"
@@ -211,7 +214,7 @@ echo "ok:   qml brackets"
 # qmllint exits 255 on unresolved Quickshell imports, so use qmlformat.
 if command -v qmlformat >/dev/null 2>&1; then
     for f in panels/Gestures/EdgeStrip.qml panels/Gestures/EdgeGestures.qml panels/Gestures/BackArrow.qml \
-             panels/Recents/Recents.qml panels/Recents/RecentsCard.qml panels/Recents/WindowPicture.qml panels/Recents/Spring.qml \
+             panels/Recents/Recents.qml panels/Recents/RecentsCard.qml panels/Recents/WindowPicture.qml panels/Recents/Throw.qml \
              panels/Launcher/Launcher.qml panels/Launcher/LauncherContent.qml \
              panels/QuickSettings/QuickSettingsPanel.qml \
              shell.qml \

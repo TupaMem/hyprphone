@@ -68,6 +68,8 @@ deploy() {
     # sway cannot capture single windows
     cp "$HERE/WindowPicture.stand-in.qml" "$shell/panels/Recents/WindowPicture.qml"
     sed -i "s/^output HEADLESS-1 mode .*/output HEADLESS-1 mode $((480 * SCALE))x$((1056 * SCALE)) scale $SCALE position 0 0/" "$R/home/phone/.config/sway/config"
+    # a second window goes below the first, as with dwindle on the phone
+    grep -q default_orientation "$R/home/phone/.config/sway/config" || echo "default_orientation vertical" >> "$R/home/phone/.config/sway/config"
     chroot "$R" chown -R phone:phone /home/phone
 }
 

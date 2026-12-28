@@ -15,7 +15,7 @@ hl = {
     dispatch = function(m) moves[#moves + 1] = m end,
     dsp = { window = { move = function(t) return t end } },
 }
-dofile(dir .. "/config/hypr/nandoroid/desktops.lua")
+local desktops = dofile(dir .. "/config/hypr/nandoroid/desktops.lua")
 
 local n = 0
 local function win(class, ws, extra)
@@ -30,14 +30,15 @@ local function open(list)
     opened(list[#list])
     assert(#moves <= 1)
     if moves[1] then
-        assert(moves[1].window == "address:" .. list[#list].address and moves[1].follow == true)
-        return moves[1].workspace
+        assert(moves[1].window == "address:" .. list[#list].address)
+        return moves[1].workspace, moves[1].follow
     end
 end
 
 assert(open({ win("foot", 1) }) == nil, "the first app stays where it opened")
 assert(open({ win("foot", 1), win("firefox", 2) }) == nil, "opened from the home screen")
-assert(open({ win("foot", 1), win("firefox", 1) }) == "2", "opened over another app: a new desktop")
+local to, follow = open({ win("foot", 1), win("firefox", 1) })
+assert(to == "2" and follow == true, "opened over another app: a new desktop")
 assert(open({ win("foot", 1), win("files", 4), win("firefox", 1) }) == "5", "right of all others")
 assert(open({ win("foot", 1), win("files", 10), win("firefox", 1) }) == "2", "no room on the right: the first gap")
 assert(open({ win("firefox", 1), win("firefox", 1) }) == nil, "a second window of the same app")
@@ -45,9 +46,40 @@ assert(open({ win("firefox", 1), win("xdg-portal", 1, { floating = true }) }) ==
 assert(open({ win("firefox", 1), win("org.quickshell", 1, { floating = true, initial_title = "Settings" }) }) == "2", "Settings is an app")
 assert(open({ win("firefox", 1), win("foot", -99) }) == nil, "a special workspace is left alone")
 
+-- picked in Recents to stand beside other windows
+local foot = win("foot", 1)
+local function expect() desktops.expect({ "org.mozilla.firefox", "Firefox" }, { "0xgone", foot.address }) end
+expect()
+assert(open({ foot, win("firefox", 1) }) == nil, "the picked app stays beside the windows it was picked for")
+assert(open({ foot, win("files", 1) }) == "2", "only that one")
+expect()
+assert(open({ foot, win("files", 3) }) == nil, "another app elsewhere is not it")
+assert(open({ foot, win("firefox", 1, { floating = true }) }) == nil, "its splash screen")
+to, follow = open({ foot, win("strange", 2), win("firefox", 2) })
+assert(to == "1" and follow == false, "it opened late, on another desktop")
+expect()
+assert(open({ foot, win("strange", 1) }) == nil, "a class nobody knew")
+expect()
+foot.workspace = { id = -98, name = "special:min-17" }
+to, follow = open({ foot, win("files", 1), win("firefox", 1) })
+assert(to == "special:min-17" and follow == false, "the windows were put away meanwhile")
+foot.workspace = { id = 1 }
+expect()
+assert(open({ win("files", 1), win("firefox", 1) }) == "2", "nothing left to stand beside")
+expect()
+desktops.expect({}, {})
+assert(open({ foot, win("firefox", 1) }) == "2", "called off")
+expect()
+local time = os.time
+os.time = function() return time() + 100 end
+assert(open({ foot, win("firefox", 1) }) == "2", "it never came")
+os.time = time
+
 local f = assert(io.open(home .. "/nandoroid/config.json", "w"))
 f:write('{ "phone": { "newApps": "beside" } }')
 f:close()
 assert(open({ win("foot", 1), win("firefox", 1) }) == nil, "the setting: beside")
+expect()
+assert(open({ foot, win("firefox", 2) }) == "1", "a picked app also then")
 os.execute("rm -rf '" .. home .. "'")
 print("ok")

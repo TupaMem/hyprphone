@@ -151,6 +151,7 @@ PanelWindow {
     LauncherContent {
         id: content
         onMenuRequested: (app, icon) => {
+            if (AppLaunch.picker) return;
             const p = icon.mapToItem(null, 0, 0);
             appMenu.openFor(Qt.rect(p.x, p.y, icon.width, icon.height), TaskbarApps.appFor(app.id));
         }

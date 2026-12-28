@@ -49,7 +49,7 @@ Rectangle {
         }
         if (root.resultsProxy && root.resultsProxy.length > 0 && selectedIndex >= 0 && selectedIndex < root.resultsProxy.length) {
             const result = root.resultsProxy[selectedIndex];
-            result.execute();
+            AppLaunch.choose(result)?.();
             if (!result.keepOpen) GlobalStates.launcherOpen = false;
         }
     }
@@ -243,6 +243,28 @@ Rectangle {
         anchors.topMargin: (PhoneConfig.enabled ? 28 : 24) * Appearance.effectiveScale
         spacing: 16 * Appearance.effectiveScale
 
+        // hyprphone: Recents asks for an app to put beside the windows of a card
+        Column {
+            Layout.fillWidth: true
+            visible: AppLaunch.picker
+            StyledText {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: I18nService.tr("Which app to add?")
+                font.pixelSize: Appearance.font.pixelSize.larger
+                font.weight: Font.Medium
+                color: Appearance.m3colors.m3onSurface
+            }
+            StyledText {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                text: I18nService.tr("Beside %1").replace("%1", AppLaunch.besideName)
+                font.pixelSize: Appearance.font.pixelSize.small
+                color: Appearance.m3colors.m3onSurfaceVariant
+            }
+        }
+
         LauncherSearchField {
             id: searchField
 
@@ -253,7 +275,7 @@ Rectangle {
         LauncherModes {
             Layout.fillWidth: true
             Layout.preferredHeight: 40 * Appearance.effectiveScale
-            visible: PhoneConfig.enabled && (searchField.focused || root.hasQuery)
+            visible: LauncherSearch.modes.length > 0 && (searchField.focused || root.hasQuery)
         }
 
         // ── Category Switcher ──

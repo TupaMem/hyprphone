@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import "../core/functions/tasks.js" as Rules
 
 // hyprphone: Android's tasks over Hyprland's workspaces. A task is the windows of one
 // desktop. Home puts them away together into a special workspace of their own: alone there
@@ -11,28 +12,39 @@ Singleton {
     id: root
 
     readonly property string prefix: "special:min-"
-    // address -> when it was last the app in use; reassigned, never changed in place
+    // address -> when its task was last the one in use
     property var stamps: ({})
+    // which key each task has (core/functions/tasks.js)
+    property var names: ({ at: {}, of: {} })
 
     // special:minimized: put away by touch-shell itself while the shell was not running
     function parked(w): bool {
         return w.workspace.name.startsWith(root.prefix) || w.workspace.name === "special:minimized";
     }
-    // oldest first; `key` (one of its windows) stays the same wherever the task lies
-    readonly property var list: {
-        const groups = {};
+    // oldest first; `key` stays the same as long as the task has a window, wherever it lies
+    property var list: []
+    function read(): void {
+        const groups = {}, addresses = {}, stamps = {}, now = Date.now();
         for (const w of HyprlandData.windowList) {
             if (w.mapped === false || w.hidden || !w.workspace) continue;
             if (w.workspace.id <= 0 && !root.parked(w)) continue;
             const at = w.workspace.id > 0 ? String(w.workspace.id) : w.workspace.name;
             (groups[at] = groups[at] ?? []).push(w);
+            (addresses[at] = addresses[at] ?? []).push(w.address);
         }
-        const stamp = t => Math.max(...t.windows.map(w => root.stamps[w.address] ?? 0));
-        return Object.keys(groups).map(at => ({
-            desktop: parseInt(at) || 0,
-            key: groups[at].map(w => w.address).sort()[0],
-            windows: groups[at]
-        })).sort((a, b) => stamp(a) - stamp(b) || a.key.localeCompare(b.key));
+        root.names = Rules.names(addresses, root.names);
+        // New windows are the newest. One for all windows of a task: closing one of them does
+        // not change its place in the list.
+        for (const at in groups) {
+            const last = Math.max(...groups[at].map(w => root.stamps[w.address] ?? now - (w.focusHistoryID ?? 0)));
+            for (const w of groups[at]) stamps[w.address] = last;
+        }
+        root.stamps = stamps;
+        root.arrange(Object.keys(groups).map(at => ({ desktop: parseInt(at) || 0, key: root.names.at[at], windows: groups[at] })));
+    }
+    function arrange(tasks: var): void {
+        const stamp = t => root.stamps[t.windows[0].address];
+        root.list = tasks.sort((a, b) => stamp(a) - stamp(b) || a.key.localeCompare(b.key));
     }
     // the task on a desktop, "" when it is empty
     function on(desktop: int): string {
@@ -41,23 +53,15 @@ Singleton {
     function windowsOf(key: string): var {
         return root.list.find(t => t.key === key)?.windows ?? [];
     }
-    // new windows are the newest
-    function note(): void {
-        const next = {};
-        for (const w of HyprlandData.windowList)
-            next[w.address] = root.stamps[w.address] ?? Date.now() - (w.focusHistoryID ?? 0);
-        root.stamps = next;
-    }
-    Component.onCompleted: note()
+    Component.onCompleted: read()
     Connections {
         target: HyprlandData
-        function onWindowListChanged() { root.note(); }
+        function onWindowListChanged() { root.read(); }
     }
     // the task on this desktop is the one in use: it goes to the end of the list
     function use(desktop: int): void {
-        const next = Object.assign({}, root.stamps);
-        for (const w of root.windowsOf(root.on(desktop))) next[w.address] = Date.now();
-        root.stamps = next;
+        for (const w of root.windowsOf(root.on(desktop))) root.stamps[w.address] = Date.now();
+        root.arrange(root.list.slice());
     }
 
     // in the order they lie on the screen, so that a split comes out the same way round
@@ -101,8 +105,74 @@ Singleton {
         onTriggered: {
             const task = root.list.find(t => t.windows.some(w => w.workspace.name === root.surfaced));
             Hyprland.dispatch(HyprlandCompat.dspToggleSpecial(root.surfaced.slice("special:".length)));
-            if (task) root.show(task.key, HyprlandData.activeWorkspace?.id ?? 1, null);
+            const picked = task?.windows.find(w => root.awaited?.old.includes(w.address));
+            if (picked) root.bring(picked);
+            else if (task) root.show(task.key, HyprlandData.activeWorkspace?.id ?? 1, null);
         }
+    }
+
+    // ── An app picked for a task ──
+    // Its window opens on a desktop of its own as any other, unless Hyprland is told that it
+    // is expected (expect in config/hypr/nandoroid/desktops.lua): then it goes to the task's
+    // windows, however late it comes and wherever they are by then. An app that shows its
+    // open window instead of a new one has that window brought here.
+    property var awaited: null // { key, old: [the app's windows elsewhere] }
+    property bool expecting: false // Hyprland has been told
+    function add(key: string, app: var): void {
+        const beside = root.windowsOf(key).map(w => w.address), id = TaskbarApps.resolveId(app.id);
+        if (beside.length > 0) {
+            const entry = TaskbarApps.resolveEntry(app.id);
+            root.awaited = { key: key, old: TaskbarApps.windowsOf(id).map(w => w.address).filter(a => !beside.includes(a)) };
+            root.expect([app.id, entry?.id, entry?.startupClass, String(entry?.command?.[0] ?? "").split("/").pop()], beside);
+            overdue.restart();
+        }
+        app.execute();
+    }
+    function expect(names: var, beside: var): void {
+        const list = of => `{ ${of.filter(x => !!x).map(x => JSON.stringify(String(x))).join(", ")} }`;
+        root.expecting = beside.length > 0;
+        // loaded with an older config, desktops.lua does not know the word yet
+        if (HyprlandCompat.isLua) Hyprland.dispatch(`function() local d = package.loaded["nandoroid/desktops"] `
+            + `if d and d.expect then d.expect(${list(names)}, ${list(beside)}) end end`);
+    }
+    function expectNothing(): void {
+        root.awaited = null;
+        if (root.expecting) root.expect([], []);
+    }
+    function bring(w: var): void {
+        const to = root.windowsOf(root.awaited.key)[0]?.workspace;
+        root.expectNothing();
+        if (!to) return;
+        Hyprland.dispatch(HyprlandCompat.dspMoveToWsSilent(to.id > 0 ? String(to.id) : to.name, `address:${w.address}`));
+        if (to.id > 0) Hyprland.dispatch(HyprlandCompat.dspFocusWindow(`address:${w.address}`));
+    }
+    Connections {
+        target: Hyprland
+        enabled: root.awaited !== null
+        function onRawEvent(event) {
+            if (event.name === "openwindow") root.awaited = null;
+            else if (event.name === "activewindowv2" || event.name === "urgent") {
+                const w = HyprlandData.windowByAddress[`0x${event.data}`];
+                // a parked one comes up with its special workspace, see `surface`
+                if (w && root.awaited.old.includes(w.address) && !(root.parked(w) && event.name !== "urgent")) root.bring(w);
+            }
+        }
+    }
+    // neither a new window nor a word from the old one
+    Timer {
+        id: overdue
+        interval: 4000
+        onTriggered: {
+            const w = (root.awaited?.old ?? []).map(a => HyprlandData.windowByAddress[a]).filter(w => !!w)
+                .sort((a, b) => a.focusHistoryID - b.focusHistoryID)[0];
+            if (w) root.bring(w);
+            root.awaited = null;
+        }
+    }
+    // the user went on: a window that opens late still finds its place, an old one stays
+    Connections {
+        target: NavGesture
+        function onStarted() { root.awaited = null; }
     }
 
     // Windows asked to close. No picture of them may be asked for from here on: Hyprland

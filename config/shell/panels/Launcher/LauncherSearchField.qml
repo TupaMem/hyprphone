@@ -99,6 +99,7 @@ Rectangle {
 
             Text {
                 text: LauncherSearch.mode ? LauncherSearch.mode.hint
+                    : AppLaunch.picker ? I18nService.tr("Search apps")
                     : PhoneConfig.enabled ? I18nService.tr("Search apps, settings and actions")
                     : I18nService.tr("Search apps, files or commands...")
                 visible: !input.text
