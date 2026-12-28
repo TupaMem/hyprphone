@@ -12,7 +12,8 @@
 #            stable: newest tag ("Release"; falls back to main while there are no tags)
 #
 # Packages are never installed here (they belong to the system: on Eidolon that page updates
-# them first, with eidolon-update); the Rust parts are rebuilt when cargo is there.
+# them first, with eidolon-update); what is compiled is built anew when its sources changed,
+# with compilers that Eidolon lends for it (scripts/hyprphone-tools.sh) or that are there.
 # Local changes in the checkout stop the update.
 set -uo pipefail
 
@@ -73,7 +74,12 @@ args=(--yes --no-packages --no-autologin --force-arch)
 
 had_roles="$(ls "$HOME/.config/pipewire/pipewire-pulse.conf.d/60-hyprphone-roles.conf" 2>/dev/null)"
 say "Installing ($TYPE)"
-bash "$DIR/install.sh" "${args[@]}" || die "install.sh failed"
+if [ "$TYPE" = all ] && ! command -v cargo >/dev/null 2>&1 && ! bash "$DIR/install.sh" --touch-built; then
+    bash "$DIR/scripts/hyprphone-tools.sh" bash "$DIR/install.sh" "${args[@]}" || die "install.sh failed"
+    command -v cargo >/dev/null 2>&1 || rm -rf -- "$DIR/touch/target"   # as big as the compilers
+else
+    bash "$DIR/install.sh" "${args[@]}" || die "install.sh failed"
+fi
 
 if [ "$TYPE" = all ]; then
     systemctl --user daemon-reload >/dev/null 2>&1 || true

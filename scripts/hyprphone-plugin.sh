@@ -9,6 +9,10 @@ header=/usr/include/hyprland/src/version.h
 dir="$HOME/.cache/hyprphone"
 so="$dir/hpnav-$(cat "$src" "$header" | sha256sum | cut -c1-12).so"
 if [ ! -f "$so" ]; then
+    # no compiler here: again, with one
+    if ! command -v g++ >/dev/null 2>&1 && [ -z "$HYPRPHONE_TOOLS" ] && [ -x "$HOME/.local/bin/hyprphone-tools" ]; then
+        HYPRPHONE_TOOLS=1 exec "$HOME/.local/bin/hyprphone-tools" "$0" "$@"
+    fi
     mkdir -p "$dir"
     rm -f "$dir"/hpnav-*.so
     # shellcheck disable=SC2046

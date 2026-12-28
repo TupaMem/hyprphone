@@ -56,6 +56,7 @@ while [ $# -gt 0 ]; do
         --no-autologin) NO_AUTOLOGIN=1 ;;
         --no-packages) NO_PACKAGES=1 ;;
         --no-build) NO_BUILD=1 ;;
+        --touch-built) TOUCH_BUILT=1 ;;   # for update.sh: only tells whether the Rust parts are up to date
         --force-arch) FORCE_ARCH=1 ;;
         --minimal) MODE="minimal" ;;
         --full) MODE="full" ;;
@@ -76,6 +77,16 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+
+# What the installed ones were built from: without cargo they stay as long as it is the same
+TOUCH_STAMP="$HOME/.local/state/hyprphone/touch-built"
+touch_sum() { (cd "$REPO_DIR" && find touch config/systemd -path touch/target -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-64); }
+touch_built() {
+    local b
+    for b in touch-shell hyprphone-kbd hyprphone-rescue hyprphone-screen; do [ -x "$HOME/.local/bin/$b" ] || return 1; done
+    [ "$(cat "$TOUCH_STAMP" 2>/dev/null)" = "$(touch_sum)" ]
+}
+if [ "${TOUCH_BUILT:-0}" = 1 ]; then touch_built; exit; fi
 
 # ── UI helpers ───────────────────────────────────────────────────────────────
 if [ -t 1 ]; then
@@ -292,6 +303,8 @@ do_uninstall() {
         "$HOME/.local/bin/hyprphone-rescue" \
         "$HOME/.local/bin/hyprphone-screen" \
         "$HOME/.local/bin/hyprphone-plugin" \
+        "$HOME/.local/bin/hyprphone-tools" \
+        "$HOME/.local/state/hyprphone/touch-built" \
         "$HOME/.local/share/hyprphone/plugin" \
         "$HOME/.cache/hyprphone" \
         "$HOME/.config/systemd/user/hyprphone-kbd.service" \
@@ -492,11 +505,14 @@ ok "Electron/Chromium apps: Wayland input method on (~/.config/electron-flags.co
 
 # 5b. Rust parts: touch daemon, on-screen keyboard, rescue app picker ─────────
 info "Building touch-shell, hyprphone-kbd, hyprphone-rescue and hyprphone-screen"
+[ "$SHELL_ONLY" = "1" ] || run install -Dm755 "$REPO_DIR/scripts/hyprphone-tools.sh" "$HOME/.local/bin/hyprphone-tools"
 # --no-packages only skips pacman: these are built whenever cargo is there, because
 # without them the phone has no on-screen keyboard, gestures or rescue picker
 # (Eidolon's desktop setup runs this installer with --no-packages).
 if [ "$SHELL_ONLY" = "1" ] || [ "$NO_BUILD" = "1" ]; then
     warn "touch-shell, hyprphone-kbd, hyprphone-rescue, hyprphone-screen not built (--shell-only or --no-build)"
+elif ! command -v cargo >/dev/null 2>&1 && touch_built; then
+    ok "unchanged since they were built"
 elif command -v cargo >/dev/null 2>&1 || [ "$DRY_RUN" = "1" ]; then
     run cargo build --release --manifest-path "$REPO_DIR/touch/Cargo.toml"
     run install -Dm755 "$REPO_DIR/touch/target/release/touch-shell" "$HOME/.local/bin/touch-shell"
@@ -520,6 +536,7 @@ elif command -v cargo >/dev/null 2>&1 || [ "$DRY_RUN" = "1" ]; then
         warn "could not add $USER to the input group: run 'sudo usermod -aG input $USER' and reboot, or touch gestures stay off"
     fi
     setup_uinput
+    if [ "$DRY_RUN" != "1" ]; then mkdir -p "$(dirname "$TOUCH_STAMP")" && touch_sum > "$TOUCH_STAMP"; fi
     ok "touch-shell, hyprphone-kbd, hyprphone-rescue, hyprphone-screen -> ~/.local/bin (user services hyprphone-*.service)"
 else
     warn "cargo not found, so the on-screen keyboard (hyprphone-kbd), touch gestures (touch-shell), the rescue picker and screen off (hyprphone-screen) were NOT installed"

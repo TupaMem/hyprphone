@@ -1752,7 +1752,6 @@
     "Touch gestures daemon (built by install.sh from touch/)": "Touch gestures daemon (built by install.sh from touch/)",
     "Rescue app picker that works without the shell": "Rescue app picker that works without the shell",
     "Screen off and on with the power key": "Screen off and on with the power key",
-    "Builds the keyboard, gestures and rescue picker": "Builds the keyboard, gestures and rescue picker",
     "Updates hyprphone from TupaMem/hyprphone": "Updates hyprphone from TupaMem/hyprphone",
     "Finds fonts for the keyboard and rescue picker": "Finds fonts for the keyboard and rescue picker",
     "Back gesture (sends Escape)": "Back gesture (sends Escape)",

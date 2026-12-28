@@ -1507,7 +1507,6 @@
     "Touch gestures daemon (built by install.sh from touch/)": "Служба жестов (install.sh собирает из touch/)",
     "Rescue app picker that works without the shell": "Аварийный выбор приложений, работает без оболочки",
     "Screen off and on with the power key": "Выключение экрана кнопкой питания",
-    "Builds the keyboard, gestures and rescue picker": "Собирает клавиатуру, жесты и аварийный выбор",
     "Updates hyprphone from TupaMem/hyprphone": "Обновляет hyprphone из TupaMem/hyprphone",
     "Finds fonts for the keyboard and rescue picker": "Находит шрифты для клавиатуры и аварийного выбора",
     "Back gesture (sends Escape)": "Жест «Назад» (нажимает Escape)",

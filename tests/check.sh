@@ -11,6 +11,8 @@ check() { if "$@"; then echo "ok:   $*"; else echo "FAIL: $*"; fail=1; fi; }
 bash -n "$REPO/install.sh"
 sh -n "$REPO/scripts/hyprphone-keyboard.sh"
 sh -n "$REPO/scripts/hyprphone-plugin.sh"
+bash -n "$REPO/scripts/hyprphone-tools.sh"
+bash -n "$REPO/update.sh"
 echo "ok:   shell syntax"
 
 python3 - "$REPO/config/nandoroid/config.json" <<'PY'
@@ -312,5 +314,34 @@ HOME="$H2" HYPRPHONE_REPO="$BARE" PATH="$TMP/fake:$PATH" "$H2/.local/bin/hyprpho
 [ -d "$H2/.local/share/hyprphone/source/.git" ]
 jq -e --arg d "$H2/.local/share/hyprphone/source" '.install_dir == $d' "$H2/.config/nandoroid/install_state.json" >/dev/null
 echo "ok:   hyprphone-update fetches a missing checkout"
+
+# Without compilers an update borrows them from eidolon-update, only when the Rust parts
+# changed, and gives them back. A PATH of links leaves this machine's own compilers out.
+B="$TMP/borrow"; mkdir -p "$B"
+for d in /usr/bin /bin; do for f in "$d"/*; do case "${f##*/}" in cargo|rustc|g++|eidolon-update|systemctl|pgrep|install) ;; *) ln -sf "$f" "$B/" ;; esac; done; done
+cp "$TMP"/fake/{install,systemctl,pgrep} "$B/"
+cat > "$B/eidolon-update" <<'SH'
+#!/bin/sh
+echo "$1" >> "$LOG"
+case "$1" in
+    tools) [ ! -e "$LOG.fail" ] || exit 1; for c in cargo g++; do printf '#!/bin/sh\necho "%s $CARGO_HOME" >> "$LOG"\n' $c > "$B/$c"; chmod 755 "$B/$c"; done ;;
+    tools-off) rm -f "$B/cargo" "$B/g++" ;;
+esac
+SH
+chmod 755 "$B/eidolon-update"
+borrow() { : > "$TMP/borrow.log"; HOME="$H2" B="$B" LOG="$TMP/borrow.log" XDG_RUNTIME_DIR="$TMP" WAYLAND_DISPLAY="" HYPRPHONE_REPO="$BARE" PATH="$B" "$H2/.local/bin/hyprphone-update" all > "$TMP/update.log" 2>&1 || { tail -n 20 "$TMP/update.log"; false; }; }
+for b in touch-shell hyprphone-kbd hyprphone-rescue hyprphone-screen; do printf '#!/bin/sh\n' > "$H2/.local/bin/$b"; chmod 755 "$H2/.local/bin/$b"; done
+rm -f "$H2/.local/state/hyprphone/touch-built"
+borrow
+[ "$(grep -v -e '^g++' "$TMP/borrow.log" | cut -d' ' -f1 | uniq | head -n 3 | paste -sd,)" = tools,cargo,tools-off ]
+home="$(sed -n 's/^cargo //p' "$TMP/borrow.log")"; [ -n "$home" ] && [ ! -e "$home" ]
+[ ! -e "$B/cargo" ]
+borrow
+if grep -q cargo "$TMP/borrow.log"; then echo "FAIL: unchanged Rust parts were built again"; fail=1; fi
+echo "// changed" >> "$BARE/touch/src/main.rs"
+git -C "$BARE" -c user.name=t -c user.email=t@localhost -c commit.gpgsign=false commit -qam change
+borrow
+grep -q cargo "$TMP/borrow.log"
+echo "ok:   an update borrows the compilers when it needs them"
 
 exit "$fail"
