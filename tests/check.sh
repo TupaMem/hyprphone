@@ -218,7 +218,7 @@ if command -v qmlformat >/dev/null 2>&1; then
              panels/Settings/Settings.qml \
              panels/SystemMonitor/SystemMonitorPanel.qml \
              panels/SystemMonitor/pages/OverviewPage.qml panels/SystemMonitor/pages/ProcessesPage.qml \
-             panels/Dashboard/DashboardContent.qml panels/Dashboard/DashCalendar.qml \
+             panels/Dashboard/DashboardContent.qml panels/Dashboard/DashDayList.qml panels/Dashboard/DashScheduleTimeline.qml panels/Dashboard/DashScheduleEventEditor.qml panels/Dashboard/AlarmView.qml panels/Dashboard/TimerView.qml widgets/DialogCard.qml panels/Dialog/DialogPanel.qml \
              panels/Session/SessionContent.qml panels/QuickActions/QuickActionsContent.qml \
              panels/Overview/Overview.qml panels/WallpaperSelector/WallpaperSelectorContent.qml \
              panels/WallpaperSelector/WallSelHeader.qml panels/WallpaperSelector/WallSelGridIsland.qml \

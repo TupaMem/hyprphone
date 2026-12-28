@@ -335,10 +335,9 @@ Item {
             id: headerRow
 
             Layout.fillWidth: true
-            spacing: 5 * Appearance.effectiveScale
+            spacing: 12 * Appearance.effectiveScale // the touch areas of the arrows meet
 
             CalendarHeaderButton {
-                compact: root.compact
                 buttonText: (root.monthShift !== 0 ? "• " : "") + root.getMonthYearHeader(root.viewingDate)
                 tooltipText: (root.monthShift === 0) ? "" : I18nService.tr("Jump to current month")
                 colBackground: "transparent"
@@ -355,7 +354,6 @@ Item {
 
             CalendarHeaderButton {
                 forceCircle: true
-                compact: root.compact
                 colBackground: "transparent"
                 onClicked: {
                     root.monthShift--;
@@ -373,7 +371,6 @@ Item {
 
             CalendarHeaderButton {
                 forceCircle: true
-                compact: root.compact
                 colBackground: "transparent"
                 onClicked: {
                     root.monthShift++;
@@ -456,6 +453,7 @@ Item {
                             readonly property var cell: root.calendarLayout[weekIndex][index]
 
                             cellSize: root.cellSize
+                            touchPad: Math.min(root.cellSpacing, root.rowSpacing) / 2
                             day: cell.day.toString()
                             isToday: cell.today
                             picked: cell.today !== -1 && root.pickedDay === `${root.viewingDate.getFullYear()}-${String(root.viewingDate.getMonth() + 1).padStart(2, "0")}-${String(cell.day).padStart(2, "0")}`

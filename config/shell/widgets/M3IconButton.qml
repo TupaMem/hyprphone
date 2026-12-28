@@ -12,7 +12,7 @@ RippleButton {
     
     implicitWidth: 40 * Appearance.effectiveScale
     implicitHeight: 40 * Appearance.effectiveScale
-    buttonRadius: 20 * Appearance.effectiveScale
+    buttonRadius: Appearance.rounding.button
     
     colBackground: isM3Highlighted ? Appearance.m3colors.m3secondaryContainer : "transparent"
     

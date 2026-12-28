@@ -119,7 +119,7 @@ Item {
         y: ghostY.value
         width: root.held?.full.w ?? 0
         height: root.held?.full.h ?? 0
-        radius: 30 * root.s
+        radius: Appearance.rounding.panel
         color: Appearance.colors.colPrimary
         opacity: 0.35
         Spring { id: ghostX; response: 0.24 }
@@ -203,7 +203,7 @@ Item {
         readonly property color ink: primary ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
         Layout.preferredWidth: Math.max(88 * root.s, words.implicitWidth + 20 * root.s)
         implicitHeight: 56 * root.s
-        buttonRadius: 20 * root.s
+        buttonRadius: Appearance.rounding.button
         focusPolicy: Qt.NoFocus
         colBackground: primary ? Appearance.colors.colPrimary : "transparent"
         contentItem: Item {
@@ -230,7 +230,7 @@ Item {
         y: parent.height - taken + away.value
         width: buttons.implicitWidth + 16 * root.s
         height: 72 * root.s
-        radius: 28 * root.s
+        radius: Appearance.rounding.panel
         color: Appearance.colors.colLayer0
         visible: here || away.running
         onHereChanged: away.glideTo(here ? 0 : taken + 20 * root.s)

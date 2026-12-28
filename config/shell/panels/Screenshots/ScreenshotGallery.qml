@@ -130,7 +130,7 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
             text: I18nService.tr("Screenshots")
             color: Appearance.colors.colOnLayer0
-            font.pixelSize: 20 * root.s
+            font.pixelSize: Appearance.font.pixelSize.larger
         }
 
         MaterialSymbol {
@@ -189,7 +189,7 @@ PanelWindow {
         anchors.centerIn: parent
         text: I18nService.tr("No screenshots yet")
         color: Appearance.colors.colOnLayer0
-        font.pixelSize: 16 * root.s
+        font.pixelSize: Appearance.font.pixelSize.normal
     }
 
     // ── One of them ──
@@ -295,7 +295,7 @@ PanelWindow {
         Layout.fillWidth: true
         implicitHeight: 64 * root.s
         Layout.bottomMargin: 20 * root.s // the edge is for the swipe home
-        buttonRadius: 16 * root.s
+        buttonRadius: Appearance.rounding.normal
         focusPolicy: Qt.NoFocus
         colBackground: "transparent"
         colRipple: "#33ffffff"

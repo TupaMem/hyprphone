@@ -64,9 +64,8 @@ Scope {
                 }
 
                 // ── Auth Dialog ──
-                Rectangle {
+                DialogCard {
                     id: dialog
-                    anchors.centerIn: parent
                     width: {
                         const maxW = Math.min(parent.width - 48 * Appearance.effectiveScale, 560 * Appearance.effectiveScale);
                         if (DialogService.contentComponent !== null && DialogService.contentWidth > 0)
@@ -74,18 +73,6 @@ Scope {
                         return Math.max(280 * Appearance.effectiveScale, maxW);
                     }
                     implicitHeight: contentCol.implicitHeight + (48 * Appearance.effectiveScale)
-                    radius: 28 * Appearance.effectiveScale
-                    color: Appearance.m3colors.m3surfaceContainerHigh
-                    
-                    StyledRectangularShadow {
-                        target: dialog
-                        z: -1
-                    }
-
-                    // Block click-through: clicks on the card body must not
-                    // reach the scrim's dismiss MouseArea
-                    MouseArea { anchors.fill: parent }
-
                     ColumnLayout {
                         id: contentCol
                         anchors.fill: parent
@@ -157,8 +144,8 @@ Scope {
                             Item { Layout.fillWidth: true } // spacer
 
                             RippleButton {
-                                implicitHeight: 40 * Appearance.effectiveScale
-                                buttonRadius: 20 * Appearance.effectiveScale
+                                implicitHeight: Appearance.sizes.touchTarget
+                                buttonRadius: Appearance.rounding.full
                                 buttonText: DialogService.cancelText
                                 visible: buttonText !== ""
                                 colBackground: "transparent"
@@ -168,8 +155,8 @@ Scope {
                             }
 
                             RippleButton {
-                                implicitHeight: 40 * Appearance.effectiveScale
-                                buttonRadius: 20 * Appearance.effectiveScale
+                                implicitHeight: Appearance.sizes.touchTarget
+                                buttonRadius: Appearance.rounding.full
                                 buttonText: DialogService.confirmText
                                 colBackground: "transparent"
                                 colBackgroundHover: Appearance.colors.colLayer2Hover

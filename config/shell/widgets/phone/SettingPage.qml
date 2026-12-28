@@ -89,7 +89,7 @@ Flickable {
         parent: root.contentItem
         width: root.found?.width ?? 0
         height: root.found?.height ?? 0
-        radius: 20 * Appearance.effectiveScale
+        radius: Appearance.rounding.button
         color: Appearance.colors.colPrimary
         opacity: 0
         visible: opacity > 0

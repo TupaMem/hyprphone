@@ -63,7 +63,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.bottomMargin: 14 * Appearance.effectiveScale
         implicitHeight: heroCol.implicitHeight + (48 * Appearance.effectiveScale)
-        radius: 20 * Appearance.effectiveScale
+        radius: Appearance.rounding.button
         color: Appearance.m3colors.m3surfaceContainerHigh
 
         readonly property real s: Appearance.effectiveScale
@@ -175,7 +175,7 @@ ColumnLayout {
                     Layout.alignment: Qt.AlignTop
                     implicitWidth: statusPillRow.implicitWidth + 24 * hero.s
                     implicitHeight: 36 * hero.s
-                    radius: 18 * hero.s
+                    radius: Appearance.rounding.full
                     color: hero.statusBg
                     Behavior on color { ColorAnimation { duration: 200 } }
 
@@ -219,7 +219,7 @@ ColumnLayout {
                     Layout.preferredHeight: 44 * hero.s
                     implicitWidth: scanBtnRow.implicitWidth + 32 * hero.s
                     implicitHeight: 44 * hero.s
-                    buttonRadius: 22 * hero.s
+                    buttonRadius: Appearance.rounding.full
                     colBackground: SysCheckService.missingCount > 0 ? Appearance.colors.colErrorContainer : Appearance.colors.colPrimary
                     enabled: true
                     onClicked: {
@@ -250,7 +250,7 @@ ColumnLayout {
                     Layout.preferredHeight: 44 * hero.s
                     implicitWidth: installAllRow.implicitWidth + 32 * hero.s
                     implicitHeight: 44 * hero.s
-                    buttonRadius: 22 * hero.s
+                    buttonRadius: Appearance.rounding.full
                     colBackground: Appearance.colors.colSecondaryContainer
                     onClicked: {
                         var missing = SysCheckService.dependencyData.filter(d => !d.installed).map(d => d.package || d.name);
@@ -339,7 +339,7 @@ ColumnLayout {
                     id: catHeader
                     Layout.fillWidth: true
                     implicitHeight: 64 * Appearance.effectiveScale
-                    buttonRadius: 16 * Appearance.effectiveScale
+                    buttonRadius: Appearance.rounding.normal
                     colBackground: catItem.expanded ? Appearance.colors.colLayer1Hover : Appearance.m3colors.m3surfaceContainerHigh
                     onClicked: dependencyRoot.toggleCat(modelData.id)
 
@@ -395,7 +395,7 @@ ColumnLayout {
                         visible: catItem.expanded
                         color: catHeader.colBackground
                         z: -1
-                        radius: 16 * Appearance.effectiveScale
+                        radius: Appearance.rounding.normal
                         Rectangle {
                             anchors.bottom: parent.bottom
                             width: parent.width
@@ -410,7 +410,7 @@ ColumnLayout {
                     Layout.preferredHeight: catItem.expanded ? (depBody.implicitHeight + (32 * Appearance.effectiveScale)) : 0
                     clip: true
                     color: Appearance.colors.colLayer2
-                    radius: 16 * Appearance.effectiveScale
+                    radius: Appearance.rounding.normal
                     opacity: catItem.expanded ? 1 : 0
                     visible: Layout.preferredHeight > 0
                     Behavior on Layout.preferredHeight { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
@@ -450,7 +450,7 @@ ColumnLayout {
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: 0
                                     implicitHeight: 64 * Appearance.effectiveScale
-                                    radius: 12 * Appearance.effectiveScale
+                                    radius: Appearance.rounding.small
                                     color: cardHover.hovered ? Appearance.colors.colLayer2Hover : Appearance.m3colors.m3surfaceContainerHigh
 
                                     HoverHandler { id: cardHover }
@@ -504,7 +504,7 @@ ColumnLayout {
                                             visible: !modelData.installed
                                             implicitWidth: installBtnRow.implicitWidth + 24 * Appearance.effectiveScale
                                             implicitHeight: 32 * Appearance.effectiveScale
-                                            buttonRadius: 16 * Appearance.effectiveScale
+                                            buttonRadius: Appearance.rounding.full
                                             colBackground: Appearance.colors.colPrimary
                                             onClicked: dependencyRoot.installPackages([modelData.package || modelData.name])
 

@@ -28,7 +28,7 @@ RippleButton {
     readonly property string iconSource: isPlugin ? "" : Quickshell.iconPath(AppSearch.resolve(app ? app.icon : "application-x-executable"), "image-missing")
 
     width: (phoneLayout ? 100 : 90) * Appearance.effectiveScale
-    height: (phoneLayout ? 96 : 110) * Appearance.effectiveScale
+    height: (phoneLayout ? 112 : 110) * Appearance.effectiveScale
     
     colBackground: root.selected ? Qt.alpha(Appearance.m3colors.m3primary, 0.1) : "transparent"
     buttonRadius: 12 * Appearance.effectiveScale
@@ -56,9 +56,11 @@ RippleButton {
     }
     
     Column {
-        anchors.centerIn: parent
+        anchors.horizontalCenter: parent.horizontalCenter
+        // the icons of a row stand level, whether the names take one line or two
+        y: root.phoneLayout ? 6 * Appearance.effectiveScale : (parent.height - height) / 2
         spacing: 4 * Appearance.effectiveScale
-        width: parent.width - 16 * Appearance.effectiveScale
+        width: parent.width - (root.phoneLayout ? 4 : 16) * Appearance.effectiveScale
         
         Item {
             width: root.iconBox
@@ -119,6 +121,8 @@ RippleButton {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
+                wrapMode: root.phoneLayout && root.subtitle === "" ? Text.Wrap : Text.NoWrap
+                maximumLineCount: wrapMode === Text.Wrap ? 2 : 1
                 font.pixelSize: root.phoneLayout ? Appearance.font.pixelSize.small : Appearance.font.pixelSize.smaller
                 color: root.selected ? Appearance.m3colors.m3primary : Appearance.m3colors.m3onSurface
                 font.weight: root.selected ? Font.DemiBold : Font.Medium

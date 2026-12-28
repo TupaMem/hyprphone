@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import "../core"
 
 Singleton {
     id: root
@@ -23,6 +24,11 @@ Singleton {
     // Optional ESC interceptor for custom content (e.g. close a nested picker
     // before closing the dialog itself). Called instead of cancel() when set.
     property var escapeHandler: null
+
+    // how far from the bottom of the screen a dialog stands: near the thumb, and above the
+    // on-screen keyboard while that is up
+    property real bottomInset: Math.max(40 * Appearance.effectiveScale, OnScreenKeyboard.height + 12 * Appearance.effectiveScale)
+    Behavior on bottomInset { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
     property var _confirmCallback: null
     property var _cancelCallback: null

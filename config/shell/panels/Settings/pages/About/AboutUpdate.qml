@@ -77,7 +77,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.bottomMargin: 12 * root.s
         implicitHeight: hero.implicitHeight + 40 * root.s
-        radius: 28 * root.s
+        radius: Appearance.rounding.panel
         readonly property bool failed: VersionService.error !== ""
         color: failed ? Appearance.m3colors.m3errorContainer : VersionService.updateAvailable || VersionService.busy ? Appearance.m3colors.m3primaryContainer : Appearance.m3colors.m3surfaceContainerHigh
         readonly property color ink: failed ? Appearance.m3colors.m3onErrorContainer : VersionService.updateAvailable || VersionService.busy ? Appearance.m3colors.m3onPrimaryContainer : Appearance.colors.colOnLayer1

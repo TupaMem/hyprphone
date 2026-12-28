@@ -55,23 +55,9 @@ Scope {
                 }
 
                 // ── Auth Dialog ──
-                Rectangle {
+                DialogCard {
                     id: dialog
-                    anchors.centerIn: parent
-                    width: Math.max(280 * Appearance.effectiveScale, Math.min(parent.width - 48 * Appearance.effectiveScale, 560 * Appearance.effectiveScale))
                     implicitHeight: contentCol.implicitHeight + (48 * Appearance.effectiveScale)
-                    radius: 28 * Appearance.effectiveScale
-                    color: Appearance.m3colors.m3surfaceContainerHigh
-                    
-                    StyledRectangularShadow {
-                        target: dialog
-                        z: -1
-                    }
-
-                    // Block click-through: clicks on the card body must not
-                    // reach the scrim's dismiss MouseArea
-                    MouseArea { anchors.fill: parent }
-
                     ColumnLayout {
                         id: contentCol
                         anchors.fill: parent
@@ -119,7 +105,7 @@ Scope {
                                 id: inputContainer
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 52 * Appearance.effectiveScale
-                                radius: 8 * Appearance.effectiveScale // Reduced rounding as requested
+                                radius: Appearance.rounding.verysmall // Reduced rounding as requested
                                 color: "transparent" // Same as background
                                 border.width: passwordInput.activeFocus || PolkitService.failed ? Math.max(1, 2 * Appearance.effectiveScale) : Math.max(1, 1 * Appearance.effectiveScale)
                                 border.color: PolkitService.failed ? Appearance.m3colors.m3error : (passwordInput.input.activeFocus ? Appearance.m3colors.m3primary : Appearance.m3colors.m3outline)
@@ -185,8 +171,8 @@ Scope {
                             Item { Layout.fillWidth: true }
 
                             RippleButton {
-                                implicitHeight: 40 * Appearance.effectiveScale
-                                buttonRadius: 20 * Appearance.effectiveScale
+                                implicitHeight: Appearance.sizes.touchTarget
+                                buttonRadius: Appearance.rounding.full
                                 buttonText: I18nService.tr("Cancel")
                                 colBackground: "transparent"
                                 colBackgroundHover: Appearance.colors.colLayer2Hover
@@ -195,8 +181,8 @@ Scope {
                             }
 
                             RippleButton {
-                                implicitHeight: 40 * Appearance.effectiveScale
-                                buttonRadius: 20 * Appearance.effectiveScale
+                                implicitHeight: Appearance.sizes.touchTarget
+                                buttonRadius: Appearance.rounding.full
                                 buttonText: I18nService.tr("OK")
                                 colBackground: "transparent"
                                 colBackgroundHover: Appearance.colors.colLayer2Hover

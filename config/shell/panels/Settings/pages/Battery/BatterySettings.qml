@@ -28,7 +28,7 @@ SettingPage {
         Layout.fillWidth: true
         Layout.bottomMargin: 12 * root.s
         implicitHeight: 120 * root.s
-        radius: 28 * root.s
+        radius: Appearance.rounding.panel
         color: Appearance.m3colors.m3surfaceContainerHigh
         clip: true
         readonly property bool low: Battery.isLow && !Battery.isCharging

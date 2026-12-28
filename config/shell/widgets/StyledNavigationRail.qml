@@ -30,7 +30,7 @@ Rectangle {
     Behavior on Layout.preferredWidth { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
     Layout.fillWidth: false
     color: Appearance.colors.colLayer0
-    radius: 20 * Appearance.effectiveScale
+    radius: Appearance.rounding.button
     
     ColumnLayout {
         anchors.fill: parent
@@ -43,7 +43,7 @@ Rectangle {
             Layout.leftMargin: root.expanded ? (8 * Appearance.effectiveScale) : 0
             implicitWidth: 36 * Appearance.effectiveScale
             implicitHeight: 36 * Appearance.effectiveScale
-            buttonRadius: 18 * Appearance.effectiveScale
+            buttonRadius: Appearance.rounding.full
             colBackground: "transparent"
             onClicked: {
                 if (root.expandable) root.expanded = !root.expanded;
@@ -201,7 +201,7 @@ Rectangle {
                                 anchors.rightMargin: 12 * Appearance.effectiveScale
                                 implicitWidth: 32 * Appearance.effectiveScale
                                 implicitHeight: 32 * Appearance.effectiveScale
-                                buttonRadius: 16 * Appearance.effectiveScale
+                                buttonRadius: Appearance.rounding.full
                                 colBackground: "transparent"
                                 colBackgroundHover: Appearance.colors.colLayer1Hover
                                 colRipple: Appearance.colors.colLayer2

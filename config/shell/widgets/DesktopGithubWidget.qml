@@ -156,7 +156,7 @@ Item {
     Rectangle {
         id: card
         anchors.fill: parent
-        radius: 28 * Appearance.effectiveScale
+        radius: Appearance.rounding.panel
         color: root.bg
 
         layer.enabled: true

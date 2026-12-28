@@ -51,7 +51,7 @@ SegmentedWrapper {
                     readonly property bool current: root.value === modelData
                     Layout.fillWidth: true
                     implicitHeight: 64 * root.s
-                    buttonRadius: 16 * root.s
+                    buttonRadius: Appearance.rounding.normal
                     focusPolicy: Qt.NoFocus
                     colBackground: current ? Appearance.colors.colPrimary : Appearance.m3colors.m3surfaceContainerLow
                     onClicked: root.chosen(modelData)

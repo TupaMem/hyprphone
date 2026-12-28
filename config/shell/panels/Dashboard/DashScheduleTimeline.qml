@@ -47,7 +47,8 @@ Item {
         // ── Day navigation header ──
         RowLayout {
             anchors.fill: parent
-            anchors.margins: 12 * Appearance.effectiveScale
+            anchors.margins: 4 * Appearance.effectiveScale
+            anchors.leftMargin: 12 * Appearance.effectiveScale
             spacing: 8 * Appearance.effectiveScale
 
             // Interactive day label — click returns to today
@@ -55,13 +56,15 @@ Item {
                 id: labelSlot
 
                 implicitWidth: labelText.width + 18 * Appearance.effectiveScale
-                implicitHeight: 32 * Appearance.effectiveScale
+                implicitHeight: Appearance.sizes.touchTarget
 
                 Rectangle {
                     id: labelPill
 
                     anchors.fill: parent
-                    radius: 16 * Appearance.effectiveScale
+                    anchors.topMargin: 8 * Appearance.effectiveScale
+                    anchors.bottomMargin: 8 * Appearance.effectiveScale
+                    radius: Appearance.rounding.full
                     visible: ctrl.dayOffset !== 0
                     color: labelMouse.containsMouse ? Appearance.colors.colLayer2 : "transparent"
 
@@ -118,9 +121,9 @@ Item {
                 spacing: 4 * Appearance.effectiveScale
 
                 RippleButton {
-                    implicitWidth: 32 * Appearance.effectiveScale
-                    implicitHeight: 32 * Appearance.effectiveScale
-                    buttonRadius: 16 * Appearance.effectiveScale
+                    implicitWidth: Appearance.sizes.touchTarget
+                    implicitHeight: Appearance.sizes.touchTarget
+                    buttonRadius: Appearance.rounding.full
                     colBackground: "transparent"
                     colBackgroundHover: Appearance.colors.colLayer2
                     colRipple: Appearance.colors.colLayer2Active
@@ -140,9 +143,9 @@ Item {
                 }
 
                 RippleButton {
-                    implicitWidth: 32 * Appearance.effectiveScale
-                    implicitHeight: 32 * Appearance.effectiveScale
-                    buttonRadius: 16 * Appearance.effectiveScale
+                    implicitWidth: Appearance.sizes.touchTarget
+                    implicitHeight: Appearance.sizes.touchTarget
+                    buttonRadius: Appearance.rounding.full
                     colBackground: "transparent"
                     colBackgroundHover: Appearance.colors.colLayer2
                     colRipple: Appearance.colors.colLayer2Active
@@ -174,7 +177,16 @@ Item {
         color: Appearance.m3colors.m3surfaceContainer
         radius: Appearance.rounding.large
 
+        DashDayList {
+            ctrl: rootView.ctrl
+            eventColor: rootView.eventContainer
+            visible: ctrl.dayAsList
+            anchors.fill: parent
+            anchors.margins: 12 * Appearance.effectiveScale
+        }
+
         ColumnLayout {
+            visible: !ctrl.dayAsList
             anchors.fill: parent
             anchors.margins: 12 * Appearance.effectiveScale
             // No extra inset on the left: the centered hour labels then sit the
@@ -560,7 +572,7 @@ Item {
                             Rectangle {
                                 width: 10 * Appearance.effectiveScale
                                 height: 10 * Appearance.effectiveScale
-                                radius: 5 * Appearance.effectiveScale
+                                radius: Appearance.rounding.full
                                 color: Appearance.m3colors.m3onSurface
                                 x: ctrl.gutterWidth - 5 * Appearance.effectiveScale
                                 y: -4 * Appearance.effectiveScale
@@ -583,6 +595,10 @@ Item {
             anchors.fill: parent
             tooltipText: I18nService.tr("Add")
             tooltipOpenText: I18nService.tr("Close")
+            colBackground: Appearance.colors.colPrimary
+            colOnColor: Appearance.colors.colOnPrimary
+            colAction: Appearance.m3colors.m3primaryContainer
+            colOnAction: Appearance.m3colors.m3onPrimaryContainer
             actions: [
                 {
                     icon: "event",

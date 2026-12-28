@@ -100,7 +100,7 @@ Scope {
                             Layout.alignment: Qt.AlignVCenter
                             implicitWidth: 48 * Appearance.effectiveScale
                             implicitHeight: 48 * Appearance.effectiveScale
-                            buttonRadius: 24 * Appearance.effectiveScale
+                            buttonRadius: Appearance.rounding.full
                             colBackground: "transparent"
                             onClicked: root.sidebarExpanded = !root.sidebarExpanded
                             
@@ -126,7 +126,7 @@ Scope {
                             Layout.alignment: Qt.AlignVCenter
                             implicitWidth: 48 * Appearance.effectiveScale
                             implicitHeight: 48 * Appearance.effectiveScale
-                            buttonRadius: 24 * Appearance.effectiveScale
+                            buttonRadius: Appearance.rounding.full
                             colBackground: "transparent"
                             onClicked: GlobalStates.systemMonitorOpen = false
                             
@@ -174,7 +174,7 @@ Scope {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     color: Appearance.colors.colLayer1
-                    radius: 20 * Appearance.effectiveScale
+                    radius: Appearance.rounding.button
                     clip: true
                     
                     Item {

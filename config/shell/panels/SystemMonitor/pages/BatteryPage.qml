@@ -42,7 +42,7 @@ Flickable {
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: heroCol.implicitHeight + (32 * Appearance.effectiveScale)
-            radius: 16 * Appearance.effectiveScale
+            radius: Appearance.rounding.normal
             color: Appearance.colors.colLayer2
             border.width: Math.max(1, 1 * Appearance.effectiveScale)
             border.color: Functions.ColorUtils.applyAlpha(Appearance.colors.colOutlineVariant, 0.15)
@@ -201,7 +201,7 @@ Flickable {
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: techCol.implicitHeight + (32 * Appearance.effectiveScale)
-            radius: 16 * Appearance.effectiveScale
+            radius: Appearance.rounding.normal
             color: Appearance.colors.colLayer2
             border.width: Math.max(1, 1 * Appearance.effectiveScale)
             border.color: Functions.ColorUtils.applyAlpha(Appearance.colors.colOutlineVariant, 0.15)
@@ -255,7 +255,7 @@ Flickable {
         property var materialShape: MaterialShape.Shape.Cookie12Sided
         
         implicitHeight: Math.round(width * 0.8)
-        radius: 16 * Appearance.effectiveScale
+        radius: Appearance.rounding.normal
         color: Appearance.colors.colLayer2
         border.width: Math.max(1, 1 * Appearance.effectiveScale)
         border.color: Functions.ColorUtils.applyAlpha(Appearance.colors.colOutlineVariant, 0.15)

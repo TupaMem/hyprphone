@@ -34,13 +34,14 @@ Item {
         // ── Header ──
         RowLayout {
             anchors.fill: parent
-            anchors.margins: 12 * Appearance.effectiveScale
+            anchors.leftMargin: 6 * Appearance.effectiveScale
+            anchors.rightMargin: 12 * Appearance.effectiveScale
             spacing: 8 * Appearance.effectiveScale
 
             RippleButton {
-                implicitWidth: 36 * Appearance.effectiveScale
-                implicitHeight: 36 * Appearance.effectiveScale
-                buttonRadius: 18 * Appearance.effectiveScale
+                implicitWidth: Appearance.sizes.touchTarget
+                implicitHeight: Appearance.sizes.touchTarget
+                buttonRadius: Appearance.rounding.full
                 colBackground: "transparent"
                 colRipple: Appearance.colors.colLayer2Active
                 onClicked: ctrl.backFromReminderEditor()
@@ -66,9 +67,9 @@ Item {
             // Delete button (only when editing)
             RippleButton {
                 visible: ctrl._editingReminderId !== ""
-                implicitWidth: 36 * Appearance.effectiveScale
-                implicitHeight: 36 * Appearance.effectiveScale
-                buttonRadius: 18 * Appearance.effectiveScale
+                implicitWidth: Appearance.sizes.touchTarget
+                implicitHeight: Appearance.sizes.touchTarget
+                buttonRadius: Appearance.rounding.full
                 colBackground: "transparent"
                 onClicked: ctrl.deleteEditingReminder()
 
@@ -87,6 +88,8 @@ Item {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.preferredHeight: reminderFormLayout.implicitHeight + 24 * Appearance.effectiveScale
+            Layout.maximumHeight: Layout.preferredHeight // no higher than what is in it
             color: Appearance.m3colors.m3surfaceContainer
             radius: Appearance.rounding.large
             clip: true
@@ -107,7 +110,7 @@ Item {
                 StyledTextInput {
                     id: reminderTextField
                     Layout.fillWidth: true
-                    implicitHeight: 44 * Appearance.effectiveScale
+                    implicitHeight: Appearance.sizes.touchTarget
                     inputRadius: Appearance.rounding.small / Appearance.effectiveScale
                     backgroundColor: Appearance.m3colors.m3surfaceContainerHighest
                     placeholder: I18nService.tr("Remind me to...")
@@ -131,7 +134,7 @@ Item {
 
                     RippleButton {
                         Layout.fillWidth: true
-                        implicitHeight: 40 * Appearance.effectiveScale
+                        implicitHeight: Appearance.sizes.touchTarget
                         buttonRadius: Appearance.rounding.small
                         colBackground: Appearance.m3colors.m3surfaceContainerHighest
                         colRipple: Appearance.colors.colLayer2Active
@@ -172,7 +175,7 @@ Item {
 
                     RippleButton {
                         Layout.fillWidth: true
-                        implicitHeight: 40 * Appearance.effectiveScale
+                        implicitHeight: Appearance.sizes.touchTarget
                         buttonRadius: Appearance.rounding.small
                         colBackground: Appearance.m3colors.m3surfaceContainerHighest
                         colRipple: Appearance.colors.colLayer2Active
@@ -198,17 +201,17 @@ Item {
                         }
                     }
                 }
-
-                Item { implicitHeight: 8 * Appearance.effectiveScale }
             }
         }
         }
 
+        Item { Layout.fillHeight: true }
+
         // ── Save button — pinned at bottom (outside scrollable area) ──
         RippleButton {
             Layout.fillWidth: true
-            implicitHeight: 44 * Appearance.effectiveScale
-            buttonRadius: 22 * Appearance.effectiveScale
+            implicitHeight: Appearance.sizes.touchTarget
+            buttonRadius: Appearance.rounding.full
             enabled: ctrl.reminderText.trim() !== ""
             colBackground: Appearance.colors.colSecondaryContainer
             colRipple: Functions.ColorUtils.applyAlpha(Appearance.colors.colOnSecondaryContainer, 0.15)

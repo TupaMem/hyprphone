@@ -216,7 +216,7 @@ Item {
             Rectangle {
                 id: popupBgRect
                 anchors.fill: parent
-                radius: 12 * Appearance.effectiveScale
+                radius: Appearance.rounding.small
                 color: Appearance.m3colors.m3surfaceContainerHigh || Qt.darker(Appearance.colors.colLayer2, 1.05)
                 clip: true
             }
@@ -245,7 +245,7 @@ Item {
                 RippleButton {
                     width: parent.width
                     implicitHeight: 40 * Appearance.effectiveScale
-                    buttonRadius: 12 * Appearance.effectiveScale
+                    buttonRadius: Appearance.rounding.small
                     colBackground: "transparent"
                     colBackgroundHover: Appearance.m3colors.m3secondaryContainer
                     onClicked: {
@@ -295,7 +295,7 @@ Item {
             highlightFollowsCurrentItem: true
             highlight: Rectangle {
                 color: Appearance.m3colors.m3secondaryContainer || Appearance.colors.colLayer2Hover
-                radius: 12 * Appearance.effectiveScale
+                radius: Appearance.rounding.small
                 z: 0
             }
             
@@ -303,7 +303,7 @@ Item {
                 id: delegateRoot
                 width: listView.width
                 implicitHeight: 40 * Appearance.effectiveScale
-                buttonRadius: 12 * Appearance.effectiveScale
+                buttonRadius: Appearance.rounding.small
                 colBackground: "transparent"
                 colBackgroundHover: "transparent" // Use Listview highlight instead
                 colRipple: Appearance.colors.colLayer2Active

@@ -14,6 +14,7 @@ GridLayout {
     property var choices: []
     property var value
     signal chosen(var value)
+    property color colPlain: Appearance.m3colors.m3surfaceContainerLow // of the ones not chosen
 
     readonly property real s: Appearance.effectiveScale
     // the widest word, and how many of that width fit beside each other
@@ -37,9 +38,9 @@ GridLayout {
             readonly property bool current: modelData.value === root.value
             Layout.fillWidth: true
             implicitHeight: 48 * root.s
-            buttonRadius: current ? height / 2 : 12 * root.s
+            buttonRadius: current ? height / 2 : Appearance.rounding.small
             focusPolicy: Qt.NoFocus
-            colBackground: current ? Appearance.colors.colPrimary : Appearance.m3colors.m3surfaceContainerLow
+            colBackground: current ? Appearance.colors.colPrimary : root.colPlain
             onClicked: root.chosen(modelData.value)
             leftPadding: 8 * root.s
             rightPadding: 8 * root.s

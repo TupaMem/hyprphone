@@ -296,7 +296,7 @@ import Quickshell.Io
                                             anchors.top: parent.top; anchors.left: parent.left
                                             anchors.margins: 8 * Appearance.effectiveScale
                                             width: 28 * Appearance.effectiveScale; height: 28 * Appearance.effectiveScale
-                                            radius: 14 * Appearance.effectiveScale
+                                            radius: Appearance.rounding.full
                                             color: Appearance.colors.colPrimary
 
                                             MaterialSymbol {
@@ -349,7 +349,7 @@ import Quickshell.Io
                                             RippleButton {
                                                 id: similarBtn
                                                 visible: delegateRoot.wallhavenId !== ""
-                                                implicitWidth: 36 * Appearance.effectiveScale; implicitHeight: 36 * Appearance.effectiveScale; buttonRadius: 18 * Appearance.effectiveScale; colBackground: "transparent"
+                                                implicitWidth: 36 * Appearance.effectiveScale; implicitHeight: 36 * Appearance.effectiveScale; buttonRadius: Appearance.rounding.full; colBackground: "transparent"
                                                 MaterialSymbol {
                                                     anchors.centerIn: parent; text: "auto_awesome"; iconSize: 20 * Appearance.effectiveScale; color: "white"
                                                     fill: parent.hovered ? 1 : 0
@@ -361,7 +361,7 @@ import Quickshell.Io
                                             RippleButton {
                                                 id: favBtn
                                                 visible: !delegateRoot.inWallhavenMode && !delegateRoot.inNaiveMode && !delegateRoot.inLiveMode && currentFilePath !== ""
-                                                implicitWidth: 36 * Appearance.effectiveScale; implicitHeight: 36 * Appearance.effectiveScale; buttonRadius: 18 * Appearance.effectiveScale; colBackground: "transparent"
+                                                implicitWidth: 36 * Appearance.effectiveScale; implicitHeight: 36 * Appearance.effectiveScale; buttonRadius: Appearance.rounding.full; colBackground: "transparent"
                                                 readonly property bool isFav: currentFilePath !== "" && Wallpapers.isFavorite(currentFilePath)
                                                 MaterialSymbol {
                                                     anchors.centerIn: parent; text: "favorite"; iconSize: 20 * Appearance.effectiveScale
@@ -376,7 +376,7 @@ import Quickshell.Io
                                             RippleButton {
                                                 id: downloadOnlyBtn
                                                 visible: (delegateRoot.inWallhavenMode || delegateRoot.inNaiveMode) && (model.full || "") !== ""
-                                                implicitWidth: 36 * Appearance.effectiveScale; implicitHeight: 36 * Appearance.effectiveScale; buttonRadius: 18 * Appearance.effectiveScale; colBackground: "transparent"
+                                                implicitWidth: 36 * Appearance.effectiveScale; implicitHeight: 36 * Appearance.effectiveScale; buttonRadius: Appearance.rounding.full; colBackground: "transparent"
                                                 MaterialSymbol {
                                                     anchors.centerIn: parent; text: "download"; iconSize: 20 * Appearance.effectiveScale; color: "white"
                                                     fill: parent.hovered ? 1 : 0
@@ -395,7 +395,7 @@ import Quickshell.Io
                                                 id: downloadApplyBtn
                                                 visible: (delegateRoot.inWallhavenMode || delegateRoot.inNaiveMode) && (model.full || "") !== ""
                                                 enabled: !delegateRoot.gridLocked
-                                                implicitWidth: 36 * Appearance.effectiveScale; implicitHeight: 36 * Appearance.effectiveScale; buttonRadius: 18 * Appearance.effectiveScale; colBackground: "transparent"
+                                                implicitWidth: 36 * Appearance.effectiveScale; implicitHeight: 36 * Appearance.effectiveScale; buttonRadius: Appearance.rounding.full; colBackground: "transparent"
                                                 MaterialSymbol {
                                                     anchors.centerIn: parent; text: "wallpaper"; iconSize: 20 * Appearance.effectiveScale; color: "white"
                                                     fill: (parent.enabled && parent.hovered) ? 1 : 0
@@ -415,7 +415,7 @@ import Quickshell.Io
                                         Rectangle {
                                             visible: delegateRoot.inWallhavenMode && (model.resolution || "") !== ""
                                             anchors.top: parent.top; anchors.left: parent.left; anchors.margins: 8 * Appearance.effectiveScale
-                                            width: resText.implicitWidth + (12 * Appearance.effectiveScale); height: 20 * Appearance.effectiveScale; radius: 10 * Appearance.effectiveScale; color: Qt.rgba(0,0,0, 0.5)
+                                            width: resText.implicitWidth + (12 * Appearance.effectiveScale); height: 20 * Appearance.effectiveScale; radius: Appearance.rounding.full; color: Qt.rgba(0,0,0, 0.5)
                                             StyledText {
                                                 id: resText; anchors.centerIn: parent; text: model.resolution || ""
                                                 font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: "white"

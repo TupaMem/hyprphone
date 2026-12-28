@@ -52,7 +52,7 @@ const at = Math.max(0, options.findIndex(o => o.value === shown?.value)) * list.
         width: parent.width
         height: Math.min(root.height * 0.82, content.implicitHeight + 24 * root.s) + 40 * root.s
         y: root.height - (height - 40 * root.s) * rise.value / 1000
-        radius: 28 * root.s
+        radius: Appearance.rounding.panel
         color: Appearance.m3colors.m3surfaceContainer
         MouseArea { anchors.fill: parent }
 

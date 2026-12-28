@@ -35,7 +35,7 @@ Item {
     Rectangle {
         id: card
         anchors.fill: parent
-        radius: 30 * Appearance.effectiveScale
+        radius: Appearance.rounding.panel
         color: Appearance.colors.colPrimaryContainer
 
         // Mask content inside parent corners
@@ -74,7 +74,7 @@ Item {
                     }
                     StyledText {
                         text: I18nService.tr("to %1").replace("%1", CurrencyService.baseCurrency)
-                        font.pixelSize: 10 * Appearance.effectiveScale
+                        font.pixelSize: Appearance.font.pixelSize.smallest
                         font.weight: Font.Bold
                         color: Appearance.colors.colPrimary
                     }
@@ -237,7 +237,7 @@ Item {
                 Rectangle {
                     id: rightSplitPanel
                     width: 140 * Appearance.effectiveScale
-                    radius: 30 * Appearance.effectiveScale
+                    radius: Appearance.rounding.panel
                     color: Appearance.colors.colPrimary
                     
                     anchors {

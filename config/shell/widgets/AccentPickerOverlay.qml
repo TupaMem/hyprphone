@@ -186,7 +186,7 @@ PanelWindow {
                 Layout.preferredWidth: 150 * Appearance.effectiveScale
                 colBackground: Appearance.m3colors.m3surfaceContainerHigh
                 colBackgroundHover: Appearance.m3colors.m3surfaceContainerHighest
-                buttonRadius: 24 * Appearance.effectiveScale
+                buttonRadius: Appearance.rounding.full
                 
                 RowLayout {
                     anchors.centerIn: parent
@@ -213,7 +213,7 @@ PanelWindow {
                 Layout.preferredWidth: 200 * Appearance.effectiveScale
                 colBackground: Appearance.colors.colPrimary
                 colBackgroundHover: Qt.lighter(Appearance.colors.colPrimary, 1.15)
-                buttonRadius: 24 * Appearance.effectiveScale
+                buttonRadius: Appearance.rounding.full
                 
                 RowLayout {
                     anchors.centerIn: parent

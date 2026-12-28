@@ -173,7 +173,7 @@ Item {
         width: Math.min(parent.width - 24 * Appearance.effectiveScale, 380 * Appearance.effectiveScale)
         height: Math.min(parent.height - 48 * Appearance.effectiveScale, contentCol.implicitHeight + 48 * Appearance.effectiveScale)
         anchors.centerIn: parent
-        radius: 28 * Appearance.effectiveScale
+        radius: Appearance.rounding.panel
         color: Appearance.m3colors.m3surfaceContainerHigh
         clip: true
         
@@ -201,7 +201,7 @@ Item {
             border.width: Math.max(1, 2 * Appearance.effectiveScale)
             border.color: Appearance.m3colors.m3primary
             opacity: 0.9
-            radius: 12 * Appearance.effectiveScale
+            radius: Appearance.rounding.small
             
             Behavior on x { enabled: navRing.enableAnimation; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
             Behavior on y { enabled: navRing.enableAnimation; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
@@ -465,7 +465,7 @@ Item {
                     implicitHeight: 40 * Appearance.effectiveScale
                     leftPadding: 24 * Appearance.effectiveScale
                     rightPadding: 24 * Appearance.effectiveScale
-                    buttonRadius: 20 * Appearance.effectiveScale
+                    buttonRadius: Appearance.rounding.full
                     buttonText: I18nService.tr("Done")
                     colBackground: Appearance.colors.colPrimary
                     colBackgroundHover: Qt.darker(Appearance.colors.colPrimary, 1.1)

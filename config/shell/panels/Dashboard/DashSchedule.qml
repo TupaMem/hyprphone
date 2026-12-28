@@ -135,6 +135,8 @@ Item {
         }
         return result;
     }
+    // up to this many entries the day is a list (DashDayList), with more the grid of hours
+    readonly property bool dayAsList: root.dayLayout.length <= 5
     // ── Editor form state ──
     property string formTitle: ""
     property string formDate: _defaultDateStr()

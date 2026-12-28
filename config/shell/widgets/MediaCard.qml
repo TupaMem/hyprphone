@@ -255,7 +255,7 @@ Rectangle {
                 RippleButton {
                     id: prevBtn
                     padding: 0
-                    implicitWidth: 24 * Appearance.effectiveScale; implicitHeight: 24 * Appearance.effectiveScale; buttonRadius: 12 * Appearance.effectiveScale
+                    implicitWidth: 24 * Appearance.effectiveScale; implicitHeight: 24 * Appearance.effectiveScale; buttonRadius: Appearance.rounding.full
                     colBackground: "transparent"
                     colBackgroundHover: "transparent"
                     colText: "transparent"
@@ -342,7 +342,7 @@ Rectangle {
                 RippleButton {
                     id: nextBtn
                     padding: 0
-                    implicitWidth: 24 * Appearance.effectiveScale; implicitHeight: 24 * Appearance.effectiveScale; buttonRadius: 12 * Appearance.effectiveScale
+                    implicitWidth: 24 * Appearance.effectiveScale; implicitHeight: 24 * Appearance.effectiveScale; buttonRadius: Appearance.rounding.full
                     colBackground: "transparent"
                     colBackgroundHover: "transparent"
                     colText: "transparent"
@@ -362,7 +362,7 @@ Rectangle {
                 RippleButton {
                     id: lyricsBtn
                     padding: 0
-                    implicitWidth: 24 * Appearance.effectiveScale; implicitHeight: 24 * Appearance.effectiveScale; buttonRadius: 12 * Appearance.effectiveScale
+                    implicitWidth: 24 * Appearance.effectiveScale; implicitHeight: 24 * Appearance.effectiveScale; buttonRadius: Appearance.rounding.full
                     colBackground: "transparent"
                     colBackgroundHover: "transparent"
                     colText: "transparent"

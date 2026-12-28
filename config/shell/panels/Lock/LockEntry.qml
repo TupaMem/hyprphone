@@ -71,7 +71,7 @@ Item {
                         anchors.centerIn: parent
                         visible: dot.shown
                         text: dot.shown ? LockContext.currentText.slice(-1) : ""
-                        font.pixelSize: 22 * root.s
+                        font.pixelSize: Appearance.font.pixelSize.title
                         color: "white"
                     }
                 }

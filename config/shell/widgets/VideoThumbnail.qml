@@ -11,7 +11,7 @@ Item {
     id: root
 
     required property string videoPath
-    property real radius: 10 * Appearance.effectiveScale
+    property real radius: Appearance.rounding.small
 
     readonly property string cleanPath: {
         if (!videoPath) return "";

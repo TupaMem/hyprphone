@@ -368,7 +368,7 @@ Rectangle {
                 cellWidth: PhoneConfig.enabled
                     ? Math.floor((appGrid.width - 8 * Appearance.effectiveScale) / gridColumns)
                     : 100 * Appearance.effectiveScale
-                cellHeight: (PhoneConfig.enabled ? 100 : 110 + 24) * Appearance.effectiveScale
+                cellHeight: (PhoneConfig.enabled ? 116 : 110 + 24) * Appearance.effectiveScale
                 // Simplified margin calculation to be more robust
                 leftMargin: Math.max(0, (width - (gridColumns * cellWidth)) / 2)
                 rightMargin: leftMargin

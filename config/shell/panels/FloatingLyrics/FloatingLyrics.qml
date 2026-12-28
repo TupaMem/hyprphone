@@ -145,7 +145,7 @@ PanelWindow {
             width: 36 * Appearance.effectiveScale
             height: 36 * Appearance.effectiveScale
             color: resizeArea.containsMouse ? Qt.rgba(255,255,255, 0.2) : Qt.rgba(255,255,255, 0.1)
-            radius: 8 * Appearance.effectiveScale
+            radius: Appearance.rounding.verysmall
             visible: lyricsWrapper.containsMouse && !Config.options.appearance.lyrics.lyricsPinned
             
             MaterialSymbol {

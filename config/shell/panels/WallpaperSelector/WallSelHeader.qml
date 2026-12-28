@@ -34,7 +34,7 @@ ColumnLayout {
             visible: !root.searching
             text: I18nService.tr("Wallpaper")
             elide: Text.ElideRight
-            font.pixelSize: 24 * root.s
+            font.pixelSize: Appearance.font.pixelSize.huge
             font.family: Appearance.font.family.title
             color: Appearance.colors.colOnLayer0
         }

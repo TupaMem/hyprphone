@@ -52,7 +52,7 @@ FocusScope {
             opacity: root.playerShown
             clip: root.playerShown < 1
             visible: Config.options.media.showMediaCard && MprisController.activePlayer !== null && root.playerShown > 0
-            radius: 32 * root.s
+            radius: Appearance.rounding.extraLarge
             color: Appearance.colors.colLayer3
             PhoneMedia {
                 anchors.fill: parent

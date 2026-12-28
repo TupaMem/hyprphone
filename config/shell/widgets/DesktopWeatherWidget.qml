@@ -46,7 +46,7 @@ Item {
     Rectangle {
         id: card
         anchors.fill: parent
-        radius: 30 * Appearance.effectiveScale
+        radius: Appearance.rounding.panel
         color: Appearance.colors.colOnPrimary
 
         // Mask the entire card contents to ensure split vertical panels and slanted leaves clip perfectly at the rounded corners
@@ -120,7 +120,7 @@ Item {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: 16 * Appearance.effectiveScale
+                        radius: Appearance.rounding.normal
                         color: Appearance.colors.colPrimary
                         rotation: -22 // Bold Android slanted shape
                     }
@@ -190,7 +190,7 @@ Item {
                 Rectangle {
                     id: rightIconCard
                     width: 76 * Appearance.effectiveScale
-                    radius: 30 * Appearance.effectiveScale // Rounds the left-top and left-bottom edges beautifully
+                    radius: Appearance.rounding.panel // Rounds the left-top and left-bottom edges beautifully
                     color: Appearance.colors.colPrimary
                     
                     anchors {
@@ -275,7 +275,7 @@ Item {
                         Rectangle {
                             Layout.preferredHeight: 22 * Appearance.effectiveScale
                             implicitWidth: humidityLayout.implicitWidth + (16 * Appearance.effectiveScale)
-                            radius: 11 * Appearance.effectiveScale
+                            radius: Appearance.rounding.full
                             color: Appearance.m3colors.darkmode ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.05)
 
                             RowLayout {
@@ -300,7 +300,7 @@ Item {
                         Rectangle {
                             Layout.preferredHeight: 22 * Appearance.effectiveScale
                             implicitWidth: windLayout.implicitWidth + (16 * Appearance.effectiveScale)
-                            radius: 11 * Appearance.effectiveScale
+                            radius: Appearance.rounding.full
                             color: Appearance.m3colors.darkmode ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0, 0, 0, 0.05)
 
                             RowLayout {

@@ -82,7 +82,7 @@ Item {
                 delegate: RippleButton {
                     implicitWidth: 96 * Appearance.effectiveScale
                     implicitHeight: 64 * Appearance.effectiveScale
-                    buttonRadius: 32 * Appearance.effectiveScale
+                    buttonRadius: Appearance.rounding.full
                     colBackground: Appearance.m3colors.m3surfaceContainerHigh
                     
                     onClicked: {
@@ -104,7 +104,7 @@ Item {
                             visible: modelData !== "DEL"
                             text: modelData
                             font.family: modelData === "DEL" ? Appearance.font.family.main : Appearance.font.family.numbers
-                            font.pixelSize: 24 * Appearance.effectiveScale
+                            font.pixelSize: Appearance.font.pixelSize.huge
                             font.weight: Font.Medium
                             color: Appearance.colors.colOnLayer1
                         }
@@ -117,11 +117,12 @@ Item {
 
         // Start Button
         RippleButton {
-            Layout.alignment: Qt.AlignHCenter
-            implicitWidth: 120 * Appearance.effectiveScale
+            Layout.fillWidth: true
             implicitHeight: 64 * Appearance.effectiveScale
-            buttonRadius: 32 * Appearance.effectiveScale
+            buttonRadius: Appearance.rounding.full
             enabled: parseInputToSeconds() > 0
+            // before a time is typed it is plain, not faded
+            opacity: 1
             colBackground: enabled ? root.calAccent : Appearance.m3colors.m3surfaceContainerHigh
             
             onClicked: {
@@ -133,13 +134,13 @@ Item {
                 }
             }
 
-            MaterialSymbol {
+            StyledText {
                 anchors.centerIn: parent
-                text: "play_arrow"
-                iconSize: 24 * Appearance.effectiveScale
-                color: parent.enabled ? root.calOnAccent : Appearance.colors.colOnLayer1
+                text: I18nService.tr("Start")
+                font.pixelSize: Appearance.font.pixelSize.normal
+                font.weight: Font.Medium
+                color: parent.enabled ? root.calOnAccent : Appearance.colors.colSubtext
             }
-            StyledToolTip { text: I18nService.tr("Start Timer") }
         }
     }
 
@@ -185,7 +186,8 @@ Item {
                     Layout.alignment: Qt.AlignHCenter
                     implicitWidth: 32 * Appearance.effectiveScale
                     implicitHeight: 32 * Appearance.effectiveScale
-                    buttonRadius: 16 * Appearance.effectiveScale
+                    touchPad: 8 * Appearance.effectiveScale
+                    buttonRadius: Appearance.rounding.full
                     colBackground: "transparent"
                     visible: TimerService.active || TimerService.remainingMs !== TimerService.setSeconds * 1000
                     
@@ -218,7 +220,7 @@ Item {
             RippleButton {
                 implicitWidth: 104 * Appearance.effectiveScale
                 implicitHeight: 64 * Appearance.effectiveScale
-                buttonRadius: 32 * Appearance.effectiveScale
+                buttonRadius: Appearance.rounding.full
                 colBackground: Appearance.m3colors.m3surfaceContainerHigh
                 onClicked: TimerService.addMinute()
 
@@ -226,7 +228,7 @@ Item {
                     anchors.centerIn: parent
                     text: "+1:00"
                     font.family: Appearance.font.family.numbers
-                    font.pixelSize: 16 * Appearance.effectiveScale
+                    font.pixelSize: Appearance.font.pixelSize.normal
                     font.weight: Font.DemiBold
                     color: Appearance.colors.colOnLayer1
                 }
@@ -236,7 +238,7 @@ Item {
             RippleButton {
                 implicitWidth: 64 * Appearance.effectiveScale
                 implicitHeight: 64 * Appearance.effectiveScale
-                buttonRadius: 32 * Appearance.effectiveScale
+                buttonRadius: Appearance.rounding.full
                 colBackground: Appearance.m3colors.m3surfaceContainerHigh
                 onClicked: {
                     root.forceRunningMode = false;
@@ -256,7 +258,7 @@ Item {
             RippleButton {
                 implicitWidth: 104 * Appearance.effectiveScale
                 implicitHeight: 64 * Appearance.effectiveScale
-                buttonRadius: 32 * Appearance.effectiveScale
+                buttonRadius: Appearance.rounding.full
                 colBackground: TimerService.active ? Appearance.m3colors.m3surfaceContainerHigh : root.calAccent
                 
                 onClicked: {

@@ -71,7 +71,9 @@ Scope {
 
                 TimePicker {
                     id: picker
-                    anchors.centerIn: parent
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: DialogService.bottomInset
                     currentTimeStr: GlobalStates.timePickerCurrentTime
                     is24Hour: GlobalStates.timePickerIs24Hour
 

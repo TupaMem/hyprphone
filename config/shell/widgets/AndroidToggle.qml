@@ -76,6 +76,11 @@ Item {
     MouseArea {
         id: mouseArea
         anchors.fill: parent
+        // hyprphone: a finger gets 48 px whatever the size it is drawn in
+        anchors.topMargin: -Math.max(0, Appearance.sizes.touchTarget - root.height) / 2
+        anchors.bottomMargin: anchors.topMargin
+        anchors.leftMargin: -Math.max(0, Appearance.sizes.touchTarget - root.width) / 2
+        anchors.rightMargin: anchors.leftMargin
         cursorShape: Qt.PointingHandCursor
         onClicked: {
             root.toggled()

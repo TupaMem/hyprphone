@@ -8,9 +8,9 @@ RippleButton {
     property string buttonText: ""
     property string tooltipText: ""
     property bool forceCircle: false
-    property bool compact: false
 
-    implicitHeight: (compact ? 30 : 36) * Appearance.effectiveScale
+    implicitHeight: 36 * Appearance.effectiveScale
+    touchPad: (Appearance.sizes.touchTarget - implicitHeight) / 2
     implicitWidth: forceCircle ? implicitHeight : (contentItem.implicitWidth + (10 * 2) * Appearance.effectiveScale)
     background.anchors.fill: button
     buttonRadius: Appearance.rounding.full

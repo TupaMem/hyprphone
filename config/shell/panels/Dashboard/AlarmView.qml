@@ -5,6 +5,7 @@ import Quickshell
 import "../../core"
 import "../../core/functions" as Functions
 import "../../widgets"
+import "../../widgets/phone"
 import "../../services"
 
 /**
@@ -155,7 +156,7 @@ Item {
 
     function openSettings(alarm) {
         root.settingsAlarm = alarm;
-        DialogService.requestCustom(alarmSettingsContent, 400);
+        DialogService.requestCustom(alarmSettingsContent);
     }
 
     // Standalone time picker (no editor dialog) — quick time adjustment
@@ -273,7 +274,7 @@ Item {
                         anchors.leftMargin: 4 * Appearance.effectiveScale
                         anchors.baseline: dlgTime.baseline
                         text: settingsCol.timeParts.suffix
-                        font.pixelSize: 16 * Appearance.effectiveScale
+                        font.pixelSize: Appearance.font.pixelSize.normal
                         font.weight: Font.Medium
                         color: Appearance.colors.colSubtext
                     }
@@ -287,8 +288,8 @@ Item {
 
                 RippleButton {
                     implicitWidth: editText.implicitWidth + (48 * Appearance.effectiveScale)
-                    implicitHeight: 40 * Appearance.effectiveScale
-                    buttonRadius: 20 * Appearance.effectiveScale
+                    implicitHeight: Appearance.sizes.touchTarget
+                    buttonRadius: Appearance.rounding.full
                     colBackground: Appearance.m3colors.m3secondaryContainer
                     colRipple: Functions.ColorUtils.applyAlpha(Appearance.m3colors.m3onSecondaryContainer, 0.12)
                     onClicked: settingsCol.openTimeEdit()
@@ -297,7 +298,7 @@ Item {
                         id: editText
                         anchors.centerIn: parent
                         text: I18nService.tr("Edit")
-                        font.pixelSize: 14 * Appearance.effectiveScale
+                        font.pixelSize: Appearance.font.pixelSize.small
                         font.weight: Font.Medium
                         color: Appearance.m3colors.m3onSecondaryContainer
                     }
@@ -306,42 +307,21 @@ Item {
 
             Item { Layout.preferredHeight: 12 * Appearance.effectiveScale }
 
-            // ── Repeat preset pills (same chip style as day list) ──
-            RowLayout {
-                Layout.alignment: Qt.AlignHCenter
-                spacing: 6 * Appearance.effectiveScale
-
-                Repeater {
-                    model: [
-                        { key: "once", labelKey: /*tr*/ "Once" },
-                        { key: "weekdays", labelKey: /*tr*/ "Weekdays" },
-                        { key: "weekend", labelKey: /*tr*/ "Weekend" },
-                        { key: "everyday", labelKey: /*tr*/ "Every day" }
-                    ]
-
-                    delegate: RippleButton {
-                        id: presetPill
-                        required property var modelData
-                        readonly property bool selected: settingsCol.activePreset === presetPill.modelData.key
-                        implicitWidth: presetText.implicitWidth + (32 * Appearance.effectiveScale)
-                        implicitHeight: 36 * Appearance.effectiveScale
-                        buttonRadius: 18 * Appearance.effectiveScale
-                        colBackground: selected ? root.calAccent : Appearance.m3colors.m3surfaceContainerHighest
-
-                        onClicked: settingsCol.applyPreset(presetPill.modelData.key)
-
-                        StyledText {
-                            id: presetText
-                            anchors.centerIn: parent
-                            text: I18nService.tr(presetPill.modelData.labelKey)
-                            font.pixelSize: 13 * Appearance.effectiveScale
-                            color: presetPill.selected ? root.calOnAccent : Appearance.colors.colSubtext
-                        }
-                    }
-                }
+            // ── Repeat preset pills ──
+            ChoiceButtons {
+                Layout.fillWidth: true
+                colPlain: Appearance.m3colors.m3surfaceContainerHighest
+                choices: [
+                    { value: "once", text: I18nService.tr("Once") },
+                    { value: "weekdays", text: I18nService.tr("Weekdays") },
+                    { value: "weekend", text: I18nService.tr("Weekend") },
+                    { value: "everyday", text: I18nService.tr("Every day") }
+                ]
+                value: settingsCol.activePreset
+                onChosen: value => settingsCol.applyPreset(value)
             }
 
-            Item { Layout.preferredHeight: 4 * Appearance.effectiveScale }
+            Item { Layout.preferredHeight: 8 * Appearance.effectiveScale }
 
             // ── Repeat day chips ──
             RowLayout {
@@ -359,7 +339,8 @@ Item {
                         // 44×44 (1:1); selected = circle, unselected = rounded square
                         implicitWidth: 44 * Appearance.effectiveScale
                         implicitHeight: 44 * Appearance.effectiveScale
-                        buttonRadius: dayChip.selected ? 22 * Appearance.effectiveScale : 12 * Appearance.effectiveScale
+                        touchPad: 2 * Appearance.effectiveScale
+                        buttonRadius: dayChip.selected ? height / 2 : Appearance.rounding.small
                         colBackground: selected ? root.calAccent : Appearance.m3colors.m3surfaceContainerHighest
 
                         onClicked: {
@@ -370,7 +351,7 @@ Item {
                         StyledText {
                             anchors.centerIn: parent
                             text: root.dayLetters[dayChip.dayValue]
-                            font.pixelSize: 13 * Appearance.effectiveScale
+                            font.pixelSize: Appearance.font.pixelSize.small
                             font.weight: dayChip.selected ? Font.DemiBold : Font.Normal
                             color: dayChip.selected ? root.calOnAccent : Appearance.colors.colSubtext
                         }
@@ -418,8 +399,8 @@ Item {
 
                 RippleButton {
                     implicitWidth: deleteText.implicitWidth + (24 * Appearance.effectiveScale)
-                    implicitHeight: 40 * Appearance.effectiveScale
-                    buttonRadius: 20 * Appearance.effectiveScale
+                    implicitHeight: Appearance.sizes.touchTarget
+                    buttonRadius: Appearance.rounding.full
                     colBackground: "transparent"
                     colBackgroundHover: Functions.ColorUtils.applyAlpha(root.calAccent, 0.08)
                     onClicked: settingsCol.deleteAlarm()
@@ -438,8 +419,8 @@ Item {
 
                 RippleButton {
                     implicitWidth: cancelText.implicitWidth + (24 * Appearance.effectiveScale)
-                    implicitHeight: 40 * Appearance.effectiveScale
-                    buttonRadius: 20 * Appearance.effectiveScale
+                    implicitHeight: Appearance.sizes.touchTarget
+                    buttonRadius: Appearance.rounding.full
                     colBackground: "transparent"
                     colBackgroundHover: Functions.ColorUtils.applyAlpha(root.calAccent, 0.08)
                     onClicked: DialogService.cancel()
@@ -456,8 +437,8 @@ Item {
 
                 RippleButton {
                     implicitWidth: saveText.implicitWidth + (24 * Appearance.effectiveScale)
-                    implicitHeight: 40 * Appearance.effectiveScale
-                    buttonRadius: 20 * Appearance.effectiveScale
+                    implicitHeight: Appearance.sizes.touchTarget
+                    buttonRadius: Appearance.rounding.full
                     colBackground: "transparent"
                     colBackgroundHover: Functions.ColorUtils.applyAlpha(root.calAccent, 0.08)
                     onClicked: settingsCol.saveSettings()
@@ -500,7 +481,9 @@ Item {
                 id: nestedPicker
                 z: 100 // always above the scrim
                 visible: settingsCol.pickingTime
-                anchors.centerIn: parent
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: DialogService.bottomInset
                 currentTimeStr: settingsCol.editTime
                 is24Hour: Config.ready && Config.options.time ? Config.options.time.timeStyle === "24H" : false
 
@@ -622,8 +605,9 @@ Item {
                             anchors.verticalCenter: summaryLabel.verticalCenter
                             anchors.rightMargin: 16 * Appearance.effectiveScale
                             implicitHeight: 30 * Appearance.effectiveScale
+                            touchPad: 9 * Appearance.effectiveScale
                             implicitWidth: dismissText.implicitWidth + (24 * Appearance.effectiveScale)
-                            buttonRadius: 15 * Appearance.effectiveScale
+                            buttonRadius: Appearance.rounding.full
                             colBackground: "transparent"
                             colRipple: Functions.ColorUtils.applyAlpha(root.calOnContainer, 0.12)
                             onClicked: root.dismissOccurrence(alarmCard.alarm)
@@ -660,7 +644,7 @@ Item {
                             anchors.leftMargin: 4 * Appearance.effectiveScale
                             anchors.baseline: timeText.baseline
                             text: alarmCard.timeParts.suffix
-                            font.pixelSize: 14 * Appearance.effectiveScale
+                            font.pixelSize: Appearance.font.pixelSize.small
                             font.weight: Font.Medium
                             color: alarmCard.isEnabled ? root.calOnContainer : Appearance.colors.colSubtext
                         }
@@ -692,8 +676,8 @@ Item {
             anchors.fill: parent
             icon: "alarm_add"
             tooltipText: I18nService.tr("Add alarm")
-            colBackground: Appearance.m3colors.m3tertiaryContainer
-            colOnColor: Appearance.m3colors.m3onTertiaryContainer
+            colBackground: root.calAccent
+            colOnColor: root.calOnAccent
             onClicked: root.openNewAlarm()
         }
     }

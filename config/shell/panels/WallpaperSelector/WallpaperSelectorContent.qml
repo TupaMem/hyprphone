@@ -438,7 +438,7 @@ Item {
             }
 
             color: Appearance.m3colors.m3surfaceContainerHigh
-            radius: 12 * Appearance.effectiveScale
+            radius: Appearance.rounding.small
             
             ColumnLayout {
                 id: weSettingsCol
@@ -459,7 +459,7 @@ Item {
                     RowLayout {
                         Layout.fillWidth: true
                         StyledText { text: I18nService.tr("Target FPS"); font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colOnLayer1; Layout.fillWidth: true }
-                        StyledText { text: Math.round(fpsSlider.value); font.pixelSize: 12 * Appearance.effectiveScale; color: Appearance.colors.colPrimary; font.weight: Font.Bold }
+                        StyledText { text: Math.round(fpsSlider.value); font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colPrimary; font.weight: Font.Bold }
                     }
                     StyledSlider {
                         id: fpsSlider
@@ -476,7 +476,7 @@ Item {
                     RowLayout {
                         Layout.fillWidth: true
                         StyledText { text: I18nService.tr("Global Volume"); font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colOnLayer1; Layout.fillWidth: true }
-                        StyledText { text: Math.round(volSlider.value) + "%"; font.pixelSize: 12 * Appearance.effectiveScale; color: Appearance.colors.colPrimary; font.weight: Font.Bold }
+                        StyledText { text: Math.round(volSlider.value) + "%"; font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colPrimary; font.weight: Font.Bold }
                     }
                     StyledSlider {
                         id: volSlider
@@ -618,7 +618,7 @@ Item {
             }
 
             color: Appearance.m3colors.m3surfaceContainerHigh
-            radius: 12 * Appearance.effectiveScale
+            radius: Appearance.rounding.small
             
             ColumnLayout {
                 id: mpvSettingsCol
@@ -639,7 +639,7 @@ Item {
                     RowLayout {
                         Layout.fillWidth: true
                         StyledText { text: I18nService.tr("Global Volume"); font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colOnLayer1; Layout.fillWidth: true }
-                        StyledText { text: Math.round((Config.ready ? Config.options.mpvpaper.volume : 15)) + "%"; font.pixelSize: 12 * Appearance.effectiveScale; color: Appearance.colors.colPrimary; font.weight: Font.Bold }
+                        StyledText { text: Math.round((Config.ready ? Config.options.mpvpaper.volume : 15)) + "%"; font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colPrimary; font.weight: Font.Bold }
                     }
                     StyledSlider {
                         Layout.fillWidth: true
@@ -655,7 +655,7 @@ Item {
                     RowLayout {
                         Layout.fillWidth: true
                         StyledText { text: I18nService.tr("Playback Speed"); font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colOnLayer1; Layout.fillWidth: true }
-                        StyledText { text: (Config.ready ? Config.options.mpvpaper.speed : 1.0).toFixed(1) + "x"; font.pixelSize: 12 * Appearance.effectiveScale; color: Appearance.colors.colPrimary; font.weight: Font.Bold }
+                        StyledText { text: (Config.ready ? Config.options.mpvpaper.speed : 1.0).toFixed(1) + "x"; font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colPrimary; font.weight: Font.Bold }
                     }
                     StyledSlider {
                         Layout.fillWidth: true

@@ -110,7 +110,7 @@ Item {
                 Layout.preferredWidth: 260 * Appearance.effectiveScale
                 Layout.fillWidth: PhoneConfig.enabled
                 Layout.preferredHeight: 40 * Appearance.effectiveScale
-                radius: 20 * Appearance.effectiveScale
+                radius: Appearance.rounding.full
                 color: Appearance.colors.colLayer2
 
                 RowLayout {
@@ -168,7 +168,7 @@ Item {
             Layout.fillWidth: true
             implicitHeight: Math.max(36 * Appearance.effectiveScale, noticeRow.implicitHeight + 16 * Appearance.effectiveScale)
             color: Functions.ColorUtils.applyAlpha(Appearance.colors.colWarning, 0.1)
-            radius: 10 * Appearance.effectiveScale
+            radius: Appearance.rounding.small
             border.color: Functions.ColorUtils.applyAlpha(Appearance.colors.colWarning, 0.3)
             border.width: 1
 
@@ -232,7 +232,7 @@ Item {
                 required property var modelData
                 width: ListView.view.width
                 implicitHeight: 40 * Appearance.effectiveScale
-                radius: 10 * Appearance.effectiveScale
+                radius: Appearance.rounding.small
 
                 readonly property bool isMenuOpen: processMenu.visible && root.activeContextPid === modelData.pid
                 readonly property bool isHovered: mouseArea.containsMouse && !processMenu.visible

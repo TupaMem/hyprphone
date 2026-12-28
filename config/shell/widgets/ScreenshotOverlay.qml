@@ -237,7 +237,7 @@ PanelWindow {
             width: finalImgW + (islandPadding * 2)
             height: finalImgH + (islandPadding * 2)
 
-            radius: 16 * Appearance.effectiveScale
+            radius: Appearance.rounding.normal
             color: Appearance.m3colors.m3surfaceContainerHigh
             clip: true
 
@@ -255,7 +255,7 @@ PanelWindow {
                     maskSource: Rectangle {
                         width: previewImg.width
                         height: previewImg.height
-                        radius: 12 * Appearance.effectiveScale
+                        radius: Appearance.rounding.small
                     }
                 }
 

@@ -39,7 +39,7 @@ ColumnLayout {
 
             Layout.fillWidth: true
             implicitHeight: 62 * root.s
-            radius: 22 * root.s
+            radius: Appearance.rounding.large
             color: Qt.rgba(0, 0, 0, root.held === card ? 0.62 : 0.42)
             Behavior on color { ColorAnimation { duration: 90 } }
 

@@ -113,7 +113,7 @@ Item {
                 width: cards.cellWidth
                 height: cards.cellHeight
                 padding: 0
-                buttonRadius: 24 * root.s
+                buttonRadius: Appearance.rounding.large
                 focusPolicy: Qt.NoFocus
                 colBackground: "transparent"
                 onClicked: {

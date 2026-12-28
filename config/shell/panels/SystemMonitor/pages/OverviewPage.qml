@@ -185,7 +185,7 @@ Item {
         property Component customGraph: null
         
         Layout.preferredHeight: 180 * Appearance.effectiveScale
-        radius: 16 * Appearance.effectiveScale
+        radius: Appearance.rounding.normal
         color: Appearance.colors.colLayer2
         border.color: Functions.ColorUtils.applyAlpha(card.accentColor, 0.25)
         border.width: Math.max(1, 1 * Appearance.effectiveScale)

@@ -100,7 +100,7 @@ ColumnLayout {
 
         Layout.fillWidth: true
         Layout.preferredHeight: layoutCol.implicitHeight + (24 * Appearance.effectiveScale)
-        radius: 20 * Appearance.effectiveScale
+        radius: Appearance.rounding.button
         color: Appearance.m3colors.m3surfaceContainerHigh
 
         RippleButton {

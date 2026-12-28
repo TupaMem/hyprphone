@@ -86,7 +86,7 @@ Scope {
 
             implicitHeight: 48 * Appearance.effectiveScale
             implicitWidth: contentRow.implicitWidth + (32 * Appearance.effectiveScale)
-            radius: 8 * Appearance.effectiveScale
+            radius: Appearance.rounding.verysmall
             color: Appearance.m3colors.m3inverseSurface
 
             StyledRectangularShadow { target: snackbarCard; z: -1 }
@@ -102,7 +102,7 @@ Scope {
 
                 StyledText {
                     text: SnackbarService.text
-                    font.pixelSize: Math.round(13 * Appearance.effectiveScale)
+                    font.pixelSize: Appearance.font.pixelSize.small
                     color: Appearance.m3colors.m3inverseOnSurface
                     elide: Text.ElideRight
                     Layout.maximumWidth: Math.min(420 * Appearance.effectiveScale, window.width - 96 * Appearance.effectiveScale)
@@ -113,7 +113,7 @@ Scope {
                     visible: SnackbarService.interactive && SnackbarService.actionLabel !== ""
                     implicitHeight: 36 * Appearance.effectiveScale
                     implicitWidth: actionText.implicitWidth + (16 * Appearance.effectiveScale)
-                    buttonRadius: 18 * Appearance.effectiveScale
+                    buttonRadius: Appearance.rounding.full
                     colBackground: "transparent"
                     colRipple: Functions.ColorUtils.applyAlpha(Appearance.m3colors.m3inversePrimary, 0.15)
                     onClicked: SnackbarService.triggerAction()
@@ -122,7 +122,7 @@ Scope {
                         id: actionText
                         anchors.centerIn: parent
                         text: SnackbarService.actionLabel
-                        font.pixelSize: Math.round(13 * Appearance.effectiveScale)
+                        font.pixelSize: Appearance.font.pixelSize.small
                         font.weight: Font.Medium
                         color: Appearance.m3colors.m3inversePrimary
                     }
@@ -132,7 +132,7 @@ Scope {
                     visible: SnackbarService.interactive
                     implicitWidth: 32 * Appearance.effectiveScale
                     implicitHeight: 32 * Appearance.effectiveScale
-                    buttonRadius: 16 * Appearance.effectiveScale
+                    buttonRadius: Appearance.rounding.full
                     colBackground: "transparent"
                     colRipple: Functions.ColorUtils.applyAlpha(Appearance.m3colors.m3inverseOnSurface, 0.12)
                     onClicked: SnackbarService.dismiss()

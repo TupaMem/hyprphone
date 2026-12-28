@@ -28,6 +28,9 @@ Button {
     property real bottomLeftRadius: buttonEffectiveRadius
     property real bottomRightRadius: buttonEffectiveRadius
 
+    // hyprphone: how far around the button a touch still counts, for one drawn smaller than 48
+    property real touchPad: 0
+
     property int rippleDuration: 400
     property bool rippleEnabled: true
     property var downAction // When left clicking (down)
@@ -89,6 +92,7 @@ Button {
     MouseArea {
         id: mouseArea
         anchors.fill: parent
+        anchors.margins: -root.touchPad
         hoverEnabled: true
         cursorShape: root.pointingHandCursor ? Qt.PointingHandCursor : Qt.ArrowCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
@@ -116,7 +120,7 @@ Button {
             root.down = true
             if (root.downAction) root.downAction();
             if (!root.rippleEnabled) return;
-            startRipple(event.x, event.y)
+            startRipple(event.x - root.touchPad, event.y - root.touchPad)
         }
         onReleased: (event) => {
             root.down = false;

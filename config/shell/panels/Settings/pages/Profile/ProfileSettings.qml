@@ -118,7 +118,7 @@ SettingPage {
             readonly property bool current: signs.now === value
             Layout.fillWidth: true
             implicitHeight: 56 * root.s
-            buttonRadius: 16 * root.s
+            buttonRadius: Appearance.rounding.normal
             focusPolicy: Qt.NoFocus
             colBackground: current ? Appearance.colors.colPrimary : Appearance.m3colors.m3surfaceContainerHigh
             onClicked: Config.options.bar.distroIcon = value

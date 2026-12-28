@@ -58,7 +58,7 @@ Item {
                 anchors.centerIn: parent
                 width: root.iconSize
                 height: root.iconSize
-                radius: 2 * Appearance.effectiveScale
+                radius: Appearance.rounding.unsharpen
                 
                 border.width: root.checked ? 0 : 2 * Appearance.effectiveScale
                 border.color: root.checked ? Appearance.colors.colPrimary : Appearance.colors.colSubtext

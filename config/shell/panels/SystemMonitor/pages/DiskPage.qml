@@ -38,7 +38,7 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 140 * Appearance.effectiveScale
             color: Appearance.colors.colLayer2
-            radius: 16 * Appearance.effectiveScale
+            radius: Appearance.rounding.normal
             border.width: 0
 
             ColumnLayout {
@@ -154,14 +154,14 @@ Item {
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 12 * Appearance.effectiveScale
-                        radius: 6 * Appearance.effectiveScale
+                        radius: Appearance.rounding.full
                         color: Appearance.colors.colLayer2
                         clip: true
 
                         Rectangle {
                             width: parent.width * Math.max(0, Math.min(1, usage))
                             height: parent.height
-                            radius: 6 * Appearance.effectiveScale
+                            radius: Appearance.rounding.unsharpenmore
                             color: Appearance.m3colors.m3primary
                             visible: usage > 0
 

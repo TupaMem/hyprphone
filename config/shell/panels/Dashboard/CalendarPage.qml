@@ -38,7 +38,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: !root.editing
         implicitHeight: month.implicitHeight + 24 * root.s
-        radius: 28 * root.s
+        radius: Appearance.rounding.panel
         color: Appearance.m3colors.m3surfaceContainerHigh
 
         CalendarWidget {
@@ -49,7 +49,7 @@ ColumnLayout {
             compact: true
             cellSize: 42 * root.s
             cellSpacing: Math.max(0, (root.width - 28 * root.s - 7 * cellSize) / 6)
-            rowSpacing: 4 * root.s
+            rowSpacing: 6 * root.s // 48 with the cell
             sectionSpacing: 8 * root.s
             scheduledEvents: root.marks
             pickedDay: schedule._dayDate

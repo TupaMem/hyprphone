@@ -27,7 +27,7 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             color: Appearance.colors.colLayer2
-            radius: 16 * Appearance.effectiveScale
+            radius: Appearance.rounding.normal
             border.width: 0
             
             ColumnLayout {

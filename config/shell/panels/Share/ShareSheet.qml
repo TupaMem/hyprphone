@@ -149,7 +149,7 @@ PanelWindow {
                     required property var modelData
                     width: grid.cellWidth
                     height: grid.cellHeight
-                    buttonRadius: 16 * root.s
+                    buttonRadius: Appearance.rounding.normal
                     focusPolicy: Qt.NoFocus
                     colBackground: "transparent"
                     onClicked: root.choose(modelData.run)
@@ -207,7 +207,7 @@ PanelWindow {
                 id: lens
                 Layout.fillWidth: true
                 implicitHeight: lensText.implicitHeight + 24 * root.s
-                buttonRadius: 16 * root.s
+                buttonRadius: Appearance.rounding.normal
                 focusPolicy: Qt.NoFocus
                 colBackground: Appearance.m3colors.m3surfaceContainerHigh
                 onClicked: root.choose(() => {

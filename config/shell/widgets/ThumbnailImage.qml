@@ -14,7 +14,7 @@ Item {
 
     required property string sourcePath
     property int fillMode: Image.PreserveAspectCrop
-    property real radius: 10 * Appearance.effectiveScale
+    property real radius: Appearance.rounding.small
     
     CachingImage {
         id: internalImage

@@ -26,7 +26,8 @@ Item {
     property string inputText: ""
     property bool inputValid: true
 
-    readonly property real cellSize: 40 * Appearance.effectiveScale
+    // with the gap between the days, 48 for a finger
+    readonly property real cellSize: 44 * Appearance.effectiveScale
     readonly property int yearRangeStart: new Date().getFullYear() - 49
     readonly property real __monthGridTotal: root.cellSize * 0.7 + Appearance.sizes.calendarSpacing + 6 * root.cellSize + 5 * Appearance.sizes.calendarSpacing
     implicitWidth: Math.max(300 * Appearance.effectiveScale,
@@ -242,8 +243,8 @@ Item {
             }
 
             RippleButton {
-                implicitWidth: 36 * Appearance.effectiveScale
-                implicitHeight: 36 * Appearance.effectiveScale
+                implicitWidth: Appearance.sizes.touchTarget
+                implicitHeight: Appearance.sizes.touchTarget
                 buttonRadius: Appearance.rounding.full
                 colBackground: "transparent"
                 colBackgroundHover: Appearance.colors.colLayer2Hover
@@ -282,7 +283,7 @@ Item {
                 spacing: 4 * Appearance.effectiveScale
 
                 RippleButton {
-                    implicitHeight: 32 * Appearance.effectiveScale
+                    implicitHeight: Appearance.sizes.touchTarget
                     buttonRadius: Appearance.rounding.full
                     colBackground: "transparent"
                     colBackgroundHover: Appearance.colors.colLayer2Hover
@@ -306,7 +307,7 @@ Item {
                 Item { Layout.fillWidth: true }
 
                 RippleButton {
-                    implicitWidth: 32 * Appearance.effectiveScale; implicitHeight: 32 * Appearance.effectiveScale
+                    implicitWidth: Appearance.sizes.touchTarget; implicitHeight: Appearance.sizes.touchTarget
                     buttonRadius: Appearance.rounding.full
                     colBackground: "transparent"; colBackgroundHover: Appearance.colors.colLayer2Hover
                     enabled: !root.yearMode
@@ -317,7 +318,7 @@ Item {
                     }
                 }
                 RippleButton {
-                    implicitWidth: 32 * Appearance.effectiveScale; implicitHeight: 32 * Appearance.effectiveScale
+                    implicitWidth: Appearance.sizes.touchTarget; implicitHeight: Appearance.sizes.touchTarget
                     buttonRadius: Appearance.rounding.full
                     colBackground: "transparent"; colBackgroundHover: Appearance.colors.colLayer2Hover
                     enabled: !root.yearMode
@@ -378,6 +379,7 @@ Item {
                                     required property int index
                                     padding: 0
                                     implicitWidth: root.cellSize; implicitHeight: root.cellSize
+                                    touchPad: Appearance.sizes.calendarSpacing / 2
                                     buttonRadius: implicitHeight / 2
 
                                     readonly property int row: parent.index
@@ -497,7 +499,7 @@ Item {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 56 * Appearance.effectiveScale
-                radius: 8 * Appearance.effectiveScale
+                radius: Appearance.rounding.verysmall
                 color: "transparent"
                 border.width: 2 * Appearance.effectiveScale
                 border.color: !root.inputValid ? Appearance.colors.colError
@@ -579,7 +581,7 @@ Item {
             Item { Layout.fillWidth: true }
 
             RippleButton {
-                implicitHeight: 36 * Appearance.effectiveScale
+                implicitHeight: Appearance.sizes.touchTarget
                 buttonRadius: Appearance.rounding.full
                 colBackground: "transparent"; colBackgroundHover: Appearance.colors.colLayer2Hover
                 onClicked: root.cancelled()
@@ -590,7 +592,7 @@ Item {
             }
 
             RippleButton {
-                implicitHeight: 36 * Appearance.effectiveScale
+                implicitHeight: Appearance.sizes.touchTarget
                 buttonRadius: Appearance.rounding.full
                 colBackground: "transparent"; colBackgroundHover: Appearance.colors.colLayer2Hover
                 enabled: root.selectMode !== 1 || root.inputValid

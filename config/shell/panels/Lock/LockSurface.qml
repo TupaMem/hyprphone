@@ -163,7 +163,7 @@ FocusScope {
                 Layout.topMargin: 36 * root.s
                 visible: Config.options.lock.showMediaCard && MprisController.activePlayer !== null
                 implicitHeight: 124 * root.s
-                radius: 32 * root.s
+                radius: Appearance.rounding.extraLarge
                 color: Appearance.colors.colLayer3
                 PhoneMedia { anchors.fill: parent }
             }

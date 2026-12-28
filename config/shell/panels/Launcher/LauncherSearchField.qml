@@ -7,7 +7,7 @@ import "../../services"
 
 Rectangle {
     id: root
-    height: 40 * Appearance.effectiveScale
+    height: (PhoneConfig.enabled ? 52 : 40) * Appearance.effectiveScale
     implicitHeight: height
     Layout.preferredHeight: height
     radius: height / 2
@@ -202,7 +202,7 @@ Rectangle {
             id: searchIcon
             anchors.verticalCenter: parent.verticalCenter
             text: "search"
-            iconSize: 20 * Appearance.effectiveScale
+            iconSize: (PhoneConfig.enabled ? 24 : 20) * Appearance.effectiveScale
             color: Appearance.m3colors.m3onSurfaceVariant
         }
     }

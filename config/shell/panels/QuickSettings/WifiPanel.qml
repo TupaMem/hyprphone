@@ -181,7 +181,7 @@ Item {
         anchors.centerIn: parent
         width: Math.min(parent.width - 24 * Appearance.effectiveScale, 380 * Appearance.effectiveScale)
         height: Math.min(parent.height - 48 * Appearance.effectiveScale, contentCol.implicitHeight + 48 * Appearance.effectiveScale)
-        radius: 28 * Appearance.effectiveScale
+        radius: Appearance.rounding.panel
         color: Appearance.m3colors.m3surfaceContainerHigh
         clip: true
         
@@ -314,7 +314,7 @@ Item {
                         visible: index < 3
                         width: wifiList.width
                         implicitHeight: visible ? 64 * Appearance.effectiveScale : 0 // Increased height
-                        buttonRadius: 28 * Appearance.effectiveScale // Extra large rounding
+                        buttonRadius: Appearance.rounding.panel // Extra large rounding
                         colBackground: modelData.active ? Appearance.m3colors.m3primaryContainer : "transparent"
                         colBackgroundHover: modelData.active ? Qt.darker(Appearance.m3colors.m3primaryContainer, 1.1) : Appearance.colors.colLayer0Hover
                         
@@ -381,7 +381,7 @@ Item {
                         width: wifiList.width
                         implicitHeight: wifiList.count > 3 ? 64 * Appearance.effectiveScale : 0 // Matched height
                         visible: wifiList.count > 3
-                        buttonRadius: 28 * Appearance.effectiveScale
+                        buttonRadius: Appearance.rounding.panel
                         colBackground: "transparent"
                         colBackgroundHover: Appearance.colors.colLayer0Hover
                         
@@ -428,7 +428,7 @@ Item {
                     implicitHeight: 40 * Appearance.effectiveScale
                     leftPadding: 24 * Appearance.effectiveScale
                     rightPadding: 24 * Appearance.effectiveScale
-                    buttonRadius: 20 * Appearance.effectiveScale
+                    buttonRadius: Appearance.rounding.full
                     buttonText: I18nService.tr("Done")
                     colBackground: Appearance.colors.colPrimary
                     colBackgroundHover: Qt.darker(Appearance.colors.colPrimary, 1.1)
@@ -468,7 +468,7 @@ Item {
         anchors.centerIn: parent
         width: Math.min(parent.width - 24 * Appearance.effectiveScale, 340 * Appearance.effectiveScale)
         height: pwdContentCol.implicitHeight + 48 * Appearance.effectiveScale
-        radius: 28 * Appearance.effectiveScale
+        radius: Appearance.rounding.panel
         color: Appearance.m3colors.m3surfaceContainerHigh
         
         opacity: root.passwordDialogOpen ? 1 : 0
@@ -503,7 +503,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.topMargin: 24 * Appearance.effectiveScale
                 Layout.preferredHeight: 52 * Appearance.effectiveScale
-                radius: 8 * Appearance.effectiveScale
+                radius: Appearance.rounding.verysmall
                 color: "transparent"
                 border.width: pwdInput.input.activeFocus ? Math.max(1, 2 * Appearance.effectiveScale) : Math.max(1, 1 * Appearance.effectiveScale)
                 border.color: pwdInput.input.activeFocus ? Appearance.m3colors.m3primary : Appearance.m3colors.m3outline
@@ -552,7 +552,7 @@ Item {
                         property bool revealed: false
                         implicitWidth: 32 * Appearance.effectiveScale
                         implicitHeight: 32 * Appearance.effectiveScale
-                        buttonRadius: 16 * Appearance.effectiveScale
+                        buttonRadius: Appearance.rounding.full
                         colBackground: "transparent"
                         onClicked: revealed = !revealed
                         contentItem: MaterialSymbol {
@@ -576,7 +576,7 @@ Item {
                 
                 RippleButton {
                     implicitHeight: 40 * Appearance.effectiveScale
-                    buttonRadius: 20 * Appearance.effectiveScale
+                    buttonRadius: Appearance.rounding.full
                     buttonText: I18nService.tr("Cancel")
                     colBackground: "transparent"
                     colBackgroundHover: Appearance.colors.colLayer2Hover
@@ -587,7 +587,7 @@ Item {
                 RippleButton {
                     id: connectBtn
                     implicitHeight: 40 * Appearance.effectiveScale
-                    buttonRadius: 20 * Appearance.effectiveScale
+                    buttonRadius: Appearance.rounding.full
                     buttonText: I18nService.tr("Connect")
                     colBackground: "transparent"
                     colBackgroundHover: Appearance.colors.colLayer2Hover

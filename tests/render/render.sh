@@ -127,6 +127,7 @@ s = s.replace(anchor, '''    IpcHandler {
         function monitorPage(i: int): void { GlobalStates.systemMonitorIndex = i }
         function aboutView(v: string): void { GlobalStates.settingsAboutView = v }
         function state(name: string, value: string): void { GlobalStates[name] = JSON.parse(value) }
+        function dialog(title: string, text: string): void { DialogService.requestConfirmation({ titleText: title, messageText: text }, () => {}, () => {}) }
         function search(query: string): void { LauncherSearch.query = query }
         function alarm(time: string, label: string): void { AlarmService.addAlarm({ time: time, label: label, days: [0, 1, 2, 3, 4], enabled: true }) }
         function ring(): void { AlarmService.ring(AlarmService.alarms[0]) }

@@ -54,7 +54,7 @@ Item {
     Rectangle {
         id: bgCard
         anchors.fill: parent
-        radius: 30 * Appearance.effectiveScale
+        radius: Appearance.rounding.panel
         color: Appearance.colors.colOnPrimary // Card bg = play/pause icon color (user request)
         clip: true
     }
@@ -285,7 +285,7 @@ Item {
                     id: playBtn
                     implicitWidth: 192 * Appearance.effectiveScale
                     implicitHeight: 66 * Appearance.effectiveScale
-                    radius: 33 * Appearance.effectiveScale
+                    radius: Appearance.rounding.full
                     color: Appearance.colors.colPrimary
                     Layout.alignment: Qt.AlignVCenter
 
@@ -735,7 +735,7 @@ Item {
                         padding: 0
                         implicitWidth: 28 * Appearance.effectiveScale
                         implicitHeight: 28 * Appearance.effectiveScale
-                        buttonRadius: 14 * Appearance.effectiveScale
+                        buttonRadius: Appearance.rounding.full
                         colBackground: "transparent"
                         colBackgroundHover: "transparent"
                         colRipple: Functions.ColorUtils.applyAlpha("white", 0.25)
@@ -758,7 +758,7 @@ Item {
                         padding: 0
                         implicitWidth: 28 * Appearance.effectiveScale
                         implicitHeight: 28 * Appearance.effectiveScale
-                        buttonRadius: 14 * Appearance.effectiveScale
+                        buttonRadius: Appearance.rounding.full
                         colBackground: "transparent"
                         colBackgroundHover: "transparent"
                         colRipple: Functions.ColorUtils.applyAlpha("white", 0.25)
@@ -780,7 +780,7 @@ Item {
                         padding: 0
                         implicitWidth: 28 * Appearance.effectiveScale
                         implicitHeight: 28 * Appearance.effectiveScale
-                        buttonRadius: 14 * Appearance.effectiveScale
+                        buttonRadius: Appearance.rounding.full
                         colBackground: "transparent"
                         colBackgroundHover: "transparent"
                         colRipple: Functions.ColorUtils.applyAlpha("white", 0.25)
@@ -809,7 +809,7 @@ Item {
                 padding: 0
                 implicitWidth: 34 * Appearance.effectiveScale
                 implicitHeight: 34 * Appearance.effectiveScale
-                buttonRadius: 17 * Appearance.effectiveScale
+                buttonRadius: Appearance.rounding.full
                 colBackground: Functions.ColorUtils.applyAlpha("black", 0.4)
                 colBackgroundHover: Functions.ColorUtils.applyAlpha("black", 0.55)
                 colRipple: Functions.ColorUtils.applyAlpha("white", 0.25)

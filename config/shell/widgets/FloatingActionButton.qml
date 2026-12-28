@@ -53,6 +53,9 @@ Item {
     property color colBackgroundHover: Functions.ColorUtils.mix(colBackground, colOnColor, 0.92)
     property color colOnColor: Appearance.m3colors.m3onPrimaryContainer
     property color colRipple: Functions.ColorUtils.applyAlpha(colOnColor, 0.15)
+    // ── Colors (the pills of the speed dial) ──
+    property color colAction: colBackground
+    property color colOnAction: colOnColor
     // ── Colors (speed dial open) ──
     property color colBackgroundOpen: Appearance.colors.colPrimary
     property color colBackgroundOpenHover: Functions.ColorUtils.mix(colBackgroundOpen, colOnColorOpen, 0.92)
@@ -124,9 +127,9 @@ Item {
                 implicitHeight: root.size
                 implicitWidth: Math.max(root.size, pillRow.implicitWidth + 48 * Appearance.effectiveScale)
                 buttonRadius: root.pillRadius
-                colBackground: root.colBackground
-                colBackgroundHover: root.colBackgroundHover
-                colRipple: root.colRipple
+                colBackground: root.colAction
+                colBackgroundHover: Functions.ColorUtils.mix(root.colAction, root.colOnAction, 0.92)
+                colRipple: Functions.ColorUtils.applyAlpha(root.colOnAction, 0.15)
                 onClicked: {
                     if (root.autoClose)
                         root._open = false;
@@ -146,7 +149,7 @@ Item {
                     MaterialSymbol {
                         text: modelData.icon ?? ""
                         iconSize: root.iconSize
-                        color: root.colOnColor
+                        color: root.colOnAction
                     }
 
                     StyledText {
@@ -154,7 +157,7 @@ Item {
                         visible: modelData.label !== undefined && modelData.label !== ""
                         font.pixelSize: Appearance.font.pixelSize.normal
                         font.weight: Font.Medium
-                        color: root.colOnColor
+                        color: root.colOnAction
                     }
 
                 }

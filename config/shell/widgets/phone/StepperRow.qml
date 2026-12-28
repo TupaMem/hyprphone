@@ -18,7 +18,7 @@ SettingRow {
     StyledStepper {
         id: stepper
         baseHeight: 44 * root.s
-        radius: 14 * root.s
+        radius: Appearance.rounding.small
         onValueChanged: if (Math.abs(value - root.value) > 0.0001) root.changed(value)
         Binding { target: stepper; property: "value"; value: root.value }
     }

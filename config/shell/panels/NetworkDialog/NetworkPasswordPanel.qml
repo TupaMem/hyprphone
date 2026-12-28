@@ -137,24 +137,9 @@ Scope {
                 }
 
                 // Dialog content: same metrics as PolkitPanel.
-                Rectangle {
+                DialogCard {
                     id: dialog
-                    anchors.centerIn: parent
-                    width: Math.max(280 * Appearance.effectiveScale, Math.min(parent.width - 48 * Appearance.effectiveScale, 560 * Appearance.effectiveScale))
                     implicitHeight: contentCol.implicitHeight + (48 * Appearance.effectiveScale)
-                    radius: 28 * Appearance.effectiveScale
-                    color: Appearance.m3colors.m3surfaceContainerHigh
-
-                    StyledRectangularShadow {
-                        target: dialog
-                        z: -1
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        // Prevent click-through to the background scrim
-                    }
-
                     ColumnLayout {
                         id: contentCol
                         anchors.fill: parent
@@ -198,7 +183,7 @@ Scope {
                             Rectangle {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 52 * Appearance.effectiveScale
-                                radius: 8 * Appearance.effectiveScale
+                                radius: Appearance.rounding.verysmall
                                 color: "transparent"
                                 border.width: passInput.input.activeFocus || panelWindow.failed ? Math.max(1, 2 * Appearance.effectiveScale) : Math.max(1, 1 * Appearance.effectiveScale)
                                 border.color: panelWindow.failed ? Appearance.m3colors.m3error : (passInput.input.activeFocus ? Appearance.m3colors.m3primary : Appearance.m3colors.m3outline)
@@ -244,7 +229,8 @@ Scope {
                                     RippleButton {
                                         implicitWidth: 32 * Appearance.effectiveScale
                                         implicitHeight: 32 * Appearance.effectiveScale
-                                        buttonRadius: 16 * Appearance.effectiveScale
+                                        touchPad: 8 * Appearance.effectiveScale
+                                        buttonRadius: Appearance.rounding.full
                                         colBackground: "transparent"
                                         onClicked: panelWindow.showPassword = !panelWindow.showPassword
                                         contentItem: MaterialSymbol {
@@ -287,8 +273,8 @@ Scope {
                             Item { Layout.fillWidth: true }
 
                             RippleButton {
-                                implicitHeight: 40 * Appearance.effectiveScale
-                                buttonRadius: 20 * Appearance.effectiveScale
+                                implicitHeight: Appearance.sizes.touchTarget
+                                buttonRadius: Appearance.rounding.full
                                 buttonText: I18nService.tr("Cancel")
                                 colBackground: "transparent"
                                 colBackgroundHover: Appearance.colors.colLayer2Hover
@@ -297,8 +283,8 @@ Scope {
                             }
 
                             RippleButton {
-                                implicitHeight: 40 * Appearance.effectiveScale
-                                buttonRadius: 20 * Appearance.effectiveScale
+                                implicitHeight: Appearance.sizes.touchTarget
+                                buttonRadius: Appearance.rounding.full
                                 buttonText: panelWindow.editMode ? I18nService.tr("Save") : I18nService.tr("Connect")
                                 colBackground: "transparent"
                                 colBackgroundHover: Appearance.colors.colLayer2Hover

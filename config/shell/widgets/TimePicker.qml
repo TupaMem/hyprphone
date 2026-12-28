@@ -28,6 +28,8 @@ Item {
     property string hourDraft: ""
     property string minuteDraft: ""
 
+    // the hour and the minute; AM and PM beside them take two touch targets
+    readonly property real boxHeight: (root.is24Hour ? 80 : 100) * Appearance.effectiveScale
     readonly property real dialSize: 256 * Appearance.effectiveScale
     readonly property real dialCenter: 128 * Appearance.effectiveScale
     readonly property real knobRadius: 24 * Appearance.effectiveScale
@@ -216,8 +218,8 @@ Item {
                 // Role 17: Primary container (Active) / Role 3: Surface container highest (Inactive)
                 Rectangle {
                     implicitWidth: 96 * Appearance.effectiveScale
-                    implicitHeight: 80 * Appearance.effectiveScale
-                    radius: 12 * Appearance.effectiveScale
+                    implicitHeight: root.boxHeight
+                    radius: Appearance.rounding.small
                     color: root.activeField === 0 ? Appearance.m3colors.m3primaryContainer : Appearance.m3colors.m3surfaceContainerHighest
                     border.width: (root.selectMode === 1 && root.activeField === 0) ? 2 * Appearance.effectiveScale : 0
                     border.color: Appearance.m3colors.m3primary
@@ -290,7 +292,7 @@ Item {
                 font.weight: Font.Normal
                 color: Appearance.m3colors.m3onSurface
                 Layout.alignment: Qt.AlignTop
-                Layout.topMargin: 12 * Appearance.effectiveScale
+                Layout.topMargin: (root.boxHeight - 56 * Appearance.effectiveScale) / 2
             }
 
             // Minute Box
@@ -301,8 +303,8 @@ Item {
                 // Role 17: Primary container (Active) / Role 3: Surface container highest (Inactive)
                 Rectangle {
                     implicitWidth: 96 * Appearance.effectiveScale
-                    implicitHeight: 80 * Appearance.effectiveScale
-                    radius: 12 * Appearance.effectiveScale
+                    implicitHeight: root.boxHeight
+                    radius: Appearance.rounding.small
                     color: root.activeField === 1 ? Appearance.m3colors.m3primaryContainer : Appearance.m3colors.m3surfaceContainerHighest
                     border.width: (root.selectMode === 1 && root.activeField === 1) ? 2 * Appearance.effectiveScale : 0
                     border.color: Appearance.m3colors.m3primary
@@ -367,25 +369,25 @@ Item {
                 }
             }
 
-            // AM/PM Vertical Toggle Buttons (Narrow 52px width, 4px gap, smooth 38px rounded pill)
+            // AM/PM Vertical Toggle Buttons (52 px wide, two touch targets one above the other)
             ColumnLayout {
                 visible: !root.is24Hour
                 Layout.alignment: Qt.AlignTop
                 implicitWidth: 52 * Appearance.effectiveScale
                 Layout.preferredWidth: 52 * Appearance.effectiveScale
-                implicitHeight: 80 * Appearance.effectiveScale
-                Layout.preferredHeight: 80 * Appearance.effectiveScale
+                implicitHeight: root.boxHeight
+                Layout.preferredHeight: root.boxHeight
                 spacing: 4 * Appearance.effectiveScale
 
                 SegmentedButton {
                     implicitWidth: 52 * Appearance.effectiveScale
                     Layout.preferredWidth: 52 * Appearance.effectiveScale
-                    implicitHeight: 38 * Appearance.effectiveScale
-                    Layout.preferredHeight: 38 * Appearance.effectiveScale
+                    implicitHeight: Appearance.sizes.touchTarget
+                    Layout.preferredHeight: Appearance.sizes.touchTarget
                     Layout.fillWidth: false
                     orientation: Qt.Vertical
                     pillOnActive: true
-                    fullRadius: 19 * Appearance.effectiveScale
+                    fullRadius: Appearance.sizes.touchTarget / 2
                     leftPadding: 0
                     rightPadding: 0
                     buttonText: "AM"
@@ -400,12 +402,12 @@ Item {
                 SegmentedButton {
                     implicitWidth: 52 * Appearance.effectiveScale
                     Layout.preferredWidth: 52 * Appearance.effectiveScale
-                    implicitHeight: 38 * Appearance.effectiveScale
-                    Layout.preferredHeight: 38 * Appearance.effectiveScale
+                    implicitHeight: Appearance.sizes.touchTarget
+                    Layout.preferredHeight: Appearance.sizes.touchTarget
                     Layout.fillWidth: false
                     orientation: Qt.Vertical
                     pillOnActive: true
-                    fullRadius: 19 * Appearance.effectiveScale
+                    fullRadius: Appearance.sizes.touchTarget / 2
                     leftPadding: 0
                     rightPadding: 0
                     buttonText: "PM"
@@ -659,8 +661,8 @@ Item {
 
             // Role 13: On surface variant (Switch Mode Button)
             RippleButton {
-                implicitWidth: 40 * Appearance.effectiveScale
-                implicitHeight: 40 * Appearance.effectiveScale
+                implicitWidth: Appearance.sizes.touchTarget
+                implicitHeight: Appearance.sizes.touchTarget
                 buttonRadius: Appearance.rounding.full
                 colBackground: "transparent"
                 colBackgroundHover: Appearance.colors.colLayer2Hover
@@ -688,7 +690,7 @@ Item {
 
             // Role 12: Primary (Cancel Button)
             RippleButton {
-                implicitHeight: 40 * Appearance.effectiveScale
+                implicitHeight: Appearance.sizes.touchTarget
                 buttonRadius: Appearance.rounding.full
                 colBackground: "transparent"
                 colBackgroundHover: Appearance.colors.colLayer2Hover
@@ -703,7 +705,7 @@ Item {
 
             // Role 12: Primary (OK Button)
             RippleButton {
-                implicitHeight: 40 * Appearance.effectiveScale
+                implicitHeight: Appearance.sizes.touchTarget
                 buttonRadius: Appearance.rounding.full
                 colBackground: "transparent"
                 colBackgroundHover: Appearance.colors.colLayer2Hover

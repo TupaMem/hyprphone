@@ -132,7 +132,7 @@ Rectangle {
 
                         StyledText {
                             text: index === 0 ? I18nService.tr("Now") : Weather.formatHour(modelData.rawHour ?? modelData.time)
-                            font.pixelSize: Math.round(9 * Appearance.effectiveScale)
+                            font.pixelSize: Appearance.font.pixelSize.smallest
                             font.weight: index === 0 ? Font.DemiBold : Font.Medium
                             color: index === 0 ? Appearance.colors.colPrimary : root.contentColor
                             Layout.alignment: Qt.AlignHCenter
@@ -155,7 +155,7 @@ Rectangle {
 
                             StyledText {
                                 text: modelData.temp + "\u00b0"
-                                font.pixelSize: Math.round(9 * Appearance.effectiveScale)
+                                font.pixelSize: Appearance.font.pixelSize.smallest
                                 font.weight: index === 0 ? Font.DemiBold : Font.Medium
                                 color: index === 0 ? Appearance.colors.colPrimary : root.contentColor
                             }
@@ -188,7 +188,7 @@ Rectangle {
 
                     StyledText {
                         text: I18nService.tr(Weather.daily[0].date)
-                        font.pixelSize: Math.round(13 * Appearance.effectiveScale)
+                        font.pixelSize: Appearance.font.pixelSize.small
                         font.weight: Font.DemiBold
                         color: root.contentColor
                     }
@@ -209,7 +209,7 @@ Rectangle {
 
                         StyledText {
                             text: Weather.daily[0].maxTemp + "\u00b0/" + Weather.daily[0].minTemp + "\u00b0"
-                            font.pixelSize: Math.round(13 * Appearance.effectiveScale)
+                            font.pixelSize: Appearance.font.pixelSize.small
                             font.weight: Font.DemiBold
                             color: root.contentColor
                         }
@@ -244,7 +244,7 @@ Rectangle {
 
                                 StyledText {
                                     text: I18nService.tr(modelData.date)
-                                    font.pixelSize: Math.round(9 * Appearance.effectiveScale)
+                                    font.pixelSize: Appearance.font.pixelSize.smallest
                                     font.weight: Font.DemiBold
                                     color: root.contentColor
                                     Layout.alignment: Qt.AlignHCenter
@@ -265,7 +265,7 @@ Rectangle {
 
                                     StyledText {
                                         text: modelData.maxTemp + "\u00b0/" + modelData.minTemp + "\u00b0"
-                                        font.pixelSize: Math.round(9 * Appearance.effectiveScale)
+                                        font.pixelSize: Appearance.font.pixelSize.smallest
                                         font.weight: Font.DemiBold
                                         color: root.contentColor
                                     }

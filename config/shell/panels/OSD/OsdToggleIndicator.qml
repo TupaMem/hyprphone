@@ -69,13 +69,13 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 36 * Appearance.effectiveScale
                 Layout.alignment: Qt.AlignVCenter
-                radius: 18 * Appearance.effectiveScale
+                radius: Appearance.rounding.full
                 color: Appearance.m3colors.m3surfaceContainerHighest
                 
                 Text {
                     anchors.centerIn: parent
                     text: root.statusText !== "" ? root.statusText : root.name
-                    font.pixelSize: Math.round(15 * Appearance.effectiveScale)
+                    font.pixelSize: Appearance.font.pixelSize.normal
                     font.weight: Font.Medium
                     color: Appearance.colors.colOnLayer1
                     elide: Text.ElideRight

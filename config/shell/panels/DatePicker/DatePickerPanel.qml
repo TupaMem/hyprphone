@@ -71,7 +71,9 @@ Scope {
 
                 DatePicker {
                     id: picker
-                    anchors.centerIn: parent
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: DialogService.bottomInset
                     currentDateStr: GlobalStates.datePickerCurrentDate
 
                     onDateSelected: dateStr => {

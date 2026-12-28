@@ -104,7 +104,7 @@ Rectangle {
             text: AlarmService.message !== "" ? AlarmService.message : I18nService.tr("Alarm")
             Layout.alignment: Qt.AlignHCenter
             Layout.fillWidth: true
-            font.pixelSize: Math.round(15 * Appearance.effectiveScale)
+            font.pixelSize: Appearance.font.pixelSize.normal
             color: root.isLockscreen ? Appearance.lockM3colors.m3onSurfaceVariant : Appearance.colors.colSubtext
             elide: Text.ElideRight
             horizontalAlignment: Text.AlignHCenter
@@ -120,7 +120,7 @@ Rectangle {
             RippleButton {
                 Layout.fillWidth: true
                 implicitHeight: 96 * Appearance.effectiveScale
-                buttonRadius: 48 * Appearance.effectiveScale
+                buttonRadius: Appearance.rounding.full
                 colBackground: root.isLockscreen ? Appearance.lockM3colors.m3secondaryContainer : Appearance.m3colors.m3secondaryContainer
                 colRipple: Functions.ColorUtils.applyAlpha(root.isLockscreen ? Appearance.lockM3colors.m3onSecondaryContainer : Appearance.m3colors.m3onSecondaryContainer, 0.12)
                 onClicked: AlarmService.snooze()
@@ -128,7 +128,7 @@ Rectangle {
                 StyledText {
                     anchors.centerIn: parent
                     text: I18nService.tr("Snooze")
-                    font.pixelSize: 24 * Appearance.effectiveScale
+                    font.pixelSize: Appearance.font.pixelSize.huge
                     font.weight: Font.Medium
                     color: root.isLockscreen ? Appearance.lockM3colors.m3onSecondaryContainer : Appearance.m3colors.m3onSecondaryContainer
                 }
@@ -137,7 +137,7 @@ Rectangle {
             RippleButton {
                 Layout.fillWidth: true
                 implicitHeight: 96 * Appearance.effectiveScale
-                buttonRadius: 48 * Appearance.effectiveScale
+                buttonRadius: Appearance.rounding.full
                 colBackground: root.isLockscreen ? Appearance.lockM3colors.m3tertiaryContainer : Appearance.m3colors.m3tertiaryContainer
                 colRipple: Functions.ColorUtils.applyAlpha(root.isLockscreen ? Appearance.lockM3colors.m3onTertiaryContainer : Appearance.m3colors.m3onTertiaryContainer, 0.12)
                 onClicked: AlarmService.stop()
@@ -145,7 +145,7 @@ Rectangle {
                 StyledText {
                     anchors.centerIn: parent
                     text: I18nService.tr("Stop")
-                    font.pixelSize: 24 * Appearance.effectiveScale
+                    font.pixelSize: Appearance.font.pixelSize.huge
                     font.weight: Font.Medium
                     color: root.isLockscreen ? Appearance.lockM3colors.m3onTertiaryContainer : Appearance.m3colors.m3onTertiaryContainer
                 }

@@ -21,7 +21,7 @@ ColumnLayout {
         Layout.alignment: Qt.AlignHCenter
         implicitWidth: 132 * root.s
         implicitHeight: Math.round(implicitWidth * Math.min(2.2, PhoneConfig.screenHeight / PhoneConfig.screenWidth))
-        radius: 20 * root.s
+        radius: Appearance.rounding.button
         color: Appearance.colors.colLayer2
         layer.enabled: true
         layer.effect: OpacityMask { maskSource: Rectangle { width: phone.width; height: phone.height; radius: phone.radius } }

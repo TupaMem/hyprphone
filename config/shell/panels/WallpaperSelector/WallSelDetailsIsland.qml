@@ -16,7 +16,7 @@ import Quickshell.Io
                     property Item mainSelector
                     visible: mainSelector.showDetails
                     color: Appearance.colors.colLayer1
-                    radius: 28 * Appearance.effectiveScale
+                    radius: Appearance.rounding.panel
                     clip: true
 
                     ColumnLayout {
@@ -46,11 +46,11 @@ import Quickshell.Io
                             id: previewPlate
                             Layout.fillWidth: true
                             Layout.preferredHeight: 180 * Appearance.effectiveScale
-                            radius: 16 * Appearance.effectiveScale
+                            radius: Appearance.rounding.normal
                             color: Appearance.colors.colLayer2
                             layer.enabled: true
                             layer.effect: OpacityMask {
-                                maskSource: Rectangle { width: previewPlate.width; height: previewPlate.height; radius: 16 * Appearance.effectiveScale }
+                                maskSource: Rectangle { width: previewPlate.width; height: previewPlate.height; radius: Appearance.rounding.normal }
                             }
 
                             VideoThumbnail {

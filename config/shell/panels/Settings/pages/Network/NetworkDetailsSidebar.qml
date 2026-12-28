@@ -75,7 +75,7 @@ Rectangle {
     // Stay visible until the collapse delay elapses, otherwise exit pops.
     visible: Layout.preferredWidth > 0
     color: Appearance.colors.colLayer1
-    radius: 28 * Appearance.effectiveScale
+    radius: Appearance.rounding.panel
     clip: true
 
     opacity: open ? 1 : 0
@@ -149,7 +149,7 @@ Rectangle {
             RippleButton {
                 implicitWidth: 32 * Appearance.effectiveScale
                 implicitHeight: 32 * Appearance.effectiveScale
-                buttonRadius: 16 * Appearance.effectiveScale
+                buttonRadius: Appearance.rounding.full
                 colBackground: "transparent"
                 onClicked: detailsIsland.closed()
                 contentItem: MaterialSymbol {
@@ -172,7 +172,7 @@ Rectangle {
             RippleButton {
                 implicitWidth: 32 * Appearance.effectiveScale
                 implicitHeight: 32 * Appearance.effectiveScale
-                buttonRadius: 16 * Appearance.effectiveScale
+                buttonRadius: Appearance.rounding.full
                 colBackground: "transparent"
                 visible: detailsIsland.network && detailsIsland.network.isSaved
                 onClicked: if (detailsIsland.network) GlobalStates.openNetworkPasswordEdit(detailsIsland.network)
@@ -242,7 +242,7 @@ Rectangle {
                             Layout.alignment: Qt.AlignHCenter
                             implicitWidth: 52 * Appearance.effectiveScale
                             implicitHeight: 40 * Appearance.effectiveScale
-                            buttonRadius: 20 * Appearance.effectiveScale
+                            buttonRadius: Appearance.rounding.full
                             colBackground: Appearance.m3colors.m3primaryContainer
                             enabled: detailsIsland.network && detailsIsland.network.isSaved
                             opacity: enabled ? 1 : 0.5
@@ -273,7 +273,7 @@ Rectangle {
                             Layout.alignment: Qt.AlignHCenter
                             implicitWidth: 52 * Appearance.effectiveScale
                             implicitHeight: 40 * Appearance.effectiveScale
-                            buttonRadius: 20 * Appearance.effectiveScale
+                            buttonRadius: Appearance.rounding.full
                             colBackground: Appearance.m3colors.m3primaryContainer
                             onClicked: {
                                 if (!detailsIsland.network) return;
@@ -304,7 +304,7 @@ Rectangle {
                             Layout.alignment: Qt.AlignHCenter
                             implicitWidth: 52 * Appearance.effectiveScale
                             implicitHeight: 40 * Appearance.effectiveScale
-                            buttonRadius: 20 * Appearance.effectiveScale
+                            buttonRadius: Appearance.rounding.full
                             colBackground: Appearance.m3colors.m3primaryContainer
                             enabled: detailsIsland.network && detailsIsland.network.isSaved
                             opacity: enabled ? 1 : 0.5

@@ -58,7 +58,7 @@ ColumnLayout {
                 RippleButton {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 64 * Appearance.effectiveScale
-                    buttonRadius: 32 * Appearance.effectiveScale
+                    buttonRadius: Appearance.rounding.full
                     colBackground: Appearance.m3colors.m3surfaceContainerHigh
                     onClicked: pushView( "update")
                     
@@ -99,7 +99,7 @@ ColumnLayout {
                 RippleButton {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 64 * Appearance.effectiveScale
-                    buttonRadius: 32 * Appearance.effectiveScale
+                    buttonRadius: Appearance.rounding.full
                     colBackground: Appearance.m3colors.m3surfaceContainerHigh
                     onClicked: pushView( "dependency")
                     
@@ -129,7 +129,7 @@ ColumnLayout {
                             visible: SysCheckService.missingCount > 0
                             width: 8 * Appearance.effectiveScale
                             height: 8 * Appearance.effectiveScale
-                            radius: 4 * Appearance.effectiveScale
+                            radius: Appearance.rounding.full
                             color: Appearance.colors.colError
                             Layout.alignment: Qt.AlignVCenter
                         }
