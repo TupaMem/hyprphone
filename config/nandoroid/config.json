@@ -2,9 +2,7 @@
     "appearance": {
         "autoScale": true,
         "background": {
-            "showCava": false,
-            "showGrid": false,
-            "showSnapLines": false
+            "showCava": false
         },
         "screenCorners": {
             "mode": 0,

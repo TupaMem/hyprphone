@@ -117,6 +117,12 @@ Singleton {
     // hyprphone: what the dock takes of the screen's bottom now, 0 when it is away
     property real dockInset: 0
     property bool desktopContextMenuOpen: false
+    // hyprphone: the widgets on the home screen are being moved and sized, and the list to
+    // add one from is open over that (panels/Background/WidgetEditor.qml)
+    property bool widgetsEditing: false
+    property real widgetBarInset: 0 // what its buttons take at the bottom, in the dock's place
+    property bool widgetsAdding: false
+    onWidgetsEditingChanged: if (!widgetsEditing) widgetsAdding = false
     property bool mediaNotchOpen: false
     property bool trayOverflowOpen: false
     property real trayPosX: 0
@@ -347,6 +353,7 @@ Singleton {
         trayOverflowOpen = false
         accentPickerOpen = false
         wallpaperSelectorOpen = false
+        widgetsEditing = false
         // Note: settingsOpen, systemMonitorOpen and
         // regionSelectorOpen are excluded so NAnDoroid's own windows survive.
     }

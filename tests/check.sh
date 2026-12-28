@@ -67,7 +67,7 @@ sh "$REPO/tests/app_info.sh" || fail=1
 sh "$REPO/tests/share.sh" || fail=1
 sh "$REPO/tests/night_light.sh" || fail=1
 sh "$REPO/tests/volume_key.sh" || fail=1
-if command -v node >/dev/null 2>&1; then node "$REPO/tests/quick_toggles.js" && node "$REPO/tests/launcher_search.js" && node "$REPO/tests/settings_index.js" && node "$REPO/tests/night.js" && node "$REPO/tests/i18n.js" || fail=1; fi
+if command -v node >/dev/null 2>&1; then node "$REPO/tests/quick_toggles.js" && node "$REPO/tests/launcher_search.js" && node "$REPO/tests/settings_index.js" && node "$REPO/tests/night.js" && node "$REPO/tests/widget_grid.js" && node "$REPO/tests/i18n.js" || fail=1; fi
 python3 "$REPO/tests/i18n.py" || fail=1
 # systemctl suspend makes NetworkManager drop Wi-Fi, DPMS hung this panel
 ! grep -vE '^ *#' "$REPO/config/shell/scripts/hyprphone-ctl.sh" | grep -qiE 'systemctl|dpms'
@@ -189,6 +189,16 @@ grep -q '"volume-down"' "$REPO/touch/src/bin/hyprphone_screen.rs"
 grep -q 'singleton Share' "$REPO/config/shell/services/qmldir"
 echo "ok:   screenshots wired"
 
+# Widgets: every one that services/HomeWidgets.qml names has its look and its settings, and a
+# widget in the hand does not pull the drawer
+sed -n 's/.*key: "\([^"]*\)".*source: "\([^"]*\)".*/\1 \2/p' "$REPO/config/shell/services/HomeWidgets.qml" | while read -r key source; do
+    [ -f "$REPO/config/shell/widgets/$source" ] || { echo "FAIL: no $source"; exit 1; }
+    grep -q "property JsonObject $key:" "$REPO/config/shell/core/Config.qml" || { echo "FAIL: no settings for $key"; exit 1; }
+done || fail=1
+grep -q 'GlobalStates.widgetsEditing' "$REPO/config/shell/services/DrawerPull.qml"
+grep -q 'name: "widgets", open: GlobalStates.widgetsEditing' "$REPO/config/shell/services/BackNavigation.qml"
+echo "ok:   widgets wired"
+
 # Hyprland 0.55+ removed these; keep them from creeping back in.
 ! grep -rq 'workspace_swipe' "$REPO/config/hypr"
 ! grep -rq 'vfr' "$REPO/config/hypr"
@@ -222,13 +232,14 @@ if command -v qmlformat >/dev/null 2>&1; then
              panels/Settings/pages/About/AboutSettings.qml panels/Settings/pages/Android/AndroidSettings.qml \
              widgets/phone/FoldRow.qml widgets/phone/LinesCard.qml widgets/phone/PillButton.qml $(cd "$REPO/config/shell" && ls panels/QuickSettings/phone/*.qml) \
              panels/Screenshots/ScreenshotGallery.qml panels/Screenshots/ScreenshotViewer.qml panels/Share/ShareSheet.qml widgets/ScreenshotOverlay.qml \
+             panels/Background/DesktopWidgets.qml panels/Background/HomeWidget.qml panels/Background/WidgetEditor.qml panels/Background/WidgetGallery.qml widgets/DesktopContextMenu.qml \
              panels/OSD/OSD.qml panels/OSD/OsdCard.qml panels/OSD/OsdValueIndicator.qml widgets/phone/LevelSlider.qml panels/Lock/LockSurface.qml \
              $(cd "$REPO/config/shell" && ls panels/OSD/indicators/*.qml); do
         qmlformat "$REPO/config/shell/$f" >/dev/null
     done
     # qmlformat chokes on pragma Singleton/ComponentBehavior; strip pragmas to parse.
     TMPQ="$(mktemp --suffix=.qml)"
-    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml services/DrawerPull.qml services/Wakeups.qml services/SoundLevels.qml services/Osd.qml services/Audio.qml services/AlarmService.qml services/TimerService.qml services/ReminderService.qml services/PhoneControls.qml services/QuickToggles.qml services/AutoRotate.qml services/Screenshot.qml services/Share.qml core/Appearance.qml services/TouchStream.qml services/NavGesture.qml services/BackNavigation.qml services/VersionService.qml services/EidolonAndroid.qml; do
+    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml services/DrawerPull.qml services/Wakeups.qml services/SoundLevels.qml services/Osd.qml services/Audio.qml services/AlarmService.qml services/TimerService.qml services/ReminderService.qml services/PhoneControls.qml services/QuickToggles.qml services/AutoRotate.qml services/Screenshot.qml services/Share.qml core/Appearance.qml services/TouchStream.qml services/NavGesture.qml services/BackNavigation.qml services/VersionService.qml services/EidolonAndroid.qml services/HomeWidgets.qml; do
         grep -v '^pragma ' "$REPO/config/shell/$f" > "$TMPQ"
         qmlformat "$TMPQ" >/dev/null
     done

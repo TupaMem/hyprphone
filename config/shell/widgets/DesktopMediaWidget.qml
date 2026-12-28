@@ -18,12 +18,6 @@ Item {
     readonly property real width2x2: (baseWidth * 2) + gap
     readonly property real width3x2: (baseWidth * 3) + (gap * 2)
 
-    function getModeForWidth(targetWidth) {
-        let mid = (width2x2 + width3x2) / 2;
-        if (targetWidth < mid) return "2x2";
-        return "3x2";
-    }
-
     implicitWidth: sizeMode === "2x2" ? width2x2 : width3x2
     implicitHeight: 228 * Appearance.effectiveScale
     width: implicitWidth
@@ -36,10 +30,6 @@ Item {
         }
     }
 
-    HoverHandler {
-        id: widgetHoverHandler
-    }
-
     onSizeModeChanged: {
         if (sizeMode === "2x2") {
             viewLyrics = false;
@@ -49,36 +39,9 @@ Item {
     property bool showLyrics: Config.options.appearance.mediaWidget.showLyrics
     property bool viewLyrics: false
 
-    // Flip settings (like DesktopCurrencyWidget)
-    property bool showingSettings: false
-
     // Widget style: "default" (original) | "art" (full-bleed album art)
     readonly property string widgetStyle: (cfg && cfg.style) ? cfg.style : "default"
     readonly property bool artMode: widgetStyle === "art"
-
-    transform: Scale {
-        id: flipScale
-        origin.x: root.width / 2
-        origin.y: root.height / 2
-        xScale: 1
-    }
-
-    SequentialAnimation {
-        id: flipAnim
-        NumberAnimation {
-            target: flipScale; property: "xScale"
-            to: 0; duration: 150; easing.type: Easing.InQuad
-        }
-        ScriptAction {
-            script: root.showingSettings = !root.showingSettings
-        }
-        NumberAnimation {
-            target: flipScale; property: "xScale"
-            to: 1; duration: 150; easing.type: Easing.OutQuad
-        }
-    }
-
-    function toggleFlip() { flipAnim.start() }
 
     onViewLyricsChanged: {
         LyricsService.desktopWidgetLyricsActive = viewLyrics;
@@ -102,7 +65,7 @@ Item {
         id: artStyleBgWrapper
         anchors.fill: parent
         visible: opacity > 0
-        opacity: (root.artMode && !root.showingSettings) ? 1 : 0
+        opacity: (root.artMode) ? 1 : 0
         Behavior on opacity {
             NumberAnimation { duration: 180 }
         }
@@ -172,7 +135,7 @@ Item {
     // Toggle button in top right corner (M3 Styled Shape)
     Item {
         id: lyricsToggleBtn
-        opacity: root.sizeMode !== "2x2" && !root.artMode && !root.showingSettings ? 1 : 0
+        opacity: root.sizeMode !== "2x2" && !root.artMode ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 150 } }
         anchors.top: parent.top
@@ -227,7 +190,7 @@ Item {
         ColumnLayout {
             anchors.fill: parent
             visible: opacity > 0
-            opacity: (!viewLyrics && root.sizeMode !== "2x2" && !root.artMode && !root.showingSettings) ? 1 : 0
+            opacity: (!viewLyrics && root.sizeMode !== "2x2" && !root.artMode) ? 1 : 0
             Behavior on opacity {
                 NumberAnimation { duration: 180 }
             }
@@ -461,7 +424,7 @@ Item {
         ColumnLayout {
             anchors.fill: parent
             visible: opacity > 0
-            opacity: (!viewLyrics && root.sizeMode === "2x2" && !root.artMode && !root.showingSettings) ? 1 : 0
+            opacity: (!viewLyrics && root.sizeMode === "2x2" && !root.artMode) ? 1 : 0
             Behavior on opacity {
                 NumberAnimation { duration: 180 }
             }
@@ -744,7 +707,7 @@ Item {
         Item {
             anchors.fill: parent
             visible: opacity > 0
-            opacity: (root.artMode && !root.showingSettings) ? 1 : 0
+            opacity: (root.artMode) ? 1 : 0
             Behavior on opacity {
                 NumberAnimation { duration: 180 }
             }
@@ -953,7 +916,7 @@ Item {
         ColumnLayout {
             anchors.fill: parent
             visible: opacity > 0
-            opacity: (viewLyrics && root.sizeMode !== "2x2" && !root.showingSettings) ? 1 : 0
+            opacity: (viewLyrics && root.sizeMode !== "2x2") ? 1 : 0
             Behavior on opacity {
                 NumberAnimation { duration: 180 }
             }
@@ -1034,7 +997,7 @@ Item {
         anchors.leftMargin: 16 * Appearance.effectiveScale
         implicitWidth: 32 * Appearance.effectiveScale
         implicitHeight: 32 * Appearance.effectiveScale
-        visible: viewLyrics && !root.showingSettings
+        visible: viewLyrics
         z: 20
 
         property bool hovered: false
@@ -1070,190 +1033,6 @@ Item {
                 onClicked: {
                     if (Config.ready) {
                         Config.options.appearance.lyrics.lyricsUseRomaji = !Config.options.appearance.lyrics.lyricsUseRomaji;
-                    }
-                }
-            }
-        }
-    }
-
-    // Settings button (appears on hover, hidden when locked) — triggers style flip
-    Item {
-        id: settingsBtn
-        width: 24 * Appearance.effectiveScale
-        height: 24 * Appearance.effectiveScale
-        z: 100
-        visible: cfg ? !cfg.locked : true
-        opacity: widgetHoverHandler.hovered ? 0.9 : 0
-        Behavior on opacity { NumberAnimation { duration: 150 } }
-
-        anchors {
-            top: parent.top
-            right: parent.right
-            topMargin: 8 * Appearance.effectiveScale
-            rightMargin: 8 * Appearance.effectiveScale
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            radius: 12 * Appearance.effectiveScale
-            color: Appearance.colors.colPrimary
-
-            MaterialSymbol {
-                anchors.centerIn: parent
-                text: root.showingSettings ? "close" : "settings"
-                iconSize: 14 * Appearance.effectiveScale
-                color: Appearance.colors.colOnPrimary
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                enabled: widgetHoverHandler.hovered
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.toggleFlip()
-            }
-        }
-    }
-
-    // Flip Settings Page (style picker)
-    Item {
-        anchors.fill: parent
-        visible: root.showingSettings
-
-        ColumnLayout {
-            id: settingsCol
-            anchors {
-                left: parent.left
-                right: parent.right
-                top: parent.top
-                leftMargin: 12 * Appearance.effectiveScale
-                rightMargin: 12 * Appearance.effectiveScale
-                topMargin: 10 * Appearance.effectiveScale
-            }
-            spacing: 8 * Appearance.effectiveScale
-
-            StyledText {
-                Layout.fillWidth: true
-                text: I18nService.tr("Widget Style")
-                font.pixelSize: Appearance.font.pixelSize.small
-                font.weight: Font.Bold
-                color: Appearance.colors.colPrimary
-            }
-
-            Repeater {
-                model: [
-                    { key: "default", name: I18nService.tr("Default"), icon: "queue_music" },
-                    { key: "art", name: I18nService.tr("Album Art"), icon: "album" }
-                ]
-                delegate: RippleButton {
-                    id: styleOptBtn
-                    Layout.fillWidth: true
-                    implicitHeight: 42 * Appearance.effectiveScale
-                    padding: 0
-                    leftPadding: 14 * Appearance.effectiveScale
-                    rightPadding: 14 * Appearance.effectiveScale
-                    buttonRadius: 14 * Appearance.effectiveScale
-                    toggled: root.widgetStyle === modelData.key
-
-                    colBackground: Appearance.m3colors.darkmode ? Appearance.colors.colOnTertiaryContainer : Appearance.colors.colSecondaryContainer
-                    colBackgroundHover: colBackground
-                    colBackgroundToggled: Appearance.colors.colPrimary
-                    colBackgroundToggledHover: colBackgroundToggled
-                    colRipple: Functions.ColorUtils.applyAlpha(styleOptBtn.toggled ? Appearance.colors.colOnPrimary : (Appearance.m3colors.darkmode ? Appearance.colors.colTertiaryContainer : Appearance.colors.colOnSecondaryContainer), 0.15)
-
-                    onClicked: {
-                        if (root.cfg && Config.ready) {
-                            root.cfg.style = modelData.key;
-                        }
-                    }
-
-                    contentItem: RowLayout {
-                        spacing: 8 * Appearance.effectiveScale
-
-                        MaterialSymbol {
-                            Layout.alignment: Qt.AlignVCenter
-                            text: modelData.icon
-                            iconSize: 18 * Appearance.effectiveScale
-                            fill: 1
-                            color: styleOptBtn.toggled ? Appearance.colors.colOnPrimary : (Appearance.m3colors.darkmode ? Appearance.colors.colTertiaryContainer : Appearance.colors.colOnSecondaryContainer)
-                        }
-
-                        StyledText {
-                            Layout.fillWidth: true
-                            Layout.alignment: Qt.AlignVCenter
-                            text: modelData.name
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            font.weight: Font.DemiBold
-                            color: styleOptBtn.toggled ? Appearance.colors.colOnPrimary : (Appearance.m3colors.darkmode ? Appearance.colors.colTertiaryContainer : Appearance.colors.colOnSecondaryContainer)
-                        }
-
-                        MaterialSymbol {
-                            Layout.alignment: Qt.AlignVCenter
-                            text: "check_circle"
-                            iconSize: 16 * Appearance.effectiveScale
-                            visible: styleOptBtn.toggled
-                            color: Appearance.colors.colOnPrimary
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // Bottom-right Drag Resize Handle (matching WeatherWidget / CurrencyWidget)
-    Rectangle {
-        id: resizeHandle
-        z: 30
-        implicitWidth: 24 * Appearance.effectiveScale
-        implicitHeight: 24 * Appearance.effectiveScale
-        radius: 8 * Appearance.effectiveScale
-        color: Appearance.m3colors.darkmode ? Appearance.colors.colOnTertiaryContainer : Appearance.colors.colSecondaryContainer
-
-        anchors {
-            right: root.right
-            bottom: root.bottom
-            margins: -8 * Appearance.effectiveScale
-        }
-
-        opacity: (cfg && !cfg.locked) && (widgetHoverHandler.hovered || resizeArea.containsMouse || resizeArea.pressed) ? 0.9 : 0
-        visible: opacity > 0
-
-        Behavior on opacity {
-            NumberAnimation { duration: 150 }
-        }
-
-        MaterialSymbol {
-            anchors.centerIn: parent
-            text: "swap_horiz"
-            iconSize: 15 * Appearance.effectiveScale
-            color: Appearance.m3colors.darkmode ? Appearance.colors.colTertiaryContainer : Appearance.colors.colOnSecondaryContainer
-        }
-
-        MouseArea {
-            id: resizeArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.SizeHorCursor
-            preventStealing: true
-
-            property real startWidth: 0
-            property real startGlobalX: 0
-
-            onPressed: (mouse) => {
-                startWidth = root.width;
-                let p = mapToItem(null, mouse.x, mouse.y);
-                startGlobalX = p.x;
-            }
-
-            onPositionChanged: (mouse) => {
-                if (!pressed) return;
-                let p = mapToItem(null, mouse.x, mouse.y);
-                let deltaX = p.x - startGlobalX;
-                let targetWidth = startWidth + deltaX;
-
-                let targetMode = root.getModeForWidth(targetWidth);
-                if (targetMode !== root.sizeMode) {
-                    if (cfg) {
-                        cfg.sizeMode = targetMode;
                     }
                 }
             }

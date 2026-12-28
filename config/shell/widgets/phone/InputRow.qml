@@ -12,6 +12,7 @@ SegmentedWrapper {
     property var also: []
     property string text: ""
     property string placeholder: ""
+    property bool secret: false
     signal entered(string text)
 
     readonly property real s: Appearance.effectiveScale
@@ -37,6 +38,7 @@ SegmentedWrapper {
             Layout.preferredHeight: 48 * root.s
             inputRadius: 16
             placeholder: root.placeholder
+            echoMode: root.secret ? TextInput.Password : TextInput.Normal
             onAccepted: field.input.focus = false
             onEditingFinished: if (field.text !== root.text) root.entered(field.text)
             Component.onCompleted: text = root.text

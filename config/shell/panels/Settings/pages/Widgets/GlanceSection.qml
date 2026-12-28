@@ -85,8 +85,7 @@ SettingSection {
         title: I18nService.tr("Reset Position")
         visible: root.glance.show
         onTapped: {
-            root.glance.desktopX = 64;
-            root.glance.desktopY = 64;
+            HomeWidgets.toUsualPlace(HomeWidgets.all.find(w => w.key === "atAGlance"));
             SnackbarService.show(I18nService.tr("Back in its usual place"));
         }
     }

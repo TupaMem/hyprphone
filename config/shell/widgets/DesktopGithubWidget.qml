@@ -11,11 +11,6 @@ Item {
 
     property var cfg: Config.ready ? Config.options.appearance.githubWidget : null
     property string sizeMode: cfg ? cfg.sizeMode : "2x2"
-    property bool interactive: true
-
-    HoverHandler {
-        id: widgetHoverHandler
-    }
 
     // ── Grid dimensions ──
     readonly property real baseWidth: 132 * Appearance.effectiveScale
@@ -34,12 +29,6 @@ Item {
     }
     Behavior on implicitHeight {
         NumberAnimation { duration: 250; easing.bezierCurve: [0.2, 0, 0, 1] }
-    }
-
-    function getModeForSize(targetWidth, targetHeight) {
-        let midH = (height2x1 + height2x2) / 2
-        if (targetHeight >= midH) return "2x2"
-        return "2x1"
     }
 
     // ── Palette ──
@@ -61,34 +50,6 @@ Item {
     readonly property real heatRefScale: 0.70
     readonly property real gemInsetW: 0.80
     readonly property real gemInsetH: 0.50
-
-    property bool showingSettings: false
-
-    // Flip card scale and animation
-    transform: Scale {
-        id: flipScale
-        origin.x: root.width / 2
-        origin.y: root.height / 2
-        xScale: 1
-    }
-
-    SequentialAnimation {
-        id: flipAnim
-        NumberAnimation {
-            target: flipScale; property: "xScale"
-            to: 0; duration: 150; easing.type: Easing.InQuad
-        }
-        ScriptAction {
-            script: root.showingSettings = !root.showingSettings
-        }
-        NumberAnimation {
-            target: flipScale; property: "xScale"
-            to: 1; duration: 150; easing.type: Easing.OutQuad
-        }
-    }
-
-    function toggleFlip() { flipAnim.start() }
-    function setSize(mode) { if (cfg) cfg.sizeMode = mode }
 
     // ── Data ──
     function levelOf(v) {
@@ -207,10 +168,8 @@ Item {
             }
         }
 
-        // ── PAGE 1: View Mode ──
         Item {
             anchors.fill: parent
-            visible: !root.showingSettings
 
             Loader {
                 anchors.fill: parent
@@ -383,78 +342,6 @@ MaterialShape {
             }
         }
 
-        // ── PAGE 2: Flip Settings Mode ──
-        Flickable {
-            anchors.fill: parent
-            visible: root.showingSettings
-            contentHeight: settingsCol.implicitHeight + (20 * Appearance.effectiveScale)
-            clip: true
-            interactive: true
-
-            ColumnLayout {
-                id: settingsCol
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                    top: parent.top
-                    leftMargin: 12 * Appearance.effectiveScale
-                    rightMargin: 12 * Appearance.effectiveScale
-                    topMargin: 10 * Appearance.effectiveScale
-                }
-                spacing: 8 * Appearance.effectiveScale
-
-                StyledText {
-                    Layout.fillWidth: true
-                    text: I18nService.tr("Setup")
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    font.weight: Font.Bold
-                    color: Appearance.colors.colPrimary
-                }
-
-                StyledText {
-                    Layout.fillWidth: true
-                    text: I18nService.tr("Username")
-                    font.pixelSize: Appearance.font.pixelSize.smallest
-                    color: Appearance.m3colors.m3onSurface
-                }
-                StyledTextInput {
-                    id: usernameInput
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 30 * Appearance.effectiveScale
-                    font.pixelSize: Appearance.font.pixelSize.smallest
-                    text: Config.ready && Config.options.github ? Config.options.github.githubUsername : ""
-                    placeholder: "octocat"
-                    color: Appearance.m3colors.m3onSurface
-                    inputRadius: 8
-                    leftMargin: 10
-                    rightMargin: 10
-                    onAccepted: root.saveCredentials()
-                    onEditingFinished: root.saveCredentials()
-                }
-
-                StyledText {
-                    Layout.fillWidth: true
-                    text: I18nService.tr("Personal access token")
-                    font.pixelSize: Appearance.font.pixelSize.smallest
-                    color: Appearance.m3colors.m3onSurface
-                }
-                StyledTextInput {
-                    id: tokenInput
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 30 * Appearance.effectiveScale
-                    font.pixelSize: Appearance.font.pixelSize.smallest
-                    text: Config.ready && Config.options.github ? Config.options.github.githubToken : ""
-                    placeholder: "ghp_xxxxxxxxxxxx"
-                    color: Appearance.m3colors.m3onSurface
-                    inputRadius: 8
-                    leftMargin: 10
-                    rightMargin: 10
-                    echoMode: TextInput.Password
-                    onAccepted: root.saveCredentials()
-                    onEditingFinished: root.saveCredentials()
-                }
-            }
-        }
     // ── Error status shown on the card face ──
         StyledText {
             anchors {
@@ -468,112 +355,5 @@ MaterialShape {
             color: "#E57373"
             opacity: 0.9
         }
-    }
-
-    // Settings button (appears on hover, hidden when locked)
-    Item {
-        width: 24 * Appearance.effectiveScale
-        height: 24 * Appearance.effectiveScale
-        z: 100
-        visible: cfg ? !cfg.locked : true
-        opacity: widgetHoverHandler.hovered ? 0.9 : 0
-        Behavior on opacity { NumberAnimation { duration: 150 } }
-
-        anchors {
-            top: parent.top
-            right: parent.right
-            topMargin: 8 * Appearance.effectiveScale
-            rightMargin: 8 * Appearance.effectiveScale
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            radius: 12 * Appearance.effectiveScale
-            color: Appearance.colors.colTertiary
-
-            MaterialSymbol {
-                anchors.centerIn: parent
-                text: "settings"
-                iconSize: 14 * Appearance.effectiveScale
-                color: Appearance.colors.colOnTertiary
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.toggleFlip()
-            }
-        }
-    }
-
-    // Resize Handle (supports dragging between 2x1 and 2x2)
-    Rectangle {
-        id: resizeHandle
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.margins: -8 * Appearance.effectiveScale
-        width: 24 * Appearance.effectiveScale
-        height: 24 * Appearance.effectiveScale
-        radius: 8 * Appearance.effectiveScale
-        color: Appearance.m3colors.darkmode ? Appearance.colors.colOnTertiaryContainer : Appearance.colors.colSecondaryContainer
-        z: 100
-
-        opacity: root.interactive && (cfg && !cfg.locked) && (widgetHoverHandler.hovered || resizeArea.containsMouse || resizeArea.pressed) ? 0.9 : 0
-        visible: opacity > 0
-
-        Behavior on opacity {
-            NumberAnimation { duration: 150 }
-        }
-
-        MaterialSymbol {
-            anchors.centerIn: parent
-            text: "open_in_full"
-            iconSize: 15 * Appearance.effectiveScale
-            color: Appearance.m3colors.darkmode ? Appearance.colors.colTertiaryContainer : Appearance.colors.colOnSecondaryContainer
-        }
-
-        MouseArea {
-            id: resizeArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.SizeVerCursor
-            preventStealing: true
-
-            property real startWidth: 0
-            property real startHeight: 0
-            property real startGlobalX: 0
-            property real startGlobalY: 0
-
-            onPressed: (mouse) => {
-                startWidth = root.width;
-                startHeight = root.height;
-                let p = mapToItem(null, mouse.x, mouse.y);
-                startGlobalX = p.x;
-                startGlobalY = p.y;
-            }
-
-            onPositionChanged: (mouse) => {
-                if (!pressed) return;
-                let p = mapToItem(null, mouse.x, mouse.y);
-                let deltaX = p.x - startGlobalX;
-                let deltaY = p.y - startGlobalY;
-                let targetWidth = startWidth + deltaX;
-                let targetHeight = startHeight + deltaY;
-
-                let targetMode = root.getModeForSize(targetWidth, targetHeight);
-                if (targetMode !== root.sizeMode) {
-                    if (cfg) {
-                        cfg.sizeMode = targetMode;
-                    }
-                }
-            }
-        }
-    }
-
-    function saveCredentials() {
-        if (!Config.ready || !Config.options.github) return
-        var user = usernameInput.text.trim()
-        if (user !== "") Config.options.github.githubUsername = user
-        Config.options.github.githubToken = tokenInput.text.trim()
     }
 }

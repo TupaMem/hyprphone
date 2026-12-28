@@ -58,8 +58,9 @@ Singleton {
         target: TouchStream
         function onHeard(word, args) {
             if (word === "pull" && args.length >= 2) {
-                // a scroll in a panel on an empty desktop is the panel's
-                if (!root.active && (GlobalStates.anyPanelOpen || NavGesture.recentsOpen)) return;
+                // a scroll in a panel on an empty desktop is the panel's, and a widget that is
+                // being moved up is no swipe
+                if (!root.active && (GlobalStates.anyPanelOpen || NavGesture.recentsOpen || GlobalStates.widgetsEditing)) return;
                 root.startY = root.frac(args[0], 1);
                 root.fingerY = root.frac(args[1], 1);
                 root.kind = "pull";

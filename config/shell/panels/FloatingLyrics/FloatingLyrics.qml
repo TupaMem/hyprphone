@@ -53,7 +53,6 @@ PanelWindow {
         y: centerY - height / 2
 
         draggable: !Config.options.appearance.lyrics.lyricsPinned
-        snapEnabled: false
 
         onDragFinished: (newX, newY) => {
             Config.options.appearance.lyrics.desktopCenterX = newX + width / 2

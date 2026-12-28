@@ -22,7 +22,7 @@ mkdir -p "$PRESETS_DIR"
 # Excluded: credentials (github token), personal data (profile, location),
 #           runtime state (system, gameModeState), and machine-local paths
 #           (autoCycleDirectory, customFolders, savePath, avatar_path, etc.).
-# All widget positions, visibility, and lock states ARE included because
+# All widget positions and visibility ARE included because
 # they are part of the visual layout and are tied to wallpaper choice.
 # ---------------------------------------------------------------------------
 build_preset_json() {
@@ -55,9 +55,6 @@ build_preset_json() {
                 showCava:           .appearance.background.showCava,
                 cavaOpacity:        .appearance.background.cavaOpacity,
                 cavaBars:           .appearance.background.cavaBars,
-                showGrid:           .appearance.background.showGrid,
-                gridSpacing:        .appearance.background.gridSpacing,
-                showSnapLines:      .appearance.background.showSnapLines,
                 wallpaperTransition: .appearance.background.wallpaperTransition
                 # excluded: autoCycleDirectory, customFolders (machine-local paths)
             },

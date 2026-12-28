@@ -48,7 +48,9 @@ Singleton {
         { name: "screenshots", open: GlobalStates.screenshotGalleryOpen, close: () => GlobalStates.screenshotGalleryOpen = false },
         { name: "overview", open: GlobalStates.overviewOpen, close: () => GlobalStates.overviewOpen = false },
         { name: "recents", open: NavGesture.recentsOpen, close: () => NavGesture.recentsOpen = false },
-        { name: "wallpaper", open: GlobalStates.wallpaperSelectorOpen, close: () => GlobalStates.wallpaperSelectorOpen = false }
+        { name: "wallpaper", open: GlobalStates.wallpaperSelectorOpen, close: () => GlobalStates.wallpaperSelectorOpen = false },
+        { name: "widgetsAdding", open: GlobalStates.widgetsAdding, close: () => GlobalStates.widgetsAdding = false },
+        { name: "widgets", open: GlobalStates.widgetsEditing, close: () => GlobalStates.widgetsEditing = false }
     ]
     readonly property string front: root.panels.find(p => p.open)?.name ?? ""
     // 0 to 1: how far the panel in front has given way to the finger

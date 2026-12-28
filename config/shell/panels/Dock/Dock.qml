@@ -74,7 +74,8 @@ Scope {
                     return true;
                 }
 
-                readonly property bool underCards: NavGesture.onScreen && !NavGesture.goingHome
+                // while widgets are changed their buttons stand in its place
+                readonly property bool underCards: NavGesture.onScreen && !NavGesture.goingHome || GlobalStates.widgetsEditing
                 // hyprphone: it fades away under the cards and back
                 property real shade: underCards ? 0 : 1
                 Behavior on shade { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }

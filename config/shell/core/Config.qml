@@ -6,19 +6,6 @@ import Quickshell
 import Quickshell.Io
 import "functions/quickToggles.js" as QuickTiles
 
-/* 
- * WIDGET CONFIGURATION GUIDE
- * ---------------------------------------------------------
- * To add a new widget in the future, follow these steps:
- * 1. In Config.qml, add 'locked', 'desktopX', and 'desktopY' properties
- *    into your widget's JsonObject.
- * 2. In DesktopWidgets.qml, when calling AbstractWidget, provide the config reference:
- *    `configObject: Config.ready ? Config.options.appearance.WIDGET_NAME : null`
- * 3. Inside your widget, call onRequestContextMenu like this:
- *    `desktopContextMenu.openAt(x, y, configObject, "Widget Display Name", "Settings Keyword")`
- * With these 3 steps, Drag & Drop and Context Menu (Lock/Settings) will work automatically!
- */
-
 Singleton {
     id: root
     property string filePath: Directories.shellConfigPath
@@ -141,7 +128,6 @@ Singleton {
                     property string greetingColorStyle: "primary"
                     property string dateColorStyle: "onLayer1"
                     property string quoteColorStyle: "onLayer1"
-                    property bool locked: false
                 }
 property JsonObject background: JsonObject {
                 property string wallpaperPath: "file://" + Directories.assetsPath + "/wallpapers/default_wallpaper.png"
@@ -164,9 +150,6 @@ property JsonObject background: JsonObject {
                 property real cavaSensitivity: 1 // shader styles only (0.5 - 3.0)
                 property int cavaHeight: 260 // shader styles only (120 - 600)
                 property string cavaColorSource: "theme" // "theme" | "cover"
-                property bool showGrid: false
-                property int gridSpacing: 12
-                property bool showSnapLines: true
                 property string wallpaperTransition: "random"
             }
                 property JsonObject screenCorners: JsonObject {
@@ -187,7 +170,6 @@ property JsonObject background: JsonObject {
                     property real desktopCenterX: -1
                     property real desktopCenterY: -1
                     property real desktopRightX: -1
-                    property bool locked: false
 
                     property JsonObject digital: JsonObject {
                         property bool isVertical: false
@@ -319,7 +301,6 @@ property JsonObject background: JsonObject {
                 
                 property JsonObject mediaWidget: JsonObject {
                     property bool showOnDesktop: false
-                    property bool locked: false
                     property real desktopX: -1
                     property real desktopY: -1
                     property real desktopCenterX: -1
@@ -332,7 +313,6 @@ property JsonObject background: JsonObject {
 
                 property JsonObject systemMonitor: JsonObject {
                     property bool showOnDesktop: false
-                    property bool locked: false
                     property bool vertical: false
                     property int updateInterval: 3000
                     property real desktopX: -1
@@ -341,7 +321,6 @@ property JsonObject background: JsonObject {
 
                 property JsonObject weatherWidget: JsonObject {
                     property bool showOnDesktop: false
-                    property bool locked: false
                     property string sizeMode: "3x1" // Supports "1x1", "2x1", "3x1"
                     property real desktopX: -1
                     property real desktopY: -1
@@ -349,7 +328,6 @@ property JsonObject background: JsonObject {
 
                 property JsonObject currencyWidget: JsonObject {
                     property bool showOnDesktop: false
-                    property bool locked: false
                     property string sizeMode: "2x1" // Supports "1x1", "2x1"
                     property real desktopX: -1
                     property real desktopY: -1
@@ -362,7 +340,6 @@ property JsonObject background: JsonObject {
 
                 property JsonObject githubWidget: JsonObject {
                     property bool showOnDesktop: false
-                    property bool locked: false
                     property string sizeMode: "2x1" // Supports "2x1", "2x2"
                     property real desktopX: -1
                     property real desktopY: -1

@@ -11,9 +11,6 @@ Item {
     width: mainLayout.width
     height: mainLayout.height
 
-    // ── Properties ──
-    property bool interactive: true
-
     // Configuration shortcuts
     readonly property var cfg: Config.options.appearance.atAGlance
     readonly property string fontFamily: cfg.fontFamily !== "" ? cfg.fontFamily : Appearance.font.family.main
@@ -435,55 +432,6 @@ Item {
                     Layout.maximumWidth: cfg.customWidth > 0 ? cfg.customWidth : 400 * Appearance.effectiveScale
                     horizontalAlignment: cfg.alignment === "center" ? Text.AlignHCenter : (cfg.alignment === "right" ? Text.AlignRight : Text.AlignLeft)
                     Behavior on opacity { NumberAnimation { duration: 200 } }
-                }
-            }
-        }
-    }
-
-    HoverHandler {
-        id: widgetHoverHandler
-    }
-
-    // ── Resize Handle ──
-    Rectangle {
-        id: resizeHandle
-        visible: root.interactive && !cfg.locked && (widgetHoverHandler.hovered || resizeArea.containsMouse)
-        width: 24 * Appearance.effectiveScale
-        height: 24 * Appearance.effectiveScale
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.margins: -8 * Appearance.effectiveScale
-        color: Appearance.m3colors.darkmode ? Appearance.colors.colOnTertiaryContainer : Appearance.colors.colSecondaryContainer
-        radius: 8 * Appearance.effectiveScale
-
-        MaterialSymbol {
-            anchors.centerIn: parent
-            text: "swap_horiz"
-            iconSize: 15 * Appearance.effectiveScale
-            color: Appearance.m3colors.darkmode ? Appearance.colors.colTertiaryContainer : Appearance.colors.colOnSecondaryContainer
-        }
-
-        MouseArea {
-            id: resizeArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.SizeHorCursor
-            
-            property real startGlobalX
-            property real startWidth
-            
-            onPressed: (mouse) => {
-                let globalPos = mapToItem(null, mouse.x, mouse.y)
-                startGlobalX = globalPos.x
-                startWidth = root.width
-            }
-            
-            onPositionChanged: (mouse) => {
-                if (pressed) {
-                    let globalPos = mapToItem(null, mouse.x, mouse.y)
-                    let deltaX = globalPos.x - startGlobalX
-                    let newWidth = Math.max(100 * Appearance.effectiveScale, startWidth + deltaX)
-                    Config.options.appearance.atAGlance.customWidth = newWidth
                 }
             }
         }

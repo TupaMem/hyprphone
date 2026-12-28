@@ -6,7 +6,6 @@ Item {
     id: root
 
     property bool isLockscreen: false
-    property bool interactive: true
 
     property string style: {
         if (!Config.ready) return "digital"
@@ -21,12 +20,6 @@ Item {
 
     width: implicitWidth
     height: implicitHeight
-
-    visible: {
-        if (!Config.ready) return true
-        if (!isLockscreen && !Config.options.appearance.clock.showOnDesktop) return false
-        return true
-    }
 
     // Centering & Offsetting
     readonly property real parentWidth: parent ? parent.width : 1920

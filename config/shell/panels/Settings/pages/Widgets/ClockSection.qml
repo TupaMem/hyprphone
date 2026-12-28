@@ -59,9 +59,7 @@ SettingSection {
         title: I18nService.tr("Reset Position")
         visible: root.clock.showOnDesktop
         onTapped: {
-            for (const k of ["desktopX", "desktopY", "desktopCenterX", "desktopCenterY", "desktopRightX"]) root.clock[k] = -1;
-            root.clock.offsetX = 0;
-            root.clock.offsetY = -50;
+            HomeWidgets.toUsualPlace(HomeWidgets.all.find(w => w.key === "clock"));
             SnackbarService.show(I18nService.tr("Back in its usual place"));
         }
     }
