@@ -168,7 +168,10 @@ Variants {
         }
         property bool fromApp: false
         property bool handed: false
-        property int liveSlot: -1
+        // by its key: its place in the list changes as soon as the swipe begins (Tasks.use), and
+        // another card would be moved, with this window left lying behind its own picture
+        property string liveKey: ""
+        readonly property int liveSlot: root.keys.indexOf(root.liveKey)
         // on the way home: the desktop is already bare behind the flying picture
         property bool bare: false
         readonly property bool live: plugin && fromApp && !handed
@@ -314,7 +317,7 @@ Variants {
                 root.fromApp = !NavGesture.fromHome && !NavGesture.sideways && root.activeKey !== "";
                 root.handed = false;
                 root.bare = false;
-                root.liveSlot = root.slotOf(root.activeKey);
+                root.liveKey = root.activeKey;
                 root.noteKeyboard(root.fromApp ? root.activeKey : "");
                 // along the edge the order stands, so the next swipe goes further back
                 if (!NavGesture.sideways) Tasks.use(root.activeDesktop);
