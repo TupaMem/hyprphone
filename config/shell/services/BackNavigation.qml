@@ -80,7 +80,8 @@ Singleton {
             } else if (word === "panels") {
                 GlobalStates.closeAllPanels();
                 // a dialog or a menu is no panel to it, but the swipe up is meant for it too
-                if (root.front !== "") root.goBack();
+                // Recents under the app picker is where that leads
+                if (root.front !== "" && root.front !== "recents") root.goBack();
             } else if (word === "back") {
                 switch (args[0]) {
                 case "start":

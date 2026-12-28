@@ -47,8 +47,9 @@ RippleButton {
         if (PhoneConfig.enabled && !app.isPlugin && !app.emoji) {
             // the drawer stays behind the growing card and is closed once covered
             const p = iconBg.mapToItem(null, 0, 0);
-            const started = app;
-            AppLaunch.started(Qt.rect(p.x, p.y, iconBg.width, iconBg.height), iconImg.source.toString(), () => started.execute());
+            const at = Qt.rect(p.x, p.y, iconBg.width, iconBg.height), icon = iconImg.source.toString();
+            const start = AppLaunch.choose(app);
+            if (start) AppLaunch.started(at, icon, start);
         } else {
             app.execute();
             GlobalStates.launcherOpen = false;

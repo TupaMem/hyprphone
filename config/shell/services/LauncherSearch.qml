@@ -169,7 +169,7 @@ Singleton {
     // (LauncherModes.qml) stands for the sign. `query` keeps the sign, so both ways, typed
     // and tapped, are the same to the rest of the shell; the field shows `typed`.
     readonly property var modes: {
-        if (!PhoneConfig.enabled || !Config.ready) return [];
+        if (!PhoneConfig.enabled || !Config.ready || AppLaunch.picker) return [];
         const s = Config.options.search;
         return [
             { id: "actions", name: I18nService.tr("Actions"), icon: "bolt", sign: s.commandPrefix, hint: I18nService.tr("Search actions") },
@@ -269,6 +269,11 @@ Singleton {
     function looseApps(q: string): var {
         return root.allApps.map(app => ({ app, score: root.fuzzyScore(q, app.name) })).filter(s => s.score >= 0)
             .sort((a, b) => b.score - a.score).slice(0, 8).map(s => s.app);
+    }
+    // for a place beside other windows (AppLaunch): apps only
+    function appsToAdd(q: string): var {
+        const found = q === "" ? root.allApps : root.findApps(q);
+        return (found.length > 0 ? found : root.looseApps(q)).filter(a => !a.isPlugin);
     }
     // "volume 40"
     function levelResult(q: string): var {
@@ -1129,6 +1134,7 @@ Singleton {
         const isClipboard = strippedQuery.startsWith(Config.options.search.clipboardPrefix);
         if (isClipboard) clipboardHistory; 
         _triggerVal
+        if (AppLaunch.picker) return root.appsToAdd(strippedQuery);
         
         if (strippedQuery === "") {
             if (Config.ready && Config.options.search && Config.options.search.enableGrouping && selectedCategory !== "All") {

@@ -44,10 +44,14 @@ Singleton {
         root.recentsOpen = !root.recentsOpen;
     }
 
-    onRecentsOpenChanged: if (recentsOpen) GlobalStates.closeAllPanels()
+    onRecentsOpenChanged: {
+        if (recentsOpen) GlobalStates.closeAllPanels();
+        else if (AppLaunch.beside !== "") GlobalStates.launcherOpen = false;
+    }
 
-    // a panel that opens takes the place of Recents
-    readonly property bool panelOpen: GlobalStates.launcherOpen || GlobalStates.quickSettingsOpen
+    // a panel that opens takes the place of Recents; the drawer Recents itself asked for an
+    // app does not
+    readonly property bool panelOpen: GlobalStates.launcherOpen && AppLaunch.beside === "" || GlobalStates.quickSettingsOpen
         || GlobalStates.notificationCenterOpen || GlobalStates.sessionOpen
         || GlobalStates.dashboardOpen || GlobalStates.wallpaperSelectorOpen
     onPanelOpenChanged: if (panelOpen) root.recentsOpen = false

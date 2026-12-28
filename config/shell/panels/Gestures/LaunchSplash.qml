@@ -28,7 +28,9 @@ PanelWindow {
     property string icon: ""
     readonly property real top: Appearance.sizes.statusBarHeightCurrent
     // 0 at the icon, 1 where the window will be
-    readonly property real grown: Math.max(0, Math.min(1, (wide.value - from.width) / Math.max(1, root.width - from.width)))
+    readonly property real grown: Math.max(0, Math.min(1, (wide.value - from.width) / Math.max(1, into.width - from.width)))
+    // where the window will be
+    property rect into: Qt.rect(0, 0, 1, 1)
     onGrownChanged: {
         if (!busy) return;
         if (grown > 0.9) root.launchNow();
@@ -62,16 +64,18 @@ PanelWindow {
         fade.stop();
         card.opacity = 1;
         root.from = from;
+        root.into = AppLaunch.into.width > 0 ? AppLaunch.into
+            : Qt.rect(0, root.top, root.screen.width, root.screen.height - root.top);
         root.icon = icon;
         midX.jump(from.x + from.width / 2);
         midY.jump(from.y + from.height / 2);
         wide.jump(from.width);
         high.jump(from.height);
         root.busy = true;
-        midX.glideTo(root.screen.width / 2);
-        midY.glideTo(root.top + (root.screen.height - root.top) / 2);
-        wide.glideTo(root.screen.width);
-        high.glideTo(root.screen.height - root.top);
+        midX.glideTo(root.into.x + root.into.width / 2);
+        midY.glideTo(root.into.y + root.into.height / 2);
+        wide.glideTo(root.into.width);
+        high.glideTo(root.into.height);
         settle.stop();
         patience.restart();
     }

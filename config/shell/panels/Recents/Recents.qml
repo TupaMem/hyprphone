@@ -18,7 +18,8 @@ import "."
  * exactly in place, so nothing is seen to change hands.
  *
  * In Recents a tap goes to a card, a long press puts its window next to what is on the
- * screen, a card thrown up closes, a tap beside the cards goes home.
+ * screen, a window thrown up closes, a tap beside the cards goes home. The button under the
+ * card in the middle opens the drawer to pick an app that is to stand beside its windows.
  *
  * Everything on it follows from two numbers. `lift`: 0 the desktop as it is, 1 a card in
  * Recents, more is on the way home. `position`: which card is in the middle. The finger
@@ -212,13 +213,13 @@ Variants {
         // It is part of the app's card (hpnav draws it there) as long as Recents is up, so the
         // window keeps its size. Put away once the app is closed or left.
         // the apps that have the keyboard: each one's card shows it, and they open with it
-        property var stowed: ({})
+        property var stowed: ({}) // key -> 1, how clear it is drawn
         property bool carrying: false // the cards are drawing it
         property string keyboardSent: ""
         // `on` is the app in front, whose keyboard is as it is now
         function noteKeyboard(on: string): void {
             if (on) {
-                if (OnScreenKeyboard.visible) root.stowed[on] = true;
+                if (OnScreenKeyboard.visible) root.stowed[on] = 1;
                 else delete root.stowed[on];
             }
             keyboardGone.stop();
@@ -234,8 +235,8 @@ Variants {
                 if (!card) continue;
                 // not presence: the overlay fades out over an app that is already back, keyboard and all
                 const alpha = root.homing ? (i === root.homeSlot ? root.homeAlpha : 1 - root.homeProgress)
-                    : (lift.to > 1 ? root.presence : 1) * (1 - Math.min(1, -card.lift / (card.height * 0.9)));
-                at.push(card.factor.toFixed(4), card.x.toFixed(1), (root.areaTop + card.y + card.lift).toFixed(1), alpha.toFixed(3));
+                    : (lift.to > 1 ? root.presence : 1) * card.whole.shown * (card.typing?.shown ?? 1) * root.stowed[key];
+                at.push(card.factor.toFixed(4), card.x.toFixed(1), (root.areaTop + card.y + card.whole.value + (card.typing?.value ?? 0)).toFixed(1), alpha.toFixed(3));
             }
             const call = at.length ? `hl.plugin.hpnav.kbd(${root.areaTop}, ${at.join(", ")})` : "";
             if (!call || call === root.keyboardSent) return;
@@ -266,6 +267,9 @@ Variants {
         // thrown away or closed: it has no keyboard to come back to
         function forgetKeyboard(key: string): void {
             if (!root.stowed[key]) return;
+            // its picture would stay where it was drawn last
+            root.stowed[key] = 0;
+            if (root.carrying) root.driveKeyboard("");
             delete root.stowed[key];
             if (key === root.activeKey && OnScreenKeyboard.visible) OnScreenKeyboard.hide();
         }
@@ -538,10 +542,23 @@ Variants {
             Tasks.park(root.activeDesktop);
             NavGesture.recentsOpen = false;
         }
-        function close(card: var): void {
-            card.closing = true;
-            root.forgetKeyboard(card.task);
-            Tasks.close(card.windows.map(w => w.address));
+        function close(card: var, addresses: var): void {
+            if (addresses.includes(card.main?.address)) root.forgetKeyboard(card.task);
+            Tasks.close(addresses);
+        }
+        // an app from the drawer to stand beside the windows of this card
+        function addTo(card: var): void {
+            if (card) AppLaunch.pick(card.task, card.name);
+        }
+        Connections {
+            target: AppLaunch
+            // picked: the card becomes the desktop, where the app is about to open
+            function onChosen(task) {
+                const card = cards.itemAt(root.keys.indexOf(task));
+                if (root.mode !== "open" || !card) return;
+                root.forgetKeyboard(task);
+                root.open(card, card.main);
+            }
         }
         onKeysChanged: {
             // closed some other way; an empty list is only a list not read yet
@@ -625,18 +642,12 @@ Variants {
                         wanted: distance < 2.5
                         readonly property bool isLive: root.live && index === root.liveSlot
                         live: root.visible && distance < 1.5 && !isLive
+                        settled: root.mode === "open"
                         titleOpacity: root.homing ? 0 : Math.max(0, Math.min(1, (root.shownLift - 0.6) / 0.4)) * (1 - Math.min(1, Math.max(0, root.shownLift - 1.2) * 3))
                         opacity: isLive ? 0 : flying ? root.homeAlpha
-                            : root.presence * (1 - Math.min(1, -lift / (height * 0.9))) * (root.homing ? 1 - root.homeProgress : 1)
+                            : root.presence * whole.shown * (root.homing ? 1 - root.homeProgress : 1)
 
-                        onLiftChanged: if (closing && !sent && lift < -height) { sent = true; root.close(card); }
-                        property bool sent: false
-                        // an app that asks before it closes keeps its card
-                        Timer {
-                            running: card.sent
-                            interval: 1500
-                            onTriggered: { card.sent = false; card.letGo(0, false); }
-                        }
+                        onThrown: addresses => root.close(card, addresses)
                     }
                 }
 
@@ -659,6 +670,7 @@ Variants {
                     property real startY: 0
                     property string axis: ""
                     property var card: null
+                    property var grip: [] // what is thrown, once the finger goes up or down
                     Speedometer { id: across }
                     Speedometer { id: along }
 
@@ -677,6 +689,7 @@ Variants {
                         across.reset(mouse.x);
                         along.reset(mouse.y);
                         axis = "";
+                        grip = [];
                         card = cardAt(mouse.x, mouse.y);
                         // a finger stops the strip where it is
                         position.jump(position.value);
@@ -686,14 +699,14 @@ Variants {
                         const dx = mouse.x - startX, dy = mouse.y - startY;
                         across.add(mouse.x);
                         along.add(mouse.y);
-                        if (axis === "" && Math.hypot(dx, dy) > 10 * Appearance.effectiveScale)
+                        if (axis === "" && Math.hypot(dx, dy) > 10 * Appearance.effectiveScale) {
                             axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+                            if (axis === "y" && card) grip = card.grip(startX - card.x, startY - card.y);
+                        }
                         if (axis === "x") {
                             const at = root.grabbedAt - dx / root.spacing;
                             position.jump(Math.max(-0.4, Math.min(root.keys.length - 0.6, at)));
-                        } else if (axis === "y" && card) {
-                            card.hold(Math.min(0, dy));
-                        }
+                        } else for (const t of grip) t?.pull(Math.min(0, dy));
                     }
                     onReleased: mouse => {
                         if (root.mode !== "open") return; // the long press has done it
@@ -703,9 +716,9 @@ Variants {
                             root.settle(1, Math.round(position.value - 0.25 * vx / root.spacing), vx / root.screenW, 0);
                         } else {
                             root.settle(1, Math.round(position.value), 0, 0);
-                            if (axis === "y" && card) {
-                                const away = vy < -600 * Appearance.effectiveScale || (vy < 200 && -card.lift > 0.3 * card.height);
-                                card.letGo(vy, away);
+                            if (grip[0]) {
+                                const away = vy < -600 * Appearance.effectiveScale || (vy < 200 && -grip[0].value > 0.3 * grip[0].height);
+                                for (const t of grip) t?.letGo(vy, away);
                             } else if (axis === "" && card) {
                                 root.open(card, card.windowAt(mouse.x - card.x, mouse.y - card.y));
                             } else if (axis === "") {
@@ -718,12 +731,47 @@ Variants {
                     }
                     onCanceled: {
                         if (root.mode !== "open") return;
-                        if (card) card.letGo(0, false);
+                        for (const t of grip) t?.letGo(0, false);
                         root.settle(1, Math.round(position.value), 0, 0);
                     }
                 }
 
+                // Under the card in the middle, and only for it: it goes while the cards slide
                 RippleButton {
+                    id: addButton
+                    readonly property real s: Appearance.effectiveScale
+                    readonly property int slot: Math.round(position.value)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: root.centerY + root.areaH * root.factor / 2 + 14 * s
+                    implicitWidth: addRow.implicitWidth + 36 * s
+                    implicitHeight: 44 * s
+                    buttonRadius: height / 2
+                    visible: opacity > 0
+                    enabled: opacity > 0.5
+                    opacity: closeAll.shown * Math.max(0, 1 - 3 * Math.abs(position.value - slot))
+                    onClicked: root.addTo(cards.itemAt(slot))
+                    Row {
+                        id: addRow
+                        anchors.centerIn: parent
+                        spacing: 8 * addButton.s
+                        MaterialSymbol {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "add"
+                            iconSize: 20 * addButton.s
+                            color: addLabel.color
+                        }
+                        StyledText {
+                            id: addLabel
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: I18nService.tr("Add an app")
+                            color: addButton.textColor
+                        }
+                    }
+                }
+
+                RippleButton {
+                    id: closeAll
+                    readonly property real shown: root.mode === "open" && root.keys.length > 0 ? Math.max(0, Math.min(1, root.shownLift * 2 - 1)) * root.presence : 0
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: root.areaH - height - 56 * Appearance.effectiveScale
                     implicitWidth: 128 * Appearance.effectiveScale
@@ -731,12 +779,12 @@ Variants {
                     buttonRadius: height / 2
                     buttonText: I18nService.tr("Close all")
                     visible: opacity > 0
-                    opacity: root.mode === "open" && root.keys.length > 0 ? Math.max(0, Math.min(1, root.shownLift * 2 - 1)) * root.presence : 0
+                    opacity: shown
                     Behavior on opacity { NumberAnimation { duration: 120 } }
                     onClicked: {
                         for (let i = 0; i < cards.count; i++) {
                             const c = cards.itemAt(i);
-                            if (c && !c.closing) c.letGo(0, true);
+                            if (c && !c.whole.closing) c.whole.letGo(0, true);
                         }
                     }
                 }

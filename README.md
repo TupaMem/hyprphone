@@ -27,7 +27,7 @@ The installer also builds `plugin/hpnav`, a Hyprland plugin that lets the app wi
 | The same swipe, resting on the way | Recents: the desktop has shrunk under the finger from the first pixel and settles as a card, its neighbours beside it |
 | ... and back down, or let go slowly below about a fifth of the screen | The app returns to its place |
 | Sideways along the bottom edge (lowest 24 px) | The neighbouring desktop |
-| In Recents | Tap opens, a long press puts that window next to the app you came from, throwing a card up closes its windows, sideways scrolls, a tap beside the cards goes home |
+| In Recents | Tap opens, a long press puts that window next to the app you came from, throwing a window up closes it (one of several on a card, or the whole card when there is only one), "Add an app" under the card opens the drawer to put another app beside its windows, sideways scrolls, a tap beside the cards goes home |
 | Swipe up on the home screen, above the bottom edge | App drawer, moving with the finger |
 | Swipe up from the bottom edge on the home screen | Recents come in under the finger; let go past the tick (or flick) to keep them |
 | Swipe down on the open drawer, list at its top | Closes it |
@@ -42,7 +42,7 @@ The installer also builds `plugin/hpnav`, a Hyprland plugin that lets the app wi
 | 3 fingers down / up | Quick Settings / app drawer |
 
 **Desktops.** Every app opens on a desktop of its own, and the swipes move whole desktops with all
-their windows; two apps stand side by side only where you put them, and are one card in Recents.
+their windows; two apps stand side by side only where you put them, from Recents, and are one card there.
 Dialogs and further windows of the same app stay with it. `"phone": { "newApps": "beside" }` in
 `~/.config/nandoroid/config.json` puts new apps next to the open windows instead
 (`config/hypr/nandoroid/desktops.lua`).

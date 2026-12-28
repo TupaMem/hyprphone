@@ -35,7 +35,7 @@ RippleButton {
     
     onClicked: {
         if (result) {
-            result.execute();
+            AppLaunch.choose(result)?.();
             if (!result.keepOpen) {
                 GlobalStates.launcherOpen = false;
             }

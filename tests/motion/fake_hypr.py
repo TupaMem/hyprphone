@@ -103,7 +103,7 @@ def dispatch(cmd):
     elif "dsp.window.close" in cmd and win:
         sway(con(win) + " move container to workspace \"%s\"" % CLOSED)
     elif "exec_cmd" in cmd:
-        subprocess.Popen(["sh", "-c", re.search(r'exec_cmd\("(.*)"\)', cmd).group(1)])
+        subprocess.Popen(["sh", "-c", re.sub(r"\\(.)", r"\1", re.search(r'exec_cmd\("(.*)"\)', cmd).group(1))])
     else:
         return "unknown in the render: " + cmd
     return "ok"
@@ -112,9 +112,7 @@ def dispatch(cmd):
 def answer(req):
     if req.startswith("[[BATCH]]"):
         return "\n\n\n".join(answer(r.strip()) for r in req[9:].split(";") if r.strip())
-    flags, _, name = req.partition("/")
-    if not name:
-        name = flags
+    name = re.sub(r"^\w*/", "", req)
     if name.startswith("dispatch "):
         return dispatch(name[9:].strip())
     if name.startswith(("eval", "keyword")):
@@ -149,8 +147,10 @@ def serve():
 
     requests, events = listen(".socket.sock"), listen(".socket2.sock")
 
+    in_turn = threading.Lock()  # as Hyprland does it: a move is over before the focus after it
+
     def one(c):
-        with c:
+        with in_turn, c:
             try:
                 c.sendall(answer(c.recv(65536).decode()).encode())
             except OSError:

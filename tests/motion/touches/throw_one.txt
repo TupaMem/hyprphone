@@ -1,0 +1,13 @@
+# In Recents, two apps on one card: the lower one thrown up closes, the upper one takes its
+# place, and the card stays.
+#: desktop 3
+#: run swaymsg "[app_id=foot] move container to workspace number 3"; sleep 1
+#: ipc recents open
+#: mouse
+size 1440 3168
+sleep 100
+down 0 720 2100
+drag 0 720 1900 40
+drag 0 720 1400 90
+up 0
+sleep 1500
