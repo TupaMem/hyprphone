@@ -166,7 +166,8 @@ light_off() { :; }
 
 # ── Flashlight: the kernel's LED class ──────────────────────────────────────
 # Qualcomm's flash driver has torch LEDs that set the current and a switch LED that
-# applies it (led:torch_0, led:switch_0). The node names on this phone are a guess.
+# applies it (led:torch_0, led:switch_0). On the OnePlus 13 switch_0 lights LEDs 0 and 3
+# (of one colour), switch_1 the other two.
 torches() { for led in "$LEDS"/*torch*; do [ -f "$led/brightness" ] && echo "$led"; done; }
 flashlight_status() {
     set -- $(torches)
