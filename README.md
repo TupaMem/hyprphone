@@ -128,6 +128,7 @@ From `net.hadess.SensorProxy` (on Eidolon the package `eidolon-sensors`, elsewhe
 
 - **Auto-rotate** (`AutoRotate.qml`, a tile, off at first): one Hyprland monitor transform, with the same for
   `input:touchdevice`; touch-shell gets `turn N` and turns its gestures (`touch/src/turn.rs`). Never upside down.
+  Known limit: lying down, the shade is too low for the quick settings tiles; the rest fits.
 - **Automatic brightness** (`AutoBrightness.qml`, Settings > Display, on where there is a light sensor): the curve and
   the patience with shadows are in `core/functions/autoBrightness.js`. A move of the slider holds until the light is
   another one, and shifts the curve (`screen.autoBias`).
