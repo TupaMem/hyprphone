@@ -25,6 +25,14 @@ is "flashlight=unavailable|no-flashlight" status flashlight
 is "sleep=unavailable|no-screen-service" status sleep
 is "saver=unavailable|no-saver" status saver
 
+# sensors
+is "rotate=unavailable|no-accelerometer" status rotate
+is "light=unavailable|no-light-sensor" status light
+yes sensors
+is "rotate=off|" status rotate
+is "light=off|" status light
+no sensors
+
 # mobile data
 yes running wifi wwan wifi-up
 is "data=unavailable|no-modem" status data
@@ -117,7 +125,7 @@ is "flashlight=unavailable|error" status flashlight
 # usage errors
 ctl nothing on 2>/dev/null && { echo "FAIL: unknown control accepted"; bad=1; }
 ctl data info 2>/dev/null && { echo "FAIL: data info accepted"; bad=1; }
-[ "$(ctl status | wc -l)" = 7 ] || { echo "FAIL: status does not list every control"; bad=1; }
+[ "$(ctl status | wc -l)" = 8 ] || { echo "FAIL: status does not list every control"; bad=1; }
 [ -e "$FAKE/unknown" ] && { echo "FAIL: questions the stand-in does not know:"; cat "$FAKE/unknown"; bad=1; }
 [ "$bad" = 0 ] && echo "ok:   hyprphone-ctl.sh against the fake phone"
 exit "$bad"

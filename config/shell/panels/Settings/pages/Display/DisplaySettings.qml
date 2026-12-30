@@ -23,6 +23,15 @@ SettingPage {
             value: root.monitor?.brightness ?? 0
             onMoved: value => root.monitor?.setBrightness(value)
         }
+        SwitchRow {
+            symbol: "brightness_auto"
+            title: I18nService.tr("Automatic brightness")
+            also: ["Adaptive brightness", "Light sensor", "Ambient light"]
+            note: PhoneControls.reason("light") || I18nService.tr("Follows the light around you and learns from the slider.")
+            enabled: PhoneControls.available("light")
+            on: Config.options.screen.autoBrightness && PhoneControls.available("light")
+            onFlip: Config.options.screen.autoBrightness = !Config.options.screen.autoBrightness
+        }
         ChoiceRow {
             symbol: "mobile_off"
             title: I18nService.tr("Turn the screen off after")

@@ -1,0 +1,7 @@
+#!/bin/sh
+# Stand-in for iio-sensor-proxy's monitor-sensor: says what is written to $FAKE/sensor-accel,
+# sensor-light or sensor-proximity, in the program's own words, and goes on listening.
+F="${FAKE:-/tmp/fake-phone}"; mkdir -p "$F"; f="$F/sensor-${1#--}"; [ -e "$f" ] || : > "$f"
+echo "    Waiting for iio-sensor-proxy to appear"
+echo "$$ $1" >> "$F/sensors-on"
+exec tail -n +1 -f "$f"

@@ -24,6 +24,7 @@ use evdev::{AbsoluteAxisCode, Device, EventType, InputEvent, KeyCode};
 use touch_shell::actions::Commands;
 use touch_shell::desktop::Watch;
 use touch_shell::engine::Engine;
+use touch_shell::hypr;
 use touch_shell::input::open_touchscreen;
 use touch_shell::virt::{Extras, Virtual};
 
@@ -294,6 +295,8 @@ fn main() -> io::Result<()> {
     let h = screen.range(AbsoluteAxisCode::ABS_MT_POSITION_Y)?;
     eprintln!("touch-shell: {} ({w} x {h})", screen.dev.name().unwrap_or("unnamed"));
     let mut engine = engine(w, h);
+    // turned before this program (re)started; later the shell says it
+    engine.stream.turn = hypr::transform();
     let start = Instant::now();
     let now = || start.elapsed().as_secs_f64();
     loop {

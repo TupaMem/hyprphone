@@ -556,6 +556,8 @@ property JsonObject background: JsonObject {
             // --- Screen ---
             property JsonObject screen: JsonObject {
                 property int offAfter: 15 // seconds without a touch, dimmed for the last 3; 0 = never
+                property bool autoBrightness: true // by the light sensor, where there is one
+                property real autoBias: 0 // -1 to 1, learned from the slider
             }
 
             // --- System ---

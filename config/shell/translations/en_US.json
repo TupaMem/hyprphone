@@ -1991,5 +1991,8 @@
     "Remove": "Remove",
     "Set up": "Set up",
     "Up to four codes": "Up to four codes",
-    "Widget removed": "Widget removed"
+    "Widget removed": "Widget removed",
+    "Automatic brightness": "Automatic brightness",
+    "Follows the light around you and learns from the slider.": "Follows the light around you and learns from the slider.",
+    "No light sensor": "No light sensor"
 }

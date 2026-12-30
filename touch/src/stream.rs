@@ -28,6 +28,8 @@ pub struct Stream {
     listener: Option<UnixListener>,
     clients: Vec<Client>,
     greeting: &'static str,
+    /// How the picture lies on the panel, as the shell said last.
+    pub turn: u8,
 }
 
 impl Stream {
@@ -41,7 +43,7 @@ impl Stream {
                 None
             }
         };
-        Stream { listener, clients: Vec::new(), greeting: "hello watch" }
+        Stream { listener, clients: Vec::new(), greeting: "hello watch", turn: 0 }
     }
 
     /// Whether touch-shell holds the touchscreen (`hello owner`) or only reads along.
@@ -66,7 +68,8 @@ impl Stream {
             }
         }
         let owner = self.greeting == "hello owner";
-        self.clients.retain_mut(|c| c.hear(owner));
+        let turn = &mut self.turn;
+        self.clients.retain_mut(|c| c.hear(owner, turn));
     }
 
     /// A shell is connected and follows gestures.
@@ -98,7 +101,7 @@ impl Client {
     }
 
     /// False: it went away.
-    fn hear(&mut self, owner: bool) -> bool {
+    fn hear(&mut self, owner: bool, turn: &mut u8) -> bool {
         let mut buf = [0u8; 256];
         let alive = loop {
             match self.sock.read(&mut buf) {
@@ -117,6 +120,7 @@ impl Client {
                     self.say(if owner { "held" } else { "watching" });
                 }
                 None if line.trim() == "touches" => self.watches = true,
+                Some(("turn", n)) => *turn = n.parse().unwrap_or(0),
                 Some((word, "1")) if self.says.len() < 16 => {
                     self.says.insert(word.to_string());
                 }

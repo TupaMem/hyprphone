@@ -53,6 +53,7 @@ Singleton {
         case "no-wifi":           return I18nService.tr("No Wi-Fi");
         case "no-ap":             return I18nService.tr("Not supported by Wi-Fi");
         case "no-accelerometer":  return I18nService.tr("No rotation sensor");
+        case "no-light-sensor":   return I18nService.tr("No light sensor");
         case "no-flashlight":     return I18nService.tr("No flashlight driver");
         case "no-permission":     return I18nService.tr("No permission");
         case "no-saver":          return I18nService.tr("No power saver service");

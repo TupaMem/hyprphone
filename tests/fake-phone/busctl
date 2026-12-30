@@ -1,0 +1,4 @@
+#!/bin/sh
+# Stand-in for busctl: the sensors of net.hadess.SensorProxy, there with $FAKE/sensors.
+F="${FAKE:-/tmp/fake-phone}"
+case "$*" in *SensorProxy*Has*) [ -e "$F/sensors" ] && echo "b true" || { echo "The name is not activatable" >&2; exit 1; } ;; *) exit 1 ;; esac

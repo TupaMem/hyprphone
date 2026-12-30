@@ -12,6 +12,10 @@
 //!
 //! Plugging in a cable lights a dark screen for a moment, as on Android; a touch keeps it.
 //!
+//! The shell's automatic brightness goes through here too (`level`), so that it never lights a
+//! dark screen, and so does the ear at the phone in a call (`near`, `far`): dark, with no touch,
+//! but not turned off, so the phone does not lock.
+//!
 //! Env: HYPRPHONE_POWER_HOLD (seconds until the power menu, default 2.5), TS_DEVICE (the
 //! touchscreen), HYPRPHONE_BACKLIGHT_DIR and HYPRPHONE_POWER_SUPPLY_DIR (default
 //! /sys/class/backlight and /sys/class/power_supply, for tests).
@@ -30,7 +34,7 @@ use evdev::{Device, EventType, KeyCode};
 use touch_shell::haptics::Haptics;
 use touch_shell::hypr;
 use touch_shell::input::{open_side_keys, open_touchscreen};
-use touch_shell::screen::{Act, Backlight, Levels, PowerKey, VolumeDown, powered};
+use touch_shell::screen::{Act, Backlight, Levels, PowerKey, Ramp, VolumeDown, powered};
 
 /// How often to look again: for a power key that is not there (yet), and for the last finger
 /// to leave a screen that has just gone dark.
@@ -143,6 +147,9 @@ struct Screen {
     backlight: Backlight,
     /// The levels from before `dim`, while dimmed.
     dimmed: Option<Levels>,
+    ramp: Option<Ramp>,
+    /// Dark because of an ear at the phone: the levels from before.
+    ear: Option<Levels>,
     touch: Touch,
     key: PowerKey,
     volume: VolumeDown,
@@ -162,7 +169,8 @@ impl Screen {
         match act {
             Act::Off if self.on => match {
                 veil("cover");
-                self.backlight.off(self.dimmed.take())
+                let levels = self.settled();
+                self.backlight.off(levels)
             } {
                 Ok(()) => {
                     self.on = false;
@@ -176,7 +184,10 @@ impl Screen {
                 }
             },
             Act::On if !self.on => {
-                if let Err(e) = self.backlight.on() {
+                if let Err(e) = match self.ear.take() {
+                    Some(was) => self.backlight.restore(&was),
+                    None => self.backlight.on(),
+                } {
                     eprintln!("hyprphone-screen: backlight: {e}");
                 }
                 veil("uncover");
@@ -198,6 +209,46 @@ impl Screen {
                 });
             }
             Act::Off | Act::On => {}
+        }
+    }
+
+    /// The levels the screen has once it is neither dimmed nor on its way to another one.
+    fn settled(&mut self) -> Option<Levels> {
+        let ramp = self.ramp.take().map(|r| r.target()).filter(|l| !l.is_empty());
+        self.dimmed.take().or(ramp)
+    }
+
+    /// An ear at the phone in a call, and away from it again. A screen that the user has
+    /// turned off, or on, meanwhile stays as it is.
+    fn near(&mut self) {
+        if !self.on {
+            return;
+        }
+        self.glance = None;
+        veil("cover");
+        let levels = self.settled();
+        match self.backlight.cover(levels) {
+            Ok(was) => {
+                self.ear = Some(was);
+                self.on = false;
+                self.block_touch();
+                eprintln!("hyprphone-screen: covered");
+                redraw();
+            }
+            Err(e) => {
+                veil("uncover");
+                eprintln!("hyprphone-screen: cannot cover the screen: {e}");
+            }
+        }
+    }
+
+    /// The brightness for the light around, as a part of the whole. Not on a dark screen.
+    fn level(&mut self, part: f64) {
+        let to = self.backlight.part(part);
+        if self.dimmed.is_some() {
+            self.dimmed = Some(to);
+        } else if self.on {
+            self.ramp = Some(Ramp::new(&self.backlight, to, Instant::now()));
         }
     }
 
@@ -262,12 +313,20 @@ impl Screen {
             "off" => self.act(Act::Off),
             "dim" => {
                 if self.on && self.dimmed.is_none() {
-                    self.dimmed = Some(self.backlight.dim());
+                    let going = self.settled();
+                    let was = self.backlight.dim();
+                    self.dimmed = Some(going.unwrap_or(was));
                 }
             }
             "undim" => self.undim(),
             "toggle" => self.act(if self.on { Act::Off } else { Act::On }),
-            "status" => {}
+            "near" => self.near(),
+            "far" if self.ear.is_some() => self.act(Act::On),
+            "far" | "status" => {}
+            other if other.starts_with("level ") => match other[6..].trim().parse::<f64>() {
+                Ok(part) if (0.0..=1.0).contains(&part) => self.level(part),
+                _ => return format!("unknown level: {other}\n"),
+            },
             other => return format!("unknown command: {other}\n"),
         }
         let touch = match self.touch {
@@ -346,7 +405,8 @@ impl Screen {
         let scan = (!self.has_power_key()).then_some(KEY_RESCAN);
         let chord = if self.asking.is_empty() { None } else { self.volume.deadline().map(|d| d.saturating_duration_since(Instant::now())) };
         let glance = self.glance.as_ref().map(|(t, _)| t.saturating_duration_since(Instant::now()));
-        [hold, lift, scan, glance, chord].into_iter().flatten().min()
+        let ramp = self.ramp.as_ref().map(|r| r.deadline().saturating_duration_since(Instant::now()));
+        [hold, lift, scan, glance, chord, ramp].into_iter().flatten().min()
     }
 }
 
@@ -443,9 +503,10 @@ fn main() -> io::Result<()> {
         None => {}
         // for the service's ExecStopPost: whatever happened, do not leave the screen dark
         Some("light") => return if backlight.is_dark() { backlight.on() } else { Ok(()) },
-        Some(cmd @ ("on" | "off" | "toggle" | "status" | "dim" | "undim" | "volume-down")) => std::process::exit(ctl(cmd)),
+        Some(cmd @ ("on" | "off" | "toggle" | "status" | "dim" | "undim" | "volume-down" | "near" | "far")) => std::process::exit(ctl(cmd)),
+        Some("level") => std::process::exit(ctl(&format!("level {}", env::args().nth(2).unwrap_or_default()))),
         Some(_) => {
-            println!("usage: hyprphone-screen                           run (power key)\n       hyprphone-screen on|off|toggle|status|dim|undim   tell the running one\n       hyprphone-screen light                     light a dark screen without it\n       hyprphone-screen volume-down               go, or skip when that press took a screenshot");
+            println!("usage: hyprphone-screen                           run (power key)\n       hyprphone-screen on|off|toggle|status|dim|undim   tell the running one\n       hyprphone-screen light                     light a dark screen without it\n       hyprphone-screen level PART                a brightness from 0 to 1, slowly; never lights a dark screen\n       hyprphone-screen near|far                  an ear at the phone: dark, but not locked; and away again\n       hyprphone-screen volume-down               go, or skip when that press took a screenshot");
             return Ok(());
         }
     }
@@ -476,6 +537,8 @@ fn main() -> io::Result<()> {
         on: true,
         backlight,
         dimmed: None,
+        ramp: None,
+        ear: None,
         touch: Touch::Free,
         key: PowerKey::new(Duration::from_secs_f64(hold)),
         volume: VolumeDown::default(),
@@ -530,6 +593,11 @@ fn main() -> io::Result<()> {
         }
         if let Some(act) = screen.key.tick(Instant::now()) {
             screen.act(act);
+        }
+        let now = Instant::now();
+        if screen.ramp.as_mut().is_some_and(|r| !r.tick(&screen.backlight, now)) {
+            screen.ramp = None;
+            redraw();
         }
         screen.answer();
         screen.take_touch();

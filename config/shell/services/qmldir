@@ -68,6 +68,9 @@ singleton Share Share.qml
 singleton PhoneControls PhoneControls.qml
 singleton QuickToggles QuickToggles.qml
 singleton AutoRotate AutoRotate.qml
+singleton Sensors Sensors.qml
+singleton AutoBrightness AutoBrightness.qml
+singleton EarSensor EarSensor.qml
 singleton ScreenPower ScreenPower.qml
 singleton Wakeups Wakeups.qml
 singleton SettingsPages SettingsPages.qml

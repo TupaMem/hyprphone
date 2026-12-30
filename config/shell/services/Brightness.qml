@@ -18,6 +18,7 @@ import "."
 Singleton {
     id: root
     signal brightnessUpdated()
+    signal chosen(level: real) // by the user, not by AutoBrightness
 
     property var ddcMonitors: []
     readonly property list<BrightnessMonitor> monitors: Quickshell.screens.map(screen => monitorComp.createObject(root, {
@@ -255,6 +256,7 @@ Singleton {
         function setBrightness(value: real): void {
             value = Math.max(root.minBrightness, Math.min(1, value));
             monitor.brightness = value;
+            root.chosen(value);
         }
 
 

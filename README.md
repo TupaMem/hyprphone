@@ -121,6 +121,19 @@ One shade, as on Android. Pulled down on the left it shows the notifications; pu
 - The power menu's "Screen off" goes through `hyprphone-screen`, never `systemctl suspend`. Power off,
   restart and log out need a second tap.
 
+## Sensors
+
+From `net.hadess.SensorProxy` (on Eidolon the package `eidolon-sensors`, elsewhere iio-sensor-proxy), read by
+`services/Sensors.qml`; a sensor is on only while something below wants it. None of this has run on the phone yet.
+
+- **Auto-rotate** (`AutoRotate.qml`, a tile, off at first): one Hyprland monitor transform, with the same for
+  `input:touchdevice`; touch-shell gets `turn N` and turns its gestures (`touch/src/turn.rs`). Never upside down.
+- **Automatic brightness** (`AutoBrightness.qml`, Settings > Display, on where there is a light sensor): the curve and
+  the patience with shadows are in `core/functions/autoBrightness.js`. A move of the slider holds until the light is
+  another one, and shifts the curve (`screen.autoBias`).
+- **An ear at the phone in a call** (`EarSensor.qml`): dark and no touch, without locking. Calls of the modem only.
+- `hyprphone-screen` alone changes the backlight for them (`level PART`, `near`, `far`), so nothing lights a dark screen.
+
 ## Keyboard and rescue picker (no Quickshell needed)
 
 Both are small Rust programs in `touch/` that draw their own Wayland layer surfaces, so they keep

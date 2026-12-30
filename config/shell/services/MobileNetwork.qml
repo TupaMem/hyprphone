@@ -76,11 +76,22 @@ Singleton {
     }
     Timer { id: settle; onTriggered: root.refresh() }
 
+    // Calls by number, ModemManager's state of each. Talking: dialling, ringing at the other
+    // end, or active; not one that rings here, waits or is held.
+    property var _calls: ({})
+    readonly property bool talking: Object.values(_calls).some(s => s === 1 || s === 2 || s === 4)
+
     // One line of gdbus. The modem and its place in the network matter, not the traffic
     // counters, the messages or the calls; the bare signal strength can wait for 10 s.
     function heard(line: string): void {
         const modem = /^\/org\/freedesktop\/ModemManager1\/Modem\/\d+: org\.freedesktop\.(DBus\.Properties\.PropertiesChanged \('org\.freedesktop\.ModemManager1\.Modem(\.Modem3gpp)?'|ModemManager1\.Modem\.StateChanged )/;
-        if (modem.test(line)) root.soon(/\{'SignalQuality': <[^>]*>\}/.test(line) ? 10000 : 300);
+        const call = line.match(/^\/org\/freedesktop\/ModemManager1\/Call\/(\d+): org\.freedesktop\.ModemManager1\.Call\.StateChanged \((?:int32 )?-?\d+, (-?\d+),/);
+        if (call) {
+            const calls = Object.assign({}, root._calls);
+            if (call[2] === "7") delete calls[call[1]]; // terminated
+            else calls[call[1]] = parseInt(call[2]);
+            root._calls = calls;
+        } else if (modem.test(line)) root.soon(/\{'SignalQuality': <[^>]*>\}/.test(line) ? 10000 : 300);
         else if (/^\/org\/freedesktop\/ModemManager1: .*\.Interfaces(Added|Removed) /.test(line) || line.startsWith("The name ")) root.soon(300);
     }
     Process {
@@ -90,7 +101,7 @@ Singleton {
         command: ["sh", "-c", "command -v mmcli >/dev/null || exit 3; exec gdbus monitor --system --dest org.freedesktop.ModemManager1"]
         stdout: SplitParser { onRead: data => root.heard(data) }
         // no gdbus or no system bus: ask every 10 s, as without events
-        onExited: exitCode => { retry.interval = exitCode === 3 ? 60000 : 10000; retry.restart(); }
+        onExited: exitCode => { root._calls = ({}); retry.interval = exitCode === 3 ? 60000 : 10000; retry.restart(); }
     }
     Timer { id: retry; onTriggered: { root.refresh(); watch.running = true; } }
     Component.onCompleted: root.refresh()

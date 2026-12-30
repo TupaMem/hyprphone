@@ -15,6 +15,15 @@ Singleton {
     id: root
     signal wentOff()
 
+    // Neither dark nor covered at an ear. hyprphone-screen says so on each change (`veil` in
+    // shell.qml); one that was lost is made good by the next touch.
+    property bool lit: true
+    Process {
+        running: PhoneConfig.enabled // the shell may start while it is dark
+        command: [root.screen, "status"]
+        stdout: StdioCollector { onStreamFinished: if (text.startsWith("off")) root.lit = false }
+    }
+
     readonly property int seconds: Config.ready ? Config.options.screen.offAfter : 0
 
     // the screen dims this long before it goes off
@@ -27,6 +36,7 @@ Singleton {
         target: TouchStream
         function onHeard(word, args) {
             if (word !== "release" && !((word === "nav" || word === "back") && (args[0] === "start" || args[0] === "end"))) return;
+            root.lit = true;
             root.gestures++;
             Quickshell.execDetached([root.screen, "undim"]);
         }
@@ -57,6 +67,6 @@ Singleton {
         path: `${Quickshell.env("XDG_RUNTIME_DIR")}/hyprphone-screen.level`
         watchChanges: true
         printErrors: false
-        onFileChanged: { reload(); root.wentOff(); }
+        onFileChanged: { reload(); root.lit = false; root.wentOff(); }
     }
 }

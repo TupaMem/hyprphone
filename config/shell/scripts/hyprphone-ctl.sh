@@ -20,7 +20,7 @@
 set -u
 export LC_ALL=C
 
-CONTROLS="data airplane hotspot rotate flashlight saver sleep"
+CONTROLS="data airplane hotspot rotate light flashlight saver sleep"
 HOOKS="${XDG_CONFIG_HOME:-$HOME/.config}/hyprphone/controls"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/hyprphone"
 AIRPLANE="$STATE_DIR/airplane"
@@ -151,16 +151,18 @@ hotspot_info() {
 # ── Auto-rotate ─────────────────────────────────────────────────────────────
 # Only says whether there is an accelerometer (iio-sensor-proxy); whether rotation is on
 # is the shell's setting, and services/AutoRotate.qml turns the screen.
-rotate_status() {
-    if have busctl && have monitor-sensor && [ "$(timeout 2 busctl --system get-property net.hadess.SensorProxy \
-        /net/hadess/SensorProxy net.hadess.SensorProxy HasAccelerometer 2>/dev/null)" = "b true" ]; then
-        echo "off|"
-    else
-        off_because no-accelerometer
-    fi
+has_sensor() {
+    have busctl && have monitor-sensor && [ "$(timeout 2 busctl --system get-property net.hadess.SensorProxy \
+        /net/hadess/SensorProxy net.hadess.SensorProxy "$1" 2>/dev/null)" = "b true" ]
 }
+rotate_status() { if has_sensor HasAccelerometer; then echo "off|"; else off_because no-accelerometer; fi; }
 rotate_on() { :; }
 rotate_off() { :; }
+
+# ── Automatic brightness: the same for the light sensor, services/AutoBrightness.qml ──
+light_status() { if has_sensor HasAmbientLight; then echo "off|"; else off_because no-light-sensor; fi; }
+light_on() { :; }
+light_off() { :; }
 
 # ── Flashlight: the kernel's LED class ──────────────────────────────────────
 # Qualcomm's flash driver has torch LEDs that set the current and a switch LED that

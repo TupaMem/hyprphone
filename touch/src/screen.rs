@@ -15,6 +15,9 @@ pub type Levels = Vec<(String, u32)>;
 const DIM_TIME: Duration = Duration::from_millis(500);
 const UNDIM_TIME: Duration = Duration::from_millis(150);
 const OFF_TIME: Duration = Duration::from_millis(350);
+/// A brightness that follows the light of the room changes slowly, in these steps.
+const RAMP_TIME: Duration = Duration::from_millis(1000);
+const RAMP_STEP: Duration = Duration::from_millis(50);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Act {
@@ -213,6 +216,28 @@ impl Backlight {
         self.fade(was, UNDIM_TIME)
     }
 
+    /// `part` (0 to 1) of what each backlight can do. Never 0: that is a dark screen.
+    pub fn part(&self, part: f64) -> Levels {
+        self.names()
+            .into_iter()
+            .filter_map(|n| {
+                let max = read(&self.dir.join(&n).join("max_brightness"))?;
+                Some((n, ((f64::from(max) * part.clamp(0.0, 1.0)).round() as u32).max(1)))
+            })
+            .collect()
+    }
+
+    /// Dark for a moment (the phone is at an ear): nothing is saved, so nobody hears of a
+    /// screen that was turned off. Returns the levels to give to `restore`.
+    pub fn cover(&self, dimmed: Option<Levels>) -> io::Result<Levels> {
+        let levels = dimmed.unwrap_or_else(|| self.lit());
+        let dark: Levels = self.names().into_iter().map(|n| (n, 0)).collect();
+        self.fade(&dark, UNDIM_TIME).inspect_err(|_| {
+            let _ = self.restore(&levels);
+        })?;
+        Ok(levels)
+    }
+
     /// Saves the levels (`dimmed`: those from before the dimming) and fades to dark. An
     /// error means the screen is still lit.
     pub fn off(&self, dimmed: Option<Levels>) -> io::Result<()> {
@@ -251,6 +276,53 @@ impl Backlight {
             }
         }
         result
+    }
+}
+
+/// The way to a new level that nobody waits for. The program goes on meanwhile, and whoever
+/// else sets the backlight (a finger on the slider) ends it.
+pub struct Ramp {
+    /// Name, where it started, where it ends, what was written last.
+    lights: Vec<(String, u32, u32, u32)>,
+    start: Instant,
+    next: Instant,
+}
+
+impl Ramp {
+    pub fn new(backlight: &Backlight, to: Levels, now: Instant) -> Self {
+        let lights = to.into_iter().map(|(n, to)| (backlight.level(&n), n, to)).filter(|(from, _, to)| *from > 0 && from != to);
+        Ramp { lights: lights.map(|(from, n, to)| (n, from, to, from)).collect(), start: now, next: now }
+    }
+
+    /// Where it is going, for what cannot wait until it is there.
+    pub fn target(&self) -> Levels {
+        self.lights.iter().map(|(n, _, to, _)| (n.clone(), *to)).collect()
+    }
+
+    pub fn deadline(&self) -> Instant {
+        self.next
+    }
+
+    /// The next step. False when it is over.
+    pub fn tick(&mut self, backlight: &Backlight, now: Instant) -> bool {
+        if now < self.next {
+            return true;
+        }
+        self.next = now + RAMP_STEP;
+        let part = (now.duration_since(self.start).as_secs_f64() / RAMP_TIME.as_secs_f64()).min(1.0);
+        self.lights.retain_mut(|(name, from, to, last)| {
+            if backlight.level(name) != *last {
+                return false; // somebody else's level now
+            }
+            // even steps for the eye are equal shares, not equal amounts
+            let level = (f64::from(*from) * (f64::from(*to) / f64::from(*from)).powf(part)).round() as u32;
+            if level != *last && backlight.set(name, level).is_err() {
+                return false;
+            }
+            *last = level;
+            level != *to
+        });
+        part < 1.0 && !self.lights.is_empty()
     }
 }
 
@@ -415,6 +487,46 @@ mod tests {
         fs::write(root.join("bl/panel0/brightness"), "1200").unwrap();
         bl.on().unwrap();
         assert_eq!(bl.level("panel0"), 1200);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_ramp_gets_there_and_gives_way() {
+        let (root, bl) = panel("ramp", 400);
+        assert_eq!(bl.part(0.5), vec![("panel0".to_string(), 2047)]);
+        assert_eq!(bl.part(0.0), vec![("panel0".to_string(), 1)]);
+        let t = Instant::now();
+        let mut r = Ramp::new(&bl, bl.part(0.5), t);
+        assert!(r.tick(&bl, t));
+        assert!(r.tick(&bl, t + ms(500)));
+        let half = bl.level("panel0");
+        assert!(half > 850 && half < 950, "{half}"); // the middle for the eye
+        assert!(r.tick(&bl, t + ms(510))); // not time yet
+        assert_eq!(bl.level("panel0"), half);
+        assert_eq!(r.target(), vec![("panel0".to_string(), 2047)]);
+        assert!(!r.tick(&bl, t + ms(1000)));
+        assert_eq!(bl.level("panel0"), 2047);
+        // a finger on the slider
+        let mut r = Ramp::new(&bl, bl.part(0.1), t);
+        assert!(r.tick(&bl, t + ms(300)));
+        fs::write(root.join("bl/panel0/brightness"), "3000").unwrap();
+        assert!(!r.tick(&bl, t + ms(400)));
+        assert_eq!(bl.level("panel0"), 3000);
+        // a dark screen stays dark
+        bl.off(None).unwrap();
+        assert!(!Ramp::new(&bl, bl.part(0.5), t).tick(&bl, t));
+        assert!(bl.is_dark());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn covered_at_the_ear_nothing_is_saved() {
+        let (root, bl) = panel("cover", 700);
+        let was = bl.cover(None).unwrap();
+        assert!(bl.is_dark());
+        assert!(!root.join("saved").exists());
+        bl.restore(&was).unwrap();
+        assert_eq!(bl.level("panel0"), 700);
         fs::remove_dir_all(root).unwrap();
     }
 

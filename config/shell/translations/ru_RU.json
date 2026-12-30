@@ -1754,5 +1754,8 @@
     "Remove": "Убрать",
     "Set up": "Настроить",
     "Up to four codes": "До четырёх кодов",
-    "Widget removed": "Виджет убран"
+    "Widget removed": "Виджет убран",
+    "Automatic brightness": "Автояркость",
+    "Follows the light around you and learns from the slider.": "Следит за светом вокруг и запоминает, как вы двигаете ползунок.",
+    "No light sensor": "Нет датчика света"
 }

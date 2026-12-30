@@ -51,6 +51,9 @@ ShellRoot {
     readonly property var _versionService: VersionService
     readonly property var _backNavigation: BackNavigation
     readonly property var _wakeups: Wakeups
+    readonly property var _autoBrightness: AutoBrightness
+    readonly property var _autoRotate: AutoRotate
+    readonly property var _earSensor: EarSensor
     readonly property var _nightTime: NightTime
 
     Component.onCompleted: {
@@ -164,8 +167,8 @@ ShellRoot {
     }
     IpcHandler {
         target: "veil"
-        function cover(): void { veil.covered = true; }
-        function uncover(): void { veil.covered = false; }
+        function cover(): void { veil.covered = true; ScreenPower.lit = false; }
+        function uncover(): void { veil.covered = false; ScreenPower.lit = true; }
     }
 
     // ── Phase 9: Launcher & Overview ──

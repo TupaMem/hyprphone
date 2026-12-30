@@ -30,6 +30,11 @@ pub fn json(req: &str) -> Option<serde_json::Value> {
     serde_json::from_str(&request(req).ok()?).ok()
 }
 
+/// How the picture lies on the phone's own panel, the first monitor (0: upright, or unknown).
+pub fn transform() -> u8 {
+    json("j/monitors").and_then(|m| m[0]["transform"].as_u64()).and_then(|t| u8::try_from(t).ok()).unwrap_or(0)
+}
+
 /// Hyprland 0.55+ with a Lua config takes dispatchers and options in Lua syntax only.
 pub fn uses_lua() -> bool {
     json("j/status").is_some_and(|v| v["configProvider"] == "lua")

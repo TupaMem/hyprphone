@@ -27,6 +27,8 @@
 //!   locked    the lock screen: no gestures at all
 //!   flight    a card is on its way home: a swipe from the bottom edge catches it, where on
 //!             an empty desktop it would otherwise wait for a rest
+//! and `turn N` when the picture turns (Hyprland's transform, turn.rs); it stays so when the
+//! shell goes away.
 //! From hyprphone-screen: `hold`, no touches until it hangs up; `touches`, it hears
 //! `touched` when a finger lands.
 use std::collections::BTreeSet;
@@ -44,6 +46,7 @@ use crate::hypr;
 use crate::nav::End;
 use crate::router::{Event, Router, Scene, Touch};
 use crate::stream::Stream;
+use crate::turn::Turn;
 
 /// One logical px of the 480 px wide screen the lengths are given for.
 const PX: f64 = 1.0 / 480.0;
@@ -122,6 +125,9 @@ pub struct Engine {
     /// Shorter side / height: from nav's lengths to fractions of the height.
     s_h: f64,
     height: f64,
+    /// The panel's size, and how the picture lies on it.
+    panel: (f64, f64),
+    turn: Turn,
     swipe: Swipe,
     last: (f64, f64),
     /// The swipe from an empty desktop that brings Recents, and whether it is far enough.
@@ -152,6 +158,8 @@ impl Engine {
             haptics: Haptics::open(),
             s_h: w.min(h) / h,
             height: h,
+            panel: (w, h),
+            turn: Turn::new(0, w, h),
             swipe: Swipe::None,
             last: (0.0, 0.0),
             rising: false,
@@ -168,10 +176,49 @@ impl Engine {
 
     /// What the app under the fingers gets, since the last call.
     pub fn take_touches(&mut self) -> Vec<Touch> {
-        std::mem::take(&mut self.router.touches)
+        let turn = self.turn;
+        let mut touches = std::mem::take(&mut self.router.touches);
+        for touch in &mut touches {
+            if let Touch::Down { x, y, .. } | Touch::Move { x, y, .. } = touch {
+                (*x, *y) = turn.to_panel(*x, *y);
+            }
+        }
+        touches
     }
 
+    /// The picture lies another way now. Fingers that are down belong to the old one.
+    pub fn turn(&mut self, by: u8) {
+        let turn = Turn::new(by, self.panel.0, self.panel.1);
+        if turn == self.turn {
+            return;
+        }
+        self.router.abandon();
+        self.react();
+        self.ignored = self.down.clone();
+        let (w, h) = turn.size();
+        self.s_h = w.min(h) / h;
+        self.height = h;
+        self.forget();
+        // what the app still gets was said for the old one: only lifts, which have no place
+        self.turn = turn;
+        eprintln!("touch-shell: the picture is turned by {by}");
+    }
+
+    /// Every finger forgotten by the router; `ignored` waits for them to lift.
+    fn forget(&mut self) {
+        let touches = std::mem::take(&mut self.router.touches);
+        let (w, h) = (self.width(), self.height);
+        self.router = Router::new(w, h);
+        self.router.touches = touches;
+    }
+
+    fn width(&self) -> f64 {
+        self.panel.0 + self.panel.1 - self.height
+    }
+
+    /// Places are the panel's, here and in `motion`.
     pub fn down(&mut self, id: usize, x: f64, y: f64, t: f64) {
+        let (x, y) = self.turn.to_picture(x, y);
         self.down.insert(id);
         if self.dark {
             self.ignored.insert(id);
@@ -189,6 +236,7 @@ impl Engine {
 
     pub fn motion(&mut self, id: usize, x: f64, y: f64, t: f64) {
         if !self.ignored.contains(&id) {
+            let (x, y) = self.turn.to_picture(x, y);
             self.router.motion(id, x, y, t);
             self.react();
         }
@@ -214,15 +262,13 @@ impl Engine {
     /// Clients of the socket: the shell, and hyprphone-screen while the screen is off.
     pub fn serve(&mut self) {
         self.stream.serve();
+        self.turn(self.stream.turn);
         let dark = self.stream.held();
         if dark && !self.dark {
             self.router.abandon();
             self.react();
             self.ignored = self.down.clone();
-            // every finger forgotten here; `ignored` waits for them to lift
-            let touches = self.take_touches();
-            self.router = Router::new(self.height * self.s_h, self.height);
-            self.router.touches = touches;
+            self.forget();
         }
         self.dark = dark;
     }
