@@ -141,5 +141,22 @@ fn the_socket() {
     e.down(0, 700.0, 1500.0, 8.0);
     e.up(0, 8.1);
     assert_eq!((line(&mut r), line(&mut r)), ("hello owner".into(), "touched".into()));
+    // the picture turns: the finger that is down lifts, and the next one lands where Hyprland,
+    // which turns the panel's places itself, expects it
+    let (mut w, _r) = connect(&mut e);
+    e.down(2, 700.0, 1500.0, 1.0);
+    e.take_touches();
+    w.write_all(b"turn 1\n").unwrap();
+    e.serve();
+    assert_eq!(e.take_touches(), [Touch::Up { id: 2 }]);
+    e.up(2, 1.1);
+    e.down(3, 700.0, 1500.0, 1.2);
+    assert_eq!(e.take_touches(), [Touch::Down { id: 3, x: 700.0, y: 1500.0 }]);
+    e.up(3, 1.3);
+    e.take_touches();
+    // lying on its right side, the panel's right edge is the bottom of the picture: held back
+    e.down(4, 1435.0, 1500.0, 1.4);
+    assert!(e.take_touches().is_empty());
+
     std::fs::remove_dir_all(dir).unwrap();
 }

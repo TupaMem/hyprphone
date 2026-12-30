@@ -36,7 +36,7 @@ Singleton {
         target: TouchStream
         function onHeard(word, args) {
             if (word !== "release" && !((word === "nav" || word === "back") && (args[0] === "start" || args[0] === "end"))) return;
-            root.lit = true;
+            if (word !== "hello" && word !== "lost") root.lit = true;
             root.gestures++;
             Quickshell.execDetached([root.screen, "undim"]);
         }
