@@ -13,7 +13,9 @@ import "../../widgets"
 ColumnLayout {
     id: root
 
-    property int most: 4
+    // down to the words at the bottom; a big clock leaves less of it
+    property real room: Infinity
+    readonly property int most: Math.max(1, Math.min(4, Math.floor((room - 44 * s) / (68 * s))))
     readonly property string show: Config.ready ? Config.options.lock.notifications : "none"
     readonly property var apps: show === "none" ? [] : Notifications.appNameList
     readonly property real s: Appearance.effectiveScale

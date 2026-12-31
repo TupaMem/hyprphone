@@ -11,6 +11,7 @@ SegmentedWrapper {
     property string title
     property var also: []
     property var colors: ["primary", "secondary", "tertiary", "error", "surface", "onSurface", "onLayer1"]
+    property var paint: null // name => color, where a name does not mean the theme's own
     property string value
     signal chosen(string value)
 
@@ -43,6 +44,7 @@ SegmentedWrapper {
                         id: dot
                         anchors.centerIn: parent
                         colorString: place.modelData
+                        Binding on buttonColor { when: root.paint !== null; value: root.paint?.(place.modelData) ?? "white" }
                         isHighlighted: root.value === place.modelData
                         onClicked: root.chosen(place.modelData)
                     }

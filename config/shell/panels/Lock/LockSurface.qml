@@ -55,23 +55,7 @@ FocusScope {
         onTriggered: root.entering = false
     }
 
-    Image {
-        anchors.fill: parent
-        source: Wallpapers.getWallpaperPath(Config.options.lock.useSeparateWallpaper && Config.options.lock.wallpaperPath !== "" ? "lockscreen" : "desktop")
-        sourceSize: Qt.size(0, Math.round(height * Screen.devicePixelRatio))
-        fillMode: Image.PreserveAspectCrop
-        asynchronous: true
-        cache: true
-    }
-    // white text has to read on any wallpaper
-    Rectangle {
-        anchors.fill: parent
-        gradient: Gradient {
-            GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.45) }
-            GradientStop { position: 0.5; color: Qt.rgba(0, 0, 0, 0.25) }
-            GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.5) }
-        }
-    }
+    LockBackdrop { anchors.fill: parent }
     Rectangle { anchors.fill: parent; color: "black"; opacity: 0.45 * root.shown }
 
     MouseArea {
@@ -146,21 +130,7 @@ FocusScope {
             anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: root.side; rightMargin: root.side; topMargin: 96 * root.s }
             spacing: 0
 
-            StyledText {
-                Layout.alignment: Qt.AlignHCenter
-                text: DateTime.currentTime
-                font.pixelSize: 104 * root.s
-                font.family: Appearance.font.family.lockscreenTimeFont
-                font.weight: Font.Medium
-                color: "white"
-            }
-            StyledText {
-                Layout.alignment: Qt.AlignHCenter
-                text: I18nService.dateLine(DateTime.clock.date, "dddd, d MMMM")
-                font.pixelSize: Appearance.font.pixelSize.large
-                font.family: Appearance.font.family.lockscreenDateFont
-                color: "white"
-            }
+            LockGlance { Layout.fillWidth: true; room: root.width - 2 * root.side }
             Rectangle {
                 Layout.fillWidth: true
                 Layout.topMargin: 36 * root.s
@@ -174,29 +144,13 @@ FocusScope {
                 id: notifications
                 Layout.fillWidth: true
                 Layout.topMargin: 12 * root.s
+                room: foot.y - 12 * root.s - parent.y - y
             }
         }
 
-        RowLayout {
+        LockFoot {
+            id: foot
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 24 * root.s; bottomMargin: 34 * root.s }
-            LockButton {
-                readonly property var light: QuickToggles.get("flashlight")
-                symbol: light.on ? light.icon : light.iconOff
-                lit: light.on
-                opacity: light.available ? 1 : 0
-                enabled: light.available
-                onClicked: light.run()
-            }
-            StyledText {
-                Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
-                text: LockContext.fingerprint ? I18nService.tr("Fingerprint, or swipe up") : I18nService.tr("Swipe up to unlock")
-                color: Qt.rgba(1, 1, 1, 0.85)
-            }
-            LockButton {
-                symbol: "power_settings_new"
-                onClicked: GlobalStates.sessionOpen = true
-            }
         }
     }
 
@@ -229,24 +183,4 @@ FocusScope {
         onActiveChanged: if (!active) root.forceActiveFocus()
     }
     OsdCard { anchors.fill: parent }
-
-    component LockButton: RippleButton {
-        id: button
-        property string symbol
-        property bool lit: false
-        implicitWidth: 56 * root.s
-        implicitHeight: 56 * root.s
-        buttonRadius: height / 2
-        focusPolicy: Qt.NoFocus
-        colBackground: lit ? "white" : Qt.rgba(0, 0, 0, 0.42)
-        contentItem: Item {
-            MaterialSymbol {
-                anchors.centerIn: parent
-                text: button.symbol
-                iconSize: 26 * root.s
-                fill: button.lit ? 1 : 0
-                color: button.lit ? "black" : "white"
-            }
-        }
-    }
 }

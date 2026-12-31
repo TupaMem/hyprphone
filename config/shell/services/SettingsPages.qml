@@ -42,6 +42,9 @@ Singleton {
           files: ["StatusBar/StatusBarSettings.qml", "StatusBar/ModuleList.qml"] },
         { id: "lock", name: I18nService.tr("Lock screen"), canonical: "Lock screen", icon: "lock", description: I18nService.tr("Automatic lock, notifications"), component: "Lock/LockSettings.qml",
           files: ["Lock/LockSettings.qml"] },
+        // from the page above, not in the list
+        { id: "lockLook", name: I18nService.tr("Look of the lock screen"), canonical: "Look of the lock screen", icon: "palette", visible: false, component: "Lock/LockLookSettings.qml",
+          files: ["Lock/LockLookSettings.qml"] },
 
         { id: "screenshots", group: "system", name: I18nService.tr("Screenshots"), canonical: "Screenshots", icon: "screenshot", description: I18nService.tr("Saving, folders, screen recording"), component: "Screenshots/ScreenshotSettings.qml",
           files: ["Screenshots/ScreenshotSettings.qml"] },

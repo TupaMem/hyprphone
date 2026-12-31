@@ -53,6 +53,13 @@ SettingPage {
     SettingSection {
         symbol: "visibility"
         title: I18nService.tr("What it shows")
+        SettingRow {
+            symbol: "palette"
+            title: I18nService.tr("Look")
+            note: I18nService.tr("Clock, weather, text, buttons, wallpaper")
+            leads: true
+            onTapped: SettingsPages.open("lockLook", "")
+        }
         ChoiceRow {
             symbol: "notifications"
             title: I18nService.tr("Notifications")
@@ -70,12 +77,6 @@ SettingPage {
             title: I18nService.tr("Media player")
             on: Config.options.lock.showMediaCard
             onFlip: Config.options.lock.showMediaCard = !Config.options.lock.showMediaCard
-        }
-        SettingRow {
-            symbol: "wallpaper"
-            title: I18nService.tr("Lock screen wallpaper")
-            leads: true
-            onTapped: SettingsPages.open("customize", "Wallpaper")
         }
     }
 }

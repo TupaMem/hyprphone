@@ -25,6 +25,23 @@ Singleton {
     
     property list<var> hourly: [] 
     property list<var> daily: []  
+    // hyprphone: every hour the last forecast reaches, [{ at: ms, temp, icon, condition }]. With it
+    // the weather of this hour is known for days without asking anybody again.
+    property var hours: []
+    readonly property real minute: Math.floor(DateTime.now.getTime() / 60000) * 60000
+    readonly property var hourNow: root.hours.filter(h => h.at <= root.minute + 30 * 60000).pop() ?? null
+    /** The weather now: as measured when that was lately, else as it was forecast; null when neither is known. */
+    readonly property var nowcast: {
+        const now = root.minute;
+        if (root.lastUpdateTime && now - root.lastUpdateTime.getTime() < 90 * 60000 && root.current.temp !== "--") return root.current;
+        return root.hourNow && now - root.hourNow.at < 4 * 3600000 ? root.hourNow : null;
+    }
+    /** The next four of three o'clock, six o'clock, nine o'clock... */
+    readonly property var ahead: {
+        const from = root.hourNow;
+        return from ? root.hours.filter(h => h.at > from.at && new Date(h.at).getHours() % 3 === 0).slice(0, 4) : [];
+    }
+
     property string location: ""
     property var place: null // hyprphone: { lat, lon } of the forecast, for the sunset (NightTime)
     property var lastUpdateTime: null
@@ -117,6 +134,11 @@ Singleton {
             if (diff < 5) return; 
         }
         
+        // hyprphone: the answer moves it to the next one. Without an answer (no network) again in a
+        // while; it used to be a second later, and that cut off a slow answer too.
+        root.nextUpdateTime = Date.now() + 5 * 60000;
+        root.scheduleNext();
+
         root._isFallbackCycle = false; // Reset cycle on new manual/timer fetch
         root.status = "Connecting...";
         if (!silent) loading = true;
@@ -165,8 +187,13 @@ Singleton {
         }
     }
 
+    // hyprphone: in the dark and under the lock nobody waits for a newer forecast, and the lock
+    // shows the one there is. What has come due by then is asked for after the unlock.
+    readonly property bool wanted: ScreenPower.inUse
+    onWantedChanged: root.scheduleNext()
+
     function scheduleNext() {
-        if (Config.ready && Config.options.weather && !Config.options.weather.enable) {
+        if (!root.wanted || Config.ready && Config.options.weather && !Config.options.weather.enable) {
             scheduleTimer.stop();
             return;
         }
@@ -325,7 +352,7 @@ Singleton {
             if (!lat || !lon) return ["true"];
             const tempUnit = root.unit === "F" ? "&temperature_unit=fahrenheit" : "";
             const windUnit = root.unit === "F" ? "&wind_speed_unit=mph" : "&wind_speed_unit=kmh";
-            const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}${tempUnit}${windUnit}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto`;
+            const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}${tempUnit}${windUnit}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto`;
             return ["sh", "-c", 'mkdir -p "$1" && curl -sfL -m 15 "$2" > "$3.tmp" && jq -e . "$3.tmp" >/dev/null 2>&1 && mv "$3.tmp" "$3" && cat "$3"', "sh", root.cacheDir, url, root.cachePath];
         }
         
@@ -401,6 +428,13 @@ Singleton {
             windSpeed: root.unit === "C" ? cur.windspeedKmph : cur.windspeedMiles
         }
 
+        root.hours = [].concat(...(data.weather ?? []).map(day => (day.hourly ?? []).map(h => ({
+            at: new Date(day.date + "T" + String(Math.floor(parseInt(h.time) / 100)).padStart(2, "0") + ":00").getTime(),
+            temp: root.unit === "C" ? h.tempC : h.tempF,
+            icon: mapWeatherIcon(h.weatherCode, isDaytime(h.time)),
+            condition: root.described(h.weatherDesc)
+        }))));
+
         let hourlyList = [];
         if (data.weather && data.weather.length > 0) {
             const today = data.weather[0];
@@ -463,6 +497,16 @@ Singleton {
             root.todayLow = Math.round(daily.temperature_2m_min[0]).toString();
         }
 
+        root.hours = (hourly?.time ?? []).map((time, i) => {
+            const at = new Date(time), day = hourly.is_day ? hourly.is_day[i] === 1 : isDaytime(at.getHours() * 100);
+            return {
+                at: at.getTime(),
+                temp: Math.round(hourly.temperature_2m[i]).toString(),
+                icon: mapWeatherIcon(wmoToWwo(hourly.weather_code[i]), day),
+                condition: wmoToDesc(hourly.weather_code[i])
+            };
+        });
+
         let hourlyList = [];
         if (hourly && hourly.time) {
             const now = new Date();
@@ -507,6 +551,8 @@ Singleton {
         if (wmo >= 61 && wmo <= 65) return 296;
         if (wmo >= 71 && wmo <= 75) return 332;
         if (wmo >= 80 && wmo <= 82) return 299;
+        if (wmo === 56 || wmo === 57 || wmo === 66 || wmo === 67) return 311;
+        if (wmo === 77 || wmo === 85 || wmo === 86) return 332;
         if (wmo >= 95) return 389;
         return 119;
     }
@@ -568,7 +614,7 @@ Singleton {
         if ([176, 263, 266, 293, 296].includes(c)) return isDay ? "rain_with_sunny_light" : "rain_with_cloudy_light";
         if ([299, 302, 305, 308, 353, 356, 359].includes(c)) return "heavy_rain";
         if ([311, 314].includes(c)) return "mixed_rain_hail_sleet";
-        if ([179, 323, 326, 368].includes(c)) return isDay ? snow_with_sunny_light : "snow_with_cloudy_light";
+        if ([179, 323, 326, 368].includes(c)) return isDay ? "snow_with_sunny_light" : "snow_with_cloudy_light";
         if ([227, 230, 329, 332, 335, 338, 371].includes(c)) return "heavy_snow";
         if ([317, 320, 362, 365].includes(c)) return "mixed_rain_snow";
         if ([200, 386, 389, 392, 395].includes(c)) return "strong_thunderstorms";
