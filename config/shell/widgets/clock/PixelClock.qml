@@ -20,7 +20,7 @@ Item {
 
     property bool isLockscreen: false
 
-    readonly property var cfg: {
+    property var cfg: {
         if (Config.ready && isLockscreen && !Config.options.appearance.clock.useSameStyle)
             return Config.options.appearance.clock.pixelLocked;
         return Config.options.appearance.clock.pixel;
@@ -35,15 +35,15 @@ Item {
     height: implicitHeight
 
     readonly property var m3: isLockscreen ? Appearance.lockM3colors : Appearance.m3colors
-    readonly property color tintSoft: m3.m3primaryContainer
-    readonly property color tintBold: m3.m3primary
+    property color tintSoft: m3.m3primaryContainer
+    property color tintBold: m3.m3primary
 
     // Digits honor the global 12H/24H preference
-    readonly property int displayHour: {
+    property int hour: {
         const is24 = Config.ready && Config.options.time ? Config.options.time.timeStyle === "24H" : true;
         return is24 ? DateTime.hours : (DateTime.hours % 12 || 12);
     }
-    readonly property string hh: displayHour.toString().padStart(2, "0")
+    readonly property string hh: hour.toString().padStart(2, "0")
     readonly property string mm: DateTime.minutes.toString().padStart(2, "0")
     readonly property string glyph0: hh.charAt(0)
     readonly property string glyph1: hh.charAt(1)

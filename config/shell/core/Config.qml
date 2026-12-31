@@ -550,6 +550,20 @@ property JsonObject background: JsonObject {
                 property string notifications: "full" // "full" | "apps" (who, not what) | "none"
                 property bool showMediaCard: true
                 property bool letters: false // the keys that opened it last time
+                // its look: panels/Lock/LockLook.qml has the names
+                property JsonObject clock: JsonObject {
+                    property string face: "line"
+                    property string color: "white"
+                    property string weight: "medium" // "light" | "medium" | "bold"
+                    property string side: "center" // "center" | "left"
+                    property int size: 100
+                    property string shape: "Circle" // behind the hands, "None" for nothing
+                }
+                property string weather: "none" // "none" | "date" (beside it) | "hours" (a card)
+                property bool showAlarm: false
+                property string message: ""
+                property string leftButton: "flashlight"
+                property string rightButton: "power"
                 property bool useSeparateWallpaper: false
                 property string wallpaperPath: ""
             }

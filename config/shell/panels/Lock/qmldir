@@ -4,3 +4,8 @@ LockSurface LockSurface.qml
 LockEntry LockEntry.qml
 LockKeyboard LockKeyboard.qml
 LockNotifications LockNotifications.qml
+singleton LockLook LockLook.qml
+LockBackdrop LockBackdrop.qml
+LockGlance LockGlance.qml
+LockClock LockClock.qml
+LockFoot LockFoot.qml

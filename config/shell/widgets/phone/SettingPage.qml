@@ -14,6 +14,7 @@ Flickable {
     id: root
     property string title
     property string note: ""
+    property real covered: 0 // from the top, by something of the page's own that does not scroll
     default property alias sections: column.data
 
     contentHeight: column.implicitHeight + 56 * Appearance.effectiveScale
@@ -75,7 +76,7 @@ Flickable {
     function aim(): void {
         const y = root.found.mapToItem(root.contentItem, 0, 0).y;
         light.y = y;
-        glide.to = Math.max(0, Math.min(y - root.height * 0.2, root.contentHeight - root.height));
+        glide.to = Math.max(0, Math.min(y - Math.max(root.height * 0.2, root.covered), root.contentHeight - root.height));
         glide.restart();
     }
     // a page just made, or a section just unfolded, takes its places a moment later

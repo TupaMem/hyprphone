@@ -233,6 +233,11 @@ working when the Quickshell shell crashes or hangs.
   `ScreenPower.inUse`, which is false in the dark and under the lock (a clock by the second, the uptime, lyrics, sound waves, live wallpapers,
   the system monitor's figures). An endless animation has to say when it runs (`tests/animations.py`): one that did
   not, in a window nobody saw, had the shell awake 60 times a second for good and the lock drawing without a pause.
+- **The look of the lock**: Settings > Lock screen > Look, with a small lock screen that shows each change at once
+  (`lock.clock`, `lock.weather`, `lock.showAlarm`, `lock.message`, `lock.leftButton`, `lock.rightButton`). A new face is a line in
+  `panels/Lock/LockLook.qml` and a component in `LockClock.qml`; none may show seconds or move by itself. The weather there is
+  what the shell knows: the forecast is kept for every hour it reaches (`Weather.nowcast`, `Weather.ahead`), so it is right hours
+  later without the network. `services/Weather.qml` asks for a new one only while the phone is in use, and after a failure waits 5 minutes.
 - **Buttons**: a press is cancelled when the finger slides off the button before lifting.
 - **Battery**: `upower` is installed and its service enabled; the status bar battery icon reads it.
 - **Brightness**: on the phone the Quick Settings slider is the backlight only (no "Dim" range),
