@@ -124,9 +124,9 @@ Singleton {
     
     readonly property bool showSpeed: Config.options.bar ? Config.options.bar.show_network_speed : false
     readonly property bool showSystemMonitorOnStatusBar: Config.ready && Config.options.statusBar ? [...Config.options.statusBar.leftModules, ...Config.options.statusBar.rightModules].includes("systemMonitor") : false
-    readonly property bool isDesktopWidgetVisible: Config.ready && Config.options.appearance.systemMonitor ? (Config.options.appearance.systemMonitor.showOnDesktop && !GlobalStates.screenLocked) : false
+    readonly property bool isDesktopWidgetVisible: Config.ready && Config.options.appearance.systemMonitor ? (Config.options.appearance.systemMonitor.showOnDesktop && ScreenPower.inUse) : false
     
-    readonly property bool isAnyPanelOpen: isMonitorActive || isQuickSettingsOpen || isDesktopWidgetVisible || (!isFullscreen && !GlobalStates.screenLocked && (showSpeed || showSystemMonitorOnStatusBar))
+    readonly property bool isAnyPanelOpen: isMonitorActive || isQuickSettingsOpen || isDesktopWidgetVisible || (!isFullscreen && ScreenPower.inUse && (showSpeed || showSystemMonitorOnStatusBar))
     readonly property bool shouldPause: !isAnyPanelOpen
 
     readonly property int activeInterval: {

@@ -55,7 +55,7 @@ Singleton {
         id: syncTimer
         interval: 300
         repeat: true
-        running: root.status === "ok" && root.lyricsLines.length > 0
+        running: ScreenPower.inUse && root.status === "ok" && root.lyricsLines.length > 0
         onTriggered: {
             const pos = root.activePlayer?.position ?? 0
             let idx = -1

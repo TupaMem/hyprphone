@@ -13,7 +13,7 @@ Item {
     anchors.fill: parent
 
     readonly property bool _cavaNeeded: {
-        if (GameMode.active) return false
+        if (GameMode.active || !ScreenPower.inUse) return false
         const style = Config.ready && Config.options.statusBar?.pcIsland ? Config.options.statusBar.pcIsland.visualizerStyle : "dots"
         return style !== "none" && (di.activePlayer?.isPlaying ?? false)
     }

@@ -18,6 +18,9 @@ Singleton {
     // Neither dark nor covered at an ear. hyprphone-screen says so on each change (`veil` in
     // shell.qml); one that was lost is made good by the next touch.
     property bool lit: true
+    // Something besides the lock screen is on show. Work that only fills the desktop and the
+    // panels waits for it (docs in README, "What runs under the lock").
+    readonly property bool inUse: lit && !GlobalStates.screenLocked
     Process {
         running: PhoneConfig.enabled // the shell may start while it is dark
         command: [root.screen, "status"]

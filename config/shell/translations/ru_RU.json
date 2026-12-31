@@ -975,7 +975,6 @@
     "Size": "Размер",
     "Lock now": "Заблокировать сейчас",
     "Full in %1": "Полный заряд через %1",
-    "When the screen turns off and at the start. Lock once by hand first and see that your password opens it.": "Когда гаснет экран и при включении. Сначала заблокируйте вручную и проверьте, что пароль подходит.",
     "Saving": "Экономия",
     "Turn off to pick another picture for the lock screen": "Выключите, чтобы выбрать другую картинку для блокировки",
     "%1 min": "%1 мин",
@@ -1757,5 +1756,15 @@
     "Widget removed": "Виджет убран",
     "Automatic brightness": "Автояркость",
     "Follows the light around you and learns from the slider.": "Следит за светом вокруг и запоминает, как вы двигаете ползунок.",
-    "No light sensor": "Нет датчика света"
+    "No light sensor": "Нет датчика света",
+    "Use the lock screen": "Включить экран блокировки",
+    "Comes when the screen turns off and when the phone starts.": "Появляется, когда гаснет экран и когда включается телефон.",
+    "There is no password: a swipe up opens it.": "Пароля нет: открывается смахиванием вверх.",
+    "Once by hand, to see that your password opens it.": "Проверьте один раз, что ваш пароль подходит.",
+    "Apps sleep until it is opened": "Приложения спят до разблокировки",
+    "A look at the time wakes nothing else. Music, calls and alarms go on; messages in sleeping apps arrive after the unlock.": "Чтобы посмотреть время, будить их незачем. Музыка, звонки и будильник работают, а сообщения в спящих приложениях придут после разблокировки.",
+    "Needs Eidolon's power service, which is missing or too old here.": "Нужна служба питания Eidolon: здесь её нет или она старая.",
+    "On, comes when the screen turns off": "Включён, появляется, когда гаснет экран",
+    "The lock screen is off": "Выключен",
+    "Screen lock": "Блокировка экрана"
 }

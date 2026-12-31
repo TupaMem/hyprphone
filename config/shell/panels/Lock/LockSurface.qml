@@ -30,7 +30,10 @@ FocusScope {
     }
 
     // put away the keys: what was tapped is not wanted any more
-    onEnteringChanged: if (!entering) LockContext.openAfter = 0
+    onEnteringChanged: {
+        LockContext.entering = entering;
+        if (!entering) LockContext.openAfter = 0;
+    }
 
     focus: true
     Component.onCompleted: forceActiveFocus()

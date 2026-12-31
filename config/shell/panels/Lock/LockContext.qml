@@ -19,6 +19,9 @@ Scope {
     // what was tapped on the lock: the notification to open once it is unlocked, -1 all of them
     property int openAfter: 0
 
+    // the keys are up: somebody is about to unlock
+    property bool entering: false
+
     property string currentText: ""
     property bool checking: false
     // what PAM said when it refused, e.g. that the account is locked for some minutes
@@ -57,6 +60,7 @@ Scope {
 
     function begin(): void {
         root.openAfter = 0;
+        root.entering = false;
         root.checking = false;
         root.currentText = "";
         root.error = "";
@@ -65,6 +69,7 @@ Scope {
     }
 
     function end(): void {
+        root.entering = false;
         root.checking = false;
         root.currentText = "";
         root.error = "";

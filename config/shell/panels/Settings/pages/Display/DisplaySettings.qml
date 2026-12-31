@@ -48,6 +48,13 @@ SettingPage {
             value: Config.options.screen.offAfter
             onChosen: value => Config.options.screen.offAfter = value
         }
+        SettingRow {
+            symbol: "lock"
+            title: I18nService.tr("Lock screen")
+            note: SettingsPages.about({ id: "lock" })
+            leads: true
+            onTapped: SettingsPages.open("lock", "")
+        }
         SwitchRow {
             symbol: "contrast"
             title: I18nService.tr("Dark theme")

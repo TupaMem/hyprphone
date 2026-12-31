@@ -113,7 +113,7 @@ Variants {
         // ── Desktop Visualizer State ──
         readonly property bool _showVisualizer: {
             if (!Config.ready || !Config.options.appearance.background.showCava) return false;
-            if (GameMode.active) return false;
+            if (GameMode.active || !ScreenPower.inUse) return false;
             return MprisController.isPlaying;
         }
         property bool _cavaActive: false

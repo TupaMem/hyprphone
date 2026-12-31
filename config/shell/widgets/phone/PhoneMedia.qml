@@ -143,7 +143,7 @@ Item {
                 function follow(mouse) { at = Math.max(0, Math.min(1, (mouse.x - track.x) / track.width)); }
                 onPressed: mouse => follow(mouse)
                 onPositionChanged: mouse => follow(mouse)
-                onReleased: { const p = MprisController.activePlayer; if (p) p.position = at * p.length; }
+                onReleased: { const p = MprisController.activePlayer; if (p) { p.position = at * p.length; AppSleep.wake(); } }
             }
         }
     }

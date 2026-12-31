@@ -72,6 +72,7 @@ singleton Sensors Sensors.qml
 singleton AutoBrightness AutoBrightness.qml
 singleton EarSensor EarSensor.qml
 singleton ScreenPower ScreenPower.qml
+singleton AppSleep AppSleep.qml
 singleton Wakeups Wakeups.qml
 singleton SettingsPages SettingsPages.qml
 singleton SoundLevels SoundLevels.qml
