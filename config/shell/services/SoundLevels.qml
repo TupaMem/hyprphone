@@ -34,8 +34,8 @@ Singleton {
     // ── The levels ──
     readonly property bool ringing: AlarmService.ringing || TimerService.overflowing
     // what the volume keys move
-    readonly property string keys: root.split && root.ringing ? "alarm" : "media"
-    readonly property var kinds: root.split ? ["media", "notification", "alarm"] : ["media"]
+    readonly property string keys: root.split && root.ringing ? "alarm" : CallSound.active ? "call" : "media"
+    readonly property var kinds: (CallSound.active ? ["call"] : []).concat(root.split ? ["media", "notification", "alarm"] : ["media"])
     // an alarm that cannot be heard is none; the scale is cubic, this is some -30 dB
     readonly property real leastAlarm: 0.3
 
@@ -58,6 +58,13 @@ Singleton {
             value: root.alarmSink?.audio?.volume ?? 0,
             icon: "alarm",
             least: root.leastAlarm, enabled: true
+        },
+        call: {
+            name: I18nService.tr("Call"),
+            value: CallSound.level / CallSound.steps,
+            icon: "call",
+            // Android's lowest step can still be heard
+            least: 1 / CallSound.steps, enabled: true
         }
     })
 
@@ -72,6 +79,8 @@ Singleton {
             if (v > 0) Audio.setNodeVolume(root.notificationSink, v);
         } else if (kind === "alarm") {
             Audio.setNodeVolume(root.alarmSink, Math.max(root.leastAlarm, v));
+        } else if (kind === "call") {
+            CallSound.setVolume(v);
         }
     }
 
@@ -167,7 +176,7 @@ Singleton {
     }
     Process { id: mover }
 
-    // ── The volume keys move the alarm while it rings (scripts/volume-key.sh) ──
+    // ── The volume keys move the alarm while it rings (scripts/volume-key.sh, which finds a call by itself) ──
     readonly property string _keySink: root.keys === "alarm" ? String(root.alarmSink.id) : ""
     on_KeySinkChanged: _tellKeys()
     Component.onCompleted: _tellKeys() // an earlier shell may have left one
@@ -195,7 +204,7 @@ Singleton {
 
     /** Lets a level just chosen be heard. */
     function sample(kind: string): void {
-        if (root.ringing || kind === "media" || !root.split) return;
+        if (root.ringing || kind === "media" || kind === "call" || !root.split) return;
         if (kind === "notification" && Notifications.mode !== 0) return;
         const command = kind === "alarm" ? AlarmService.ringtoneCommand : Audio.notificationCommand;
         sampler.running = false;

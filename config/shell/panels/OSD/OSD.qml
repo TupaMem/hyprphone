@@ -90,6 +90,14 @@ Scope {
     }
 
     Connections {
+        target: CallSound
+        function onMoved() {
+            root.currentIndicator = "volume";
+            root.triggerOsd();
+        }
+    }
+
+    Connections {
         target: Audio.source && Audio.source.audio ? Audio.source.audio : null
         function onVolumeChanged() {
             // Ignore background volume auto-adjustments from apps like Zoom/Discord/Meet

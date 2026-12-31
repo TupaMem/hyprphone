@@ -75,6 +75,7 @@ singleton ScreenPower ScreenPower.qml
 singleton AppSleep AppSleep.qml
 singleton Wakeups Wakeups.qml
 singleton SettingsPages SettingsPages.qml
+singleton CallSound CallSound.qml
 singleton SoundLevels SoundLevels.qml
 singleton Osd Osd.qml
 singleton EidolonAndroid EidolonAndroid.qml
