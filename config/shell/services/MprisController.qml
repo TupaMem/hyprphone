@@ -174,21 +174,28 @@ Singleton {
     Timer {
         id: positionTimer
         interval: 3000
-        running: root.isPlaying
+        running: root.isPlaying && ScreenPower.lit
         repeat: true
+        triggeredOnStart: true
         onTriggered: {
             if (root.activePlayer) root.activePlayer.positionChanged();
         }
     }
 
     function togglePlaying() {
-        if (canTogglePlaying) activePlayer.togglePlaying();
+        if (!canTogglePlaying) return;
+        activePlayer.togglePlaying();
+        AppSleep.wake(); // paused for a while it may sleep behind the lock
     }
     function previous() {
-        if (canGoPrevious) activePlayer.previous();
+        if (!canGoPrevious) return;
+        activePlayer.previous();
+        AppSleep.wake();
     }
     function next() {
-        if (canGoNext) activePlayer.next();
+        if (!canGoNext) return;
+        activePlayer.next();
+        AppSleep.wake();
     }
 
     property bool _manualOverride: false

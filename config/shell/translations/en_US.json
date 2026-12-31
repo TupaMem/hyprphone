@@ -1226,7 +1226,6 @@
     "Size": "Size",
     "Lock now": "Lock now",
     "Full in %1": "Full in %1",
-    "When the screen turns off and at the start. Lock once by hand first and see that your password opens it.": "When the screen turns off and at the start. Lock once by hand first and see that your password opens it.",
     "Saving": "Saving",
     "Turn off to pick another picture for the lock screen": "Turn off to pick another picture for the lock screen",
     "%1 min": "%1 min",
@@ -1994,5 +1993,15 @@
     "Widget removed": "Widget removed",
     "Automatic brightness": "Automatic brightness",
     "Follows the light around you and learns from the slider.": "Follows the light around you and learns from the slider.",
-    "No light sensor": "No light sensor"
+    "No light sensor": "No light sensor",
+    "Use the lock screen": "Use the lock screen",
+    "Comes when the screen turns off and when the phone starts.": "Comes when the screen turns off and when the phone starts.",
+    "There is no password: a swipe up opens it.": "There is no password: a swipe up opens it.",
+    "Once by hand, to see that your password opens it.": "Once by hand, to see that your password opens it.",
+    "Apps sleep until it is opened": "Apps sleep until it is opened",
+    "A look at the time wakes nothing else. Music, calls and alarms go on; messages in sleeping apps arrive after the unlock.": "A look at the time wakes nothing else. Music, calls and alarms go on; messages in sleeping apps arrive after the unlock.",
+    "Needs Eidolon's power service, which is missing or too old here.": "Needs Eidolon's power service, which is missing or too old here.",
+    "On, comes when the screen turns off": "On, comes when the screen turns off",
+    "The lock screen is off": "The lock screen is off",
+    "Screen lock": "Screen lock"
 }

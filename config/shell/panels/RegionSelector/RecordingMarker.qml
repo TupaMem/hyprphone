@@ -68,9 +68,11 @@ PanelWindow {
             gapLength: 3 * Appearance.effectiveScale
         }
         
-        // Pulsing animation
+        // Pulsing animation. Only while it shows: one that always runs wakes the shell for every
+        // frame, in the dark too, and made the lock screen draw itself without end.
         opacity: 0.8
         SequentialAnimation on opacity {
+            running: root.visible
             loops: Animation.Infinite
             NumberAnimation { from: 0.8; to: 0.3; duration: 1000; easing.type: Easing.InOutQuad }
             NumberAnimation { from: 0.3; to: 0.8; duration: 1000; easing.type: Easing.InOutQuad }

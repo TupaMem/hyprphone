@@ -530,7 +530,7 @@ print(json.dumps(wallpapers))
     }
 
     function updatePauseState() {
-        if (GameMode.active || root.isApplying || !root.autoPause || !root.isRunning || !HyprlandData.activeWorkspace) return;
+        if (!ScreenPower.inUse || GameMode.active || root.isApplying || !root.autoPause || !root.isRunning || !HyprlandData.activeWorkspace) return;
         const currentWsId = HyprlandData.activeWorkspace.id;
         const shellClasses = ["Quickshell", "nandoroid-settings", "nandoroid-monitor", "wayland-dashboard", "waybar", "ags", "fuzzel", "linux-wallpaperengine"];
         const realWindows = HyprlandData.windowList.filter(win => {
@@ -553,11 +553,13 @@ print(json.dumps(wallpapers))
     }
 
     Connections {
-        target: Session; ignoreUnknownSignals: true
-        function onLockedChanged() {
-            if (Session.locked) {
-                if (Config.ready && Config.options.lock && Config.options.lock.useSeparateWallpaper) root.pause();
-            } else pauseDebounceTimer.restart();
+        target: ScreenPower
+        // the lock has a picture of its own over it, and in the dark nobody sees it
+        function onInUseChanged() {
+            if (!ScreenPower.inUse) root.pause();
+            else if (GameMode.active) return;
+            else if (root.autoPause) pauseDebounceTimer.restart();
+            else root.resume();
         }
     }
 

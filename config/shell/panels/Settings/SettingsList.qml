@@ -50,7 +50,7 @@ Flickable {
                         required property var modelData
                         icon: modelData.page.icon
                         name: modelData.page.name
-                        about: modelData.page.description ?? ""
+                        about: SettingsPages.about(modelData.page)
                         onTapped: root.chosen(modelData.index, "")
                     }
                 }

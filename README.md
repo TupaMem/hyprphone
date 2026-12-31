@@ -221,10 +221,17 @@ working when the Quickshell shell crashes or hangs.
   until the next evening or morning. `services/NightTime.qml` decides, `scripts/night-light.sh` tells `hyprsunset`.
 - **Lock screen** (Settings > Lock screen): opens with the password of the user account; a digits-only
   password makes the PIN pad enough, letters can be turned on. It shows notifications in full, only
-  the apps, or none. Lock now, or automatically when the screen turns off and at the start; the
-  automatic lock and the screen timeout are off until turned on. It refuses to lock when the account
+  the apps, or none. The switch at the top of its page ("Use the lock screen", `lock.auto`) has it come when
+  the screen turns off and at the start; it is off until turned on. "Lock now" is there to try the password first. It refuses to lock when the account
   has no password that could open it again. If Quickshell dies while locked, it locks again at its
   next start.
+- **What runs under the lock**: a look at the time is all it is lit for, most of the time. On Eidolon the apps that its power
+  service froze in the dark sleep on until the PIN keys come up (`services/AppSleep.qml`; how the two talk is in
+  Eidolon's docs/POWER.md, "Behind the lock screen"; `lock.appsSleep`, on). A tap on the lock's player wakes them for a minute.
+  The shell itself keeps to what the lock shows: work that only fills the desktop or the panels goes by
+  `ScreenPower.inUse`, which is false in the dark and under the lock (a clock by the second, the uptime, lyrics, sound waves, live wallpapers,
+  the system monitor's figures). An endless animation has to say when it runs (`tests/animations.py`): one that did
+  not, in a window nobody saw, had the shell awake 60 times a second for good and the lock drawing without a pause.
 - **Buttons**: a press is cancelled when the finger slides off the button before lifting.
 - **Battery**: `upower` is installed and its service enabled; the status bar battery icon reads it.
 - **Brightness**: on the phone the Quick Settings slider is the backlight only (no "Dim" range),

@@ -16,6 +16,9 @@ Scope {
 
     readonly property bool automatic: Config.ready && Config.options.lock.auto
 
+    // awake from the moment the keys come up, so that the unlock finds the apps running
+    Binding { target: AppSleep; property: "behindLock"; value: GlobalStates.screenLocked && !LockContext.entering }
+
     function lock(): void {
         if (GlobalStates.screenLocked) return;
         // nobody could open it again

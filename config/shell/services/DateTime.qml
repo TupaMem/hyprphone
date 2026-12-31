@@ -15,7 +15,17 @@ Singleton {
 
     property var clock: SystemClock {
         id: clock
-        precision: SystemClock.Seconds
+        // the lock shows minutes, a dark screen nothing
+        precision: ScreenPower.inUse || !PhoneConfig.enabled ? SystemClock.Seconds : SystemClock.Minutes
+    }
+    // Its timer stands still while the phone sleeps: the time anew with the light.
+    Connections {
+        target: ScreenPower
+        function onLitChanged(): void {
+            if (!ScreenPower.lit) return;
+            clock.enabled = false;
+            clock.enabled = true;
+        }
     }
 
     readonly property date now: clock.date ?? new Date()
@@ -67,7 +77,7 @@ Singleton {
 
     Timer {
         interval: 10000
-        running: true
+        running: ScreenPower.inUse
         repeat: true
         triggeredOnStart: true
         onTriggered: {

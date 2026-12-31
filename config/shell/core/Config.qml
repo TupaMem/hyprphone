@@ -545,7 +545,8 @@ property JsonObject background: JsonObject {
 
             // --- Lock ---
             property JsonObject lock: JsonObject {
-                property bool auto: false // when the screen turns off and at the first start
+                property bool auto: false // the lock screen is on: when the screen turns off and at the first start
+                property bool appsSleep: true // Eidolon's power service leaves the apps asleep until the unlock
                 property string notifications: "full" // "full" | "apps" (who, not what) | "none"
                 property bool showMediaCard: true
                 property bool letters: false // the keys that opened it last time

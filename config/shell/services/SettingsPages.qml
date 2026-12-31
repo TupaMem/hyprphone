@@ -58,6 +58,12 @@ Singleton {
           files: ["Profile/ProfileSettings.qml", "Profile/PresetSection.qml"] }
     ]
 
+    /** The line under a page's name in the list. */
+    function about(page: var): string {
+        if (page.id === "lock") return Config.options.lock.auto ? I18nService.tr("On, comes when the screen turns off") : I18nService.tr("The lock screen is off");
+        return page.description ?? "";
+    }
+
     function indexOf(id: string): int { return root.list.findIndex(p => p.id === id); }
 
     /** Opens Settings at a page; `search`, a title in English, goes to that row or section. */
