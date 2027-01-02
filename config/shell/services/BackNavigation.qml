@@ -7,7 +7,8 @@ import "."
 
 // hyprphone: Back, the swipe inwards from a side edge. touch-shell reads the swipe, hides
 // the keyboard and presses the app's own Back (rules per app: touch/data/back.json and
-// ~/.config/nandoroid/back.json). What is open in the shell itself is closed here.
+// ~/.config/nandoroid/back.json). What is open in the shell itself is closed here, and an app
+// with nothing to go back to is put away here, by the same motion as the swipe home.
 //
 // A panel that follows the finger binds to `panelPull` while it is the one in front:
 //   transform: Translate { y: BackNavigation.front === "quickSettings" ? -h * BackNavigation.panelPull : 0 }
@@ -22,12 +23,16 @@ Singleton {
     property real pulled: 0
     // past the threshold: lifting now goes back
     property bool armed: false
-    // who Back goes to: keyboard, shell or app
+    // who Back goes to: keyboard, shell, app, or home: the app in front is put away
     property string target: "app"
 
     // The shell's panels, front first: what is open, and how Back closes it
     readonly property var panels: [
         { name: "polkit", open: PolkitService.active, close: () => PolkitService.cancel() },
+        { name: "regionSelector", open: GlobalStates.regionSelectorOpen, close: () => GlobalStates.regionSelectorOpen = false },
+        { name: "accentPicker", open: GlobalStates.accentPickerOpen, close: () => GlobalStates.accentPickerOpen = false },
+        { name: "trayOverflow", open: GlobalStates.trayOverflowOpen, close: () => GlobalStates.trayOverflowOpen = false },
+        { name: "mediaNotch", open: GlobalStates.mediaNotchOpen, close: () => GlobalStates.mediaNotchOpen = false },
         { name: "levels", open: Osd.shown && Osd.unfolded, close: () => Osd.hide() },
         { name: "dockMenu", open: GlobalStates.dockMenuOpen, close: () => GlobalStates.dockMenuOpen = false },
         { name: "desktopMenu", open: GlobalStates.desktopContextMenuOpen, close: () => GlobalStates.desktopContextMenuOpen = false },
@@ -70,6 +75,19 @@ Singleton {
         root.panels.find(p => p.open)?.close();
     }
 
+    // ── Putting the app away ──
+    // The finger draws the app up a little, which shows beforehand where this leads; lifting
+    // sends it home or lets it back (NavGesture, panels/Recents).
+    readonly property bool leadsHome: root.active && root.target === "home"
+    onLeadsHomeChanged: {
+        if (!root.leadsHome) return;
+        NavGesture.ready = true;
+        NavGesture.nav(["start", "0", "0"]);
+    }
+    function peek(): void {
+        if (root.leadsHome) NavGesture.nav(["move", "0", String(0.16 * (1 - Math.exp(-root.pulled * 6))), String(Date.now())]);
+    }
+
     Connections {
         target: TouchStream
         function onHeard(word, args) {
@@ -96,6 +114,7 @@ Singleton {
                     root.pulled = NavGesture.num(args[1]);
                     MotionLog.note("finger.back", root.pulled);
                     root.fingerY = NavGesture.num(args[2]);
+                    root.peek();
                     break;
                 case "armed":
                     root.armed = args[1] === "1";
@@ -104,6 +123,7 @@ Singleton {
                     MotionLog.note("release", 0);
                     // closed first: a panel goes straight on from where the finger left it
                     if (args[1] === "1" && root.target === "shell") root.goBack();
+                    if (root.leadsHome) NavGesture.nav(["end", args[1] === "1" ? "home" : "cancel", "0", "0", "0"]);
                     root.active = false;
                     break;
                 }

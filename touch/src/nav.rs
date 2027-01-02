@@ -5,6 +5,8 @@
 //! any digitizer works. On the OnePlus 13 one side is 480 logical px.
 use std::collections::VecDeque;
 
+use crate::gestures::SLOP;
+
 // The pause detector and the choice of where the home swipe leads are ported from AOSP
 // Launcher3 (MotionPauseDetector, AbsSwipeUpHandler), Copyright (C) The Android Open
 // Source Project, Apache License 2.0. Its dp are our sides times 480.
@@ -29,11 +31,30 @@ const FLING: f64 = 500.0 / 480.0;
 const FLICK: f64 = 0.9;
 /// ... and this far sideways, along the edge, is the neighbouring desktop (170 px).
 const SIDE_DX: f64 = 0.35;
-/// Back fires past this distance (56 px) and is called off again below the second (45 px).
-pub const BACK_ARM: f64 = 0.117;
-const BACK_DISARM: f64 = 0.094;
-/// A flick inwards fires earlier, from this distance (24 px).
-const BACK_FLICK_MIN: f64 = 0.05;
+
+// Back, all its numbers but the width of the strips (data/back.json, `stripWidth`).
+/// It fires past this distance from where the finger landed and is called off again below
+/// the second. Android's own first threshold is 16dp, 19 of our px.
+pub const BACK_ARM: f64 = 32.0 / 480.0;
+const BACK_DISARM: f64 = 22.0 / 480.0;
+/// A finger still moving inwards at this speed when it lifts fires from this distance on.
+const BACK_FLICK: f64 = 240.0 / 480.0;
+const BACK_FLICK_MIN: f64 = 14.0 / 480.0;
+/// Which way a finger on a side strip goes, by its way inwards against its way along the
+/// edge. The first 10 px (SLOP) are mostly the thumb rolling, so only a clear direction
+/// counts there; what lies between is decided further on.
+const BACK_STEEP: f64 = 3.0;
+const BACK_DECIDE: f64 = 24.0 / 480.0;
+/// ... Back up to 60 degrees from the horizontal: a thumb swipes in an arc.
+pub const BACK_CONE: f64 = 0.58;
+/// In the corners, where the diagonal is Recents: up to 30 degrees.
+const BACK_CORNER: f64 = 1.7;
+/// A finger that rests on a strip is the app's after this long, seconds. One that has
+/// already moved a little (BACK_CREEP_MIN) is given the longer time.
+pub const BACK_REST: f64 = 0.45;
+pub const BACK_CREEP: f64 = 1.0;
+pub const BACK_CREEP_MIN: f64 = 4.0 / 480.0;
+
 /// The speed is measured over this last stretch of time, seconds.
 const SPEED_WINDOW: f64 = 0.08;
 
@@ -171,6 +192,32 @@ impl Home {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Way {
+    Back,
+    App,
+    Unclear,
+}
+
+/// Where a finger that landed on a side strip is going: its way inwards, and along the edge.
+pub fn back_way(inward: f64, along: f64, corner: bool) -> Way {
+    let (along, moved) = (along.abs(), inward.hypot(along));
+    let (at_once, cone) = if corner { (BACK_CORNER, BACK_CORNER) } else { (1.0, BACK_CONE) };
+    if moved < SLOP {
+        Way::Unclear
+    } else if inward > at_once * along {
+        Way::Back
+    } else if inward <= 0.0 || along > BACK_STEEP * inward {
+        Way::App
+    } else if moved < BACK_DECIDE {
+        Way::Unclear
+    } else if inward >= cone * along {
+        Way::Back
+    } else {
+        Way::App
+    }
+}
+
 /// The gesture from a side edge.
 #[derive(Debug)]
 pub struct Back {
@@ -213,7 +260,7 @@ impl Back {
         if inward < -FLICK {
             return false;
         }
-        self.armed || (inward > FLICK && self.pulled() >= BACK_FLICK_MIN)
+        self.armed || (inward > BACK_FLICK && self.pulled() >= BACK_FLICK_MIN)
     }
 }
 
@@ -335,15 +382,35 @@ mod tests {
         let (b, t, ev) = back(&[(0.2, 0.5), (-0.18, 0.5)]);
         assert_eq!(ev, [true, false]);
         assert!(!b.end(t));
+        // short and unhurried is enough: 35 px in half a second
+        let (b, t, _) = back(&[(0.073, 0.5)]);
+        assert!(b.end(t));
     }
 
     #[test]
     fn a_flick_fires_back_early_and_a_slow_nudge_does_not() {
-        let (b, t, ev) = back(&[(0.08, 0.05)]);
+        let (b, t, ev) = back(&[(0.04, 0.05)]);
         assert!(ev.is_empty());
         assert!(b.end(t));
-        let (b, t, _) = back(&[(0.08, 0.5)]);
+        let (b, t, _) = back(&[(0.04, 0.5)]);
         assert!(!b.end(t));
+    }
+
+    #[test]
+    fn which_way_a_finger_on_the_strip_goes() {
+        let at = |deg: f64, px: f64, corner| {
+            let (a, d) = (deg.to_radians(), px / 480.0);
+            back_way(d * a.cos(), d * a.sin(), corner)
+        };
+        assert_eq!(at(0.0, 9.0, false), Way::Unclear);
+        assert_eq!(at(40.0, 11.0, false), Way::Back);
+        assert_eq!(at(-50.0, 11.0, false), Way::Unclear); // a thumb's arc is given time
+        assert_eq!(at(-50.0, 25.0, false), Way::Back);
+        assert_eq!(at(65.0, 25.0, false), Way::App);
+        assert_eq!(at(80.0, 11.0, false), Way::App); // a scroll goes on at once
+        assert_eq!(at(180.0, 11.0, false), Way::App);
+        assert_eq!(at(20.0, 11.0, true), Way::Back);
+        assert_eq!(at(45.0, 25.0, true), Way::App); // the corner's diagonal
     }
 
     #[test]

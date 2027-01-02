@@ -12,13 +12,18 @@ const DEFAULTS: &str = include_str!("../data/back.json");
 pub enum Answer {
     /// A key for the focused window, e.g. `Alt+Left`.
     Key(String),
-    /// Back means nothing here (terminals): the edges are the app's.
+    /// The app has nothing of its own to go back to (terminals): it is put away, as by the
+    /// swipe home.
+    Home,
+    /// Back means nothing here: the edges are the app's.
     Nothing,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Rule {
     pub answer: Answer,
+    /// The answer while the window is fullscreen (a video), if it is another.
+    pub fullscreen: Option<Answer>,
     /// Which edges start Back over this app.
     pub left: bool,
     pub right: bool,
@@ -46,23 +51,28 @@ fn matches(pattern: &str, app: &str) -> bool {
     rest.ends_with(last)
 }
 
+fn answer(v: &Value) -> Option<Answer> {
+    match v.as_str()? {
+        "" => None,
+        "nothing" => Some(Answer::Nothing),
+        "home" => Some(Answer::Home),
+        key => Some(Answer::Key(key.to_string())),
+    }
+}
+
 fn rule(v: &Value) -> Option<Rule> {
-    let answer = match &v["back"] {
-        Value::String(s) if s == "nothing" => Answer::Nothing,
-        Value::String(s) if !s.is_empty() => Answer::Key(s.clone()),
-        _ => return None,
-    };
+    let answer = self::answer(&v["back"])?;
     let kept: Vec<&str> = v["appKeepsEdges"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
     let on = |edge: &str| answer != Answer::Nothing && !kept.contains(&edge);
-    Some(Rule { left: on("left"), right: on("right"), answer })
+    Some(Rule { left: on("left"), right: on("right"), fullscreen: self::answer(&v["fullscreen"]), answer })
 }
 
 impl Rules {
     pub fn parse(own: Option<&str>) -> Self {
         let mut rules = Rules {
-            strip: 20.0,
+            strip: 28.0,
             entries: Vec::new(),
-            default: Rule { answer: Answer::Key("Escape".into()), left: true, right: true },
+            default: Rule { answer: Answer::Key("Escape".into()), fullscreen: None, left: true, right: true },
         };
         // the user's first: the first matching entry wins
         for (name, text) in [("back.json of the user", own), ("the built-in back.json", Some(DEFAULTS))] {
@@ -102,12 +112,14 @@ fn own_path() -> Option<PathBuf> {
     Some(base.join("nandoroid/back.json"))
 }
 
-/// Arguments for wtype: `Alt+Left` is `-M alt -k Left -m alt`.
+/// Arguments for wtype: `Alt+Left` is `-M alt -k Left -m alt`, after 30 ms. wtype brings a
+/// keyboard of its own, and an app that has to take notice of it first loses a key that comes
+/// at once: 9 of 52 under sway with no other keyboard there, none with the wait.
 pub fn wtype_args(key: &str) -> Vec<String> {
     let mut parts: Vec<&str> = key.split('+').collect();
     let main = parts.pop().unwrap_or("Escape");
     let mods: Vec<String> = parts.iter().map(|m| m.to_lowercase()).collect();
-    let mut args = Vec::new();
+    let mut args = vec!["-s".to_string(), "30".to_string()];
     for m in &mods {
         args.extend(["-M".to_string(), m.clone()]);
     }
@@ -129,14 +141,18 @@ mod tests {
     #[test]
     fn built_in_rules() {
         let r = Rules::parse(None);
-        assert_eq!(r.strip, 20.0);
+        assert_eq!(r.strip, 28.0);
         assert_eq!(key(&r, "firefox"), Answer::Key("Alt+Left".into()));
         assert_eq!(key(&r, "org.gnome.Nautilus"), Answer::Key("Alt+Left".into()));
         assert_eq!(key(&r, "org.telegram.desktop"), Answer::Key("Escape".into()));
         assert_eq!(key(&r, "waydroid.com.android.settings"), Answer::Key("XF86Back".into()));
         assert_eq!(key(&r, "something.else"), Answer::Key("Escape".into()));
+        // the window of Android's apps knows Back as Escape only
+        assert_eq!(key(&r, "eidolon-android-com.android.settings"), Answer::Key("Escape".into()));
         let foot = r.for_app("foot");
-        assert_eq!((&foot.answer, foot.left, foot.right), (&Answer::Nothing, false, false));
+        assert_eq!((&foot.answer, foot.left, foot.right), (&Answer::Home, true, true));
+        assert_eq!(r.for_app("mpv").fullscreen, Some(Answer::Key("Escape".into())));
+        assert_eq!(r.for_app("firefox").fullscreen, Some(Answer::Key("Escape".into())));
     }
 
     #[test]
@@ -146,9 +162,11 @@ mod tests {
         assert_eq!(r.strip, 28.0);
         let ff = r.for_app("Firefox");
         assert_eq!((&ff.answer, ff.left, ff.right), (&Answer::Key("Escape".into()), false, true));
-        assert_eq!(key(&r, "foot"), Answer::Nothing);
+        assert_eq!(key(&r, "foot"), Answer::Home);
+        let r = Rules::parse(Some(r#"{"apps": [{"app": "foot", "back": "nothing"}]}"#));
+        assert!(!r.for_app("foot").left && !r.for_app("foot").right);
         let r = Rules::parse(Some("{ not json"));
-        assert_eq!((r.strip, key(&r, "firefox")), (20.0, Answer::Key("Alt+Left".into())));
+        assert_eq!((r.strip, key(&r, "firefox")), (28.0, Answer::Key("Alt+Left".into())));
     }
 
     #[test]
@@ -156,7 +174,7 @@ mod tests {
         assert!(matches("waydroid.*", "waydroid.org.telegram"));
         assert!(matches("*term*", "org.wezfurlong.wezterm"));
         assert!(!matches("foot", "footclient"));
-        assert_eq!(wtype_args("Alt+Left"), ["-M", "alt", "-k", "Left", "-m", "alt"]);
-        assert_eq!(wtype_args("Escape"), ["-k", "Escape"]);
+        assert_eq!(wtype_args("Alt+Left"), ["-s", "30", "-M", "alt", "-k", "Left", "-m", "alt"]);
+        assert_eq!(wtype_args("Escape"), ["-s", "30", "-k", "Escape"]);
     }
 }

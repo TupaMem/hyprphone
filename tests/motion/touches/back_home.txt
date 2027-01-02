@@ -1,0 +1,16 @@
+# Back in an app with nothing to go back to (the calculator): the app gives way, returned to
+# the edge it comes back; the second time it goes home.
+#: desktop 1
+size 1440 3168
+sleep 100
+down 0 12 1700
+drag 0 320 1710 300
+sleep 150
+drag 0 30 1705 250
+up 0
+sleep 700
+down 0 12 1700
+drag 0 380 1700 250
+sleep 200
+up 0
+sleep 1000
