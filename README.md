@@ -138,10 +138,10 @@ From `net.hadess.SensorProxy` (on Eidolon the package `eidolon-sensors`, elsewhe
 
 ## Keyboard and rescue picker (no Quickshell needed)
 
-Both are small Rust programs in `touch/` that draw their own Wayland layer surfaces, so they keep
+`hyprphone-kbd` and `hyprphone-rescue` are small Rust programs in `touch/` that draw their own Wayland layer surfaces, so they keep
 working when the Quickshell shell crashes or hangs.
 
-- `hyprphone-kbd` — the on-screen keyboard. It is the Wayland input method (`zwp_input_method_v2`):
+- `hyprphone-kbd` — our own on-screen keyboard. It is the Wayland input method (`zwp_input_method_v2`):
   it slides up when a text field gets focus and hides when focus leaves, like Android's IME. Text
   goes in through the input method, Backspace/Enter (and typing into apps without text-input
   support) through a virtual keyboard. English and Russian letters, a symbols page, one-shot Shift
@@ -162,21 +162,33 @@ working when the Quickshell shell crashes or hangs.
   When another input method (fcitx5, ibus, wvkbd) holds the seat it opens only on request and
   takes over within 3 s of the other one quitting. `hyprphone-kbd-report` logs a minute of text
   field activity into `~/hyprphone-kbd-report.txt`.
-- Phosh's keyboards are the other choices: `hyprphone-keyboard use stevia` or
-  `hyprphone-keyboard use squeekboard`, and `hyprphone-keyboard use hyprphone-kbd` goes back;
-  `hyprphone-keyboard which` says which one is on. Only one input method can hold the seat, so
-  their services conflict and the choice (`~/.config/hyprphone/keyboard`) decides which one
-  Hyprland starts. Each runs as `hyprphone-osk@NAME.service` (`scripts/hyprphone-osk.sh`),
-  outside the shell, takes English and Russian from `org.gnome.desktop.input-sources` (set to
-  us + ru when empty; the globe key switches) and writes the same `hyprphone-kbd.visible` file,
-  so the drawer stays above it; the drawer leaves the keyboard's strip out of its input region
-  so key taps reach it.
-  - Stevia (`phosh-osk-stevia`): word completion (with `hunspell-en_us`, `hunspell-ru`),
-    long-press for ё, ъ and accents, a Terminal layout with Esc, Ctrl, Alt and arrows. Arch
-    Linux ARM's stevia 0.59.0 does not run on Hyprland (it needs phoc's `zphoc_device_state_v1`);
-    upstream main does, so until the next release build Eidolon's `packages/eidolon-stevia`.
-  - squeekboard (`sudo pacman -S squeekboard`): ready-made in Arch Linux ARM, no completion;
-    `config/squeekboard/keyboards/terminal/ru.yaml` adds the Russian terminal layout it lacks.
+- Stevia (`phosh-osk-stevia`, Phosh's keyboard) is what a new install takes where Eidolon's package
+  `eidolon-stevia` is there, as in Eidolon's Hyprland set: words above the keys (with
+  `hunspell-en_us`, `hunspell-ru`), long-press for ё, ъ and accents, a Terminal layout with Esc,
+  Ctrl, Alt and arrows. An install from before keeps its keyboard, also where none was chosen
+  (`hyprphone-kbd`). To take Stevia there: `sudo eidolon-build --install eidolon-stevia`,
+  `sudo pacman -S hunspell-en_us hunspell-ru`, `hyprphone-keyboard use stevia`.
+  - **Back to hyprphone-kbd:** the app "Switch keyboard" (in the drawer and in the rescue picker, so
+    also without the shell and without typing), or `hyprphone-keyboard use hyprphone-kbd`.
+  - **When Stevia does not run:** if it ends three times within two minutes, or is not up 15 s after
+    its start each time, `hyprphone-kbd` takes over by itself. The choice stays, and the next start of
+    Hyprland tries Stevia again. `hyprphone-keyboard which` says so, and
+    `journalctl --user -u hyprphone-osk@stevia` why. One that runs but does nothing useful is not
+    noticed: that is what the app is for.
+  - Words come in every ordinary text field, where upstream waits for the app to ask. They are
+    Hunspell's corrections of what is typed, not predictions. The menu behind the globe key turns
+    them off until the next start, `gsettings set mobi.phosh.osk completion-mode "[]"` for good.
+  - Stevia 0.59.0 and older quit on Hyprland (they need phoc's `zphoc_device_state_v1`), so they are
+    not taken; a later `stevia` from the repositories is.
+- squeekboard (`sudo pacman -S squeekboard`, `hyprphone-keyboard use squeekboard`) is the third one:
+  ready-made in Arch Linux ARM, no words; `config/squeekboard/keyboards/terminal/ru.yaml` adds the
+  Russian terminal layout it lacks. It gives way to `hyprphone-kbd` as Stevia does.
+- Only one input method can hold the seat, so their services conflict and the choice
+  (`~/.config/hyprphone/keyboard`) decides which one Hyprland starts. Stevia and squeekboard run as
+  `hyprphone-osk@NAME.service` (`scripts/hyprphone-osk.sh`), outside the shell, take English and
+  Russian from `org.gnome.desktop.input-sources` (set to us + ru when empty; the globe key switches)
+  and write the same `hyprphone-kbd.visible` file, so the drawer stays above them; the drawer leaves
+  the keyboard's strip out of its input region so key taps reach it.
 - `hyprphone-rescue` — an app picker for when the shell is gone: search with its own keyboard,
   the installed apps (`.desktop` files), Restart shell, Terminal, and Reboot / Power off. Open it by
   holding a finger in each bottom corner for about a second, with `SUPER + Escape`, or with the
@@ -269,7 +281,7 @@ working when the Quickshell shell crashes or hangs.
 - `config/shell/services/OnScreenKeyboard.qml`, `services/GlobalFocusGrab.qml` — the shell side of hyprphone-kbd: whether it is up and how tall, and keeping panels open when the keyboard is tapped (a tap on another program's window ends Hyprland focus grabs).
 - `config/nandoroid/config.json` — phone preset: compact status bar (status icons / clock / battery), desktop clock/widgets/cava off, onboarding skipped.
 - `config/hypr/` — Lua config: auto-scaled monitor, new apps on their own desktops, shell autostart, hardware key binds, layer rules.
-- `scripts/hyprphone-keyboard.sh` — show/hide/toggle hyprphone-kbd (starts it if needed); wvkbd only as a fallback when hyprphone-kbd is not installed. Installed to `~/.local/bin/hyprphone-keyboard`.
+- `scripts/hyprphone-keyboard.sh` — show, hide, toggle and choose the keyboard (starts it if needed), and the fallback to hyprphone-kbd. Installed to `~/.local/bin/hyprphone-keyboard`.
 - `touch/src/bin/hyprphone_screen.rs`, `touch/src/screen.rs`, `config/systemd/hyprphone-screen.service` — screen off and on.
 - `config/systemd/hyprphone-kbd.service` — keyboard user service, installed to `~/.config/systemd/user/`.
 - `install.sh` — non-interactive Arch ARM installer: package installs via `pacman` with AUR helper fallback, every package failure is non-fatal and reported; timestamped backups under `~/.local/state/hyprphone/backups/`; preserves `~/.config/nandoroid/config.json` and `user_persistence.lua`; injects into an existing `hyprland.lua` via a marked block.

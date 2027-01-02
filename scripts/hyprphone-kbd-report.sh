@@ -1,7 +1,7 @@
 #!/bin/sh
 # hyprphone: collect what the on-screen keyboard sees, to find out why it does not open.
 # Usage: hyprphone-kbd-report [SECONDS]   (default 60)
-# Restarts the keyboard with its debug log on, waits while you tap text fields in the
+# Restarts hyprphone-kbd with its debug log on (in place of Stevia or squeekboard meanwhile), waits while you tap text fields in the
 # apps where it fails, then writes everything to ~/hyprphone-kbd-report.txt.
 set -u
 SECS="${1:-60}"
@@ -14,7 +14,11 @@ echo "The keyboard logs every text field it hears about for ${SECS}s."
 echo "Now tap text fields in the apps where it does not open (and one where it does)."
 sleep "$SECS"
 systemctl --user unset-environment HYPRPHONE_KBD_DEBUG
-systemctl --user restart hyprphone-kbd.service
+if [ "$("$HOME/.local/bin/hyprphone-keyboard" which 2>/dev/null)" = hyprphone-kbd ]; then
+    systemctl --user restart hyprphone-kbd.service
+else
+    "$HOME/.local/bin/hyprphone-keyboard" start
+fi
 
 {
     echo "== hyprphone keyboard report $(date)"

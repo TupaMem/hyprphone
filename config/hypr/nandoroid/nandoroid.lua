@@ -37,7 +37,8 @@ hl.on("hyprland.start", function()
         .. "env " .. touch_env .. " sh -c \"while pgrep -x Hyprland >/dev/null; do ~/.local/bin/touch-shell; sleep 0.5; done\"")
     -- on-screen keyboard: opens when a text field gets focus, closes when focus leaves.
     -- A program of its own (not part of Quickshell), run as a user service that restarts it:
-    -- hyprphone-kbd, or squeekboard after `hyprphone-keyboard use squeekboard`.
+    -- Stevia, squeekboard or hyprphone-kbd, whichever `hyprphone-keyboard use` chose;
+    -- hyprphone-kbd also when the chosen one does not run.
     hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR HYPRLAND_INSTANCE_SIGNATURE; "
         .. keyboard .. " start")
     -- screen off/on with the power key; also its own program, so a dark screen always comes back

@@ -277,6 +277,8 @@ HOME="$TMP" "$REPO/install.sh" --yes --no-packages --no-build --no-autologin --s
 [ -x "$TMP/.local/bin/hyprphone-osk" ]
 [ -f "$TMP/.local/share/squeekboard/keyboards/terminal/ru.yaml" ]
 [ "$(HOME="$TMP" "$TMP/.local/bin/hyprphone-keyboard" which)" = hyprphone-kbd ]
+[ "$(cat "$TMP/.config/hyprphone/keyboard")" = hyprphone-kbd ]   # no Stevia here
+grep -qxF "Exec=$TMP/.local/bin/hyprphone-keyboard swap" "$TMP/.local/share/applications/hyprphone-keyboard.desktop"
 grep -qxF -- --enable-wayland-ime "$TMP/.config/electron-flags.conf"
 [ -x "$TMP/.local/bin/hyprphone-update" ]
 jq -e '.install_dir != "" and .channel == "canary"' "$TMP/.config/nandoroid/install_state.json" >/dev/null
@@ -291,7 +293,94 @@ HOME="$TMP" "$REPO/install.sh" --uninstall --no-autologin >/dev/null
 [ ! -e "$TMP/.config/hypr/nandoroid" ]
 ! grep -q 'hyprphone' "$TMP/.bash_profile"
 [ -z "$(find "$TMP/.config/systemd" "$TMP/.config/pipewire" -name '*hyprphone*' 2>/dev/null)" ]
+[ ! -e "$TMP/.local/share/applications/hyprphone-keyboard.desktop" ]
 echo "ok:   fake-HOME uninstall"
+
+# Which keyboard an install takes, and what happens when Stevia does not run. Stand-ins for
+# systemd, D-Bus, pacman and Stevia itself: HYPRLAND is there while its file is, and Stevia
+# ends at once while $K/broken is there.
+K="$TMP/kbd"; KH="$TMP/kbdhome"; KR="$K/run"; mkdir -p "$K/bin" "$KH" "$KR"
+kfake() { cat > "$K/bin/$1"; chmod 755 "$K/bin/$1"; }
+kfake systemctl <<'SH'
+#!/bin/sh
+echo "$*" >> "$K/systemctl"
+SH
+kfake pgrep <<'SH'
+#!/bin/sh
+[ "$2" = Hyprland ] && [ -e "$K/hyprland" ]
+SH
+kfake busctl <<'SH'
+#!/bin/sh
+case "$*" in *status*) [ -e "$K/up" ] ;; *get-property*) echo "b false" ;; esac
+SH
+kfake pacman <<'SH'
+#!/bin/sh
+cat "$K/stevia-version" 2>/dev/null
+SH
+kfake vercmp <<'SH'
+#!/bin/sh
+[ "$1" = "$2" ] && echo 0 && exit
+[ "$(printf '%s\n' "$1" "$2" | sort -V | head -n 1)" = "$1" ] && echo -1 || echo 1
+SH
+kfake phosh-osk-stevia <<'SH'
+#!/bin/sh
+echo "$POS_DEBUG" > "$K/pos-debug"
+[ ! -e "$K/broken" ] || exit 1
+touch "$K/up"; trap 'rm -f "$K/up"; exit 0' TERM
+while :; do sleep 0.1; done
+SH
+kfake gsettings <<'SH'
+#!/bin/sh
+case "$1 $3" in "get completion-mode") cat "$K/mode" 2>/dev/null || echo "['hint']" ;; "set completion-mode") echo "$4" > "$K/mode" ;; esac
+SH
+kfake dconf <<'SH'
+#!/bin/sh
+cat "$K/mode" 2>/dev/null
+SH
+for p in gdbus hyprctl notify-send pkill setsid; do printf '#!/bin/sh\nexit 0\n' | kfake $p; done
+KENV=(env HOME="$KH" XDG_CONFIG_HOME="$KH/.config" XDG_RUNTIME_DIR="$KR" K="$K" PATH="$K/bin:$PATH")
+krun() { "${KENV[@]}" "$@"; }
+kbd() { krun "$KH/.local/bin/hyprphone-keyboard" "$@"; }
+kinstall() { krun "$REPO/install.sh" --yes --no-packages --no-build --no-autologin --scale 3 $FORCE >/dev/null 2>&1; }
+choice="$KH/.config/hyprphone/keyboard"; state="$KH/.local/state/hyprphone/install-state"
+# a new install takes Stevia, not one that needs phoc
+echo "stevia 0.59.0-1" > "$K/stevia-version"; kinstall; [ "$(cat "$choice")" = hyprphone-kbd ]
+if kbd use stevia 2>/dev/null; then echo "FAIL: a Stevia that needs phoc was taken"; fail=1; fi
+rm -f "$choice" "$state"; echo "stevia 0.60.0-1" > "$K/stevia-version"; kinstall; [ "$(cat "$choice")" = stevia ]
+rm -f "$choice" "$state"; echo "eidolon-stevia 0.59.0.r35.g2160702-1" > "$K/stevia-version"; kinstall; [ "$(cat "$choice")" = stevia ]
+# one from before keeps what it has: a choice, and also none
+echo squeekboard > "$choice"; kinstall; [ "$(cat "$choice")" = squeekboard ]
+rm -f "$choice"; kinstall; [ ! -e "$choice" ]; [ "$(kbd which)" = hyprphone-kbd ]
+printf '#!/bin/sh\nexit 0\n' > "$KH/.local/bin/hyprphone-kbd"; chmod 755 "$KH/.local/bin/hyprphone-kbd"
+kbd use stevia >/dev/null; [ "$(kbd which)" = stevia ]
+# three ends in a row: hyprphone-kbd until Hyprland starts again or someone chooses anew
+touch "$K/broken" "$K/hyprland"; : > "$K/systemctl"
+for _ in 1 2; do krun "$KH/.local/bin/hyprphone-osk" stevia 2>/dev/null || true; done
+[ "$(kbd which)" = stevia ]
+krun "$KH/.local/bin/hyprphone-osk" stevia 2>/dev/null || true
+[ "$(kbd which 2>/dev/null)" = hyprphone-kbd ]; [ "$(cat "$choice")" = stevia ]
+grep -q -- '--user start --no-block hyprphone-kbd.service' "$K/systemctl"
+kbd start; [ "$(kbd which)" = stevia ]
+# ends with Hyprland gone do not count
+rm -f "$K/hyprland"
+for _ in 1 2 3; do krun "$KH/.local/bin/hyprphone-osk" stevia 2>/dev/null || true; done
+[ "$(kbd which)" = stevia ]
+# it runs: words in every text field unless the user set it otherwise; a stop is no failure
+rm -f "$K/broken"; touch "$K/hyprland"
+osk_stop() { "${KENV[@]}" "$KH/.local/bin/hyprphone-osk" stevia & p=$!; i=0; while [ $i -lt 50 ] && [ ! -e "$K/up" ]; do sleep 0.1; i=$((i + 1)); done; sleep 0.5; kill $p; wait $p; }
+osk_stop; [ "$(cat "$K/pos-debug")" = force-completion ]; [ "$(cat "$K/mode")" = "['manual']" ]
+[ ! -e "$KR/hyprphone-osk.stevia.ends" ]
+echo "@as []" > "$K/mode"; osk_stop; [ -z "$(cat "$K/pos-debug")" ]; [ "$(cat "$K/mode")" = "@as []" ]
+# a start that hangs, without its D-Bus name, is a failure too
+cp "$K/bin/phosh-osk-stevia" "$K/stevia.good"
+printf '#!/bin/sh\nexec sleep 30\n' | kfake phosh-osk-stevia
+HYPRPHONE_OSK_WAIT=3 krun "$KH/.local/bin/hyprphone-osk" stevia 2>/dev/null || true
+[ "$(wc -l < "$KR/hyprphone-osk.stevia.ends")" = 1 ]
+# the app "Switch keyboard": there and back
+kbd swap 2>/dev/null >&2; [ "$(cat "$choice")" = hyprphone-kbd ]
+kbd swap 2>/dev/null >&2; [ "$(cat "$choice")" = stevia ]
+rm -f "$K/bin/phosh-osk-stevia"; [ "$(kbd which)" = hyprphone-kbd ]
+echo "ok:   Stevia in new installs, hyprphone-kbd where it does not run"
 
 # Eidolon's way: an unpacked archive, and here also a repository that cannot be reached.
 # hyprphone-update has to be there all the same and fetch the checkout when run later.

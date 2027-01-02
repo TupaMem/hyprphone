@@ -1,6 +1,7 @@
 # hyprphone on-screen keyboard (touch/src/bin/hyprphone_kbd.rs).
 # Started by ~/.config/hypr/nandoroid/nandoroid.lua when Hyprland starts. Restarts on
 # its own if it crashes, so the keyboard survives both its own crash and the shell's.
+# Also takes over from a Stevia or squeekboard that does not run (hyprphone-osk).
 [Unit]
 Description=hyprphone on-screen keyboard
 After=graphical-session-pre.target

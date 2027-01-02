@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Switch keyboard
+Name[ru]=Сменить клавиатуру
+Comment=hyprphone-kbd instead of Stevia or squeekboard, and back
+Comment[ru]=hyprphone-kbd вместо Stevia или squeekboard и обратно
+Exec=@HOME@/.local/bin/hyprphone-keyboard swap
+Icon=input-keyboard
+Terminal=false
+Categories=Settings;

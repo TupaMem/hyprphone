@@ -31,8 +31,9 @@ Usage: ./install.sh [options]
   -y, --yes            Do not ask for confirmation
   -n, --dry-run        Show what would change; touch nothing
       --scale N        Hyprland monitor scale (default: auto from panel mode)
-      --keyboard PKG   Extra on-screen keyboard package used only if hyprphone-kbd is
-                       missing, or "none" (default: none; hyprphone-kbd is built in)
+      --keyboard PKG   Install one more on-screen keyboard package (default: none).
+                       A new install takes Stevia where eidolon-stevia is installed, else
+                       hyprphone-kbd, which is built in; hyprphone-keyboard use NAME changes it
       --minimal        Core shell + compositor only (default)
       --full           Also install utilities, extra fonts and Google Sans Flex
       --no-packages    Skip package installation (the Rust parts are still built if cargo exists)
@@ -295,6 +296,7 @@ do_uninstall() {
         "$HOME/.local/bin/hyprphone-osk" \
         "$HOME/.config/systemd/user/hyprphone-osk@.service" \
         "$HOME/.local/share/squeekboard/keyboards/terminal/ru.yaml" \
+        "$HOME/.local/share/applications/hyprphone-keyboard.desktop" \
         "$HOME/.config/hyprphone/keyboard" \
         "$HOME/.local/bin/hyprphone-keyboard" \
         "$HOME/.local/bin/touch-shell" \
@@ -428,7 +430,7 @@ else
         warn "could not enable upower.service; the battery icon may stay empty"
     fi
 
-    # the keyboard is hyprphone-kbd (built below); another one only on request
+    # hyprphone-kbd is built below; another keyboard's package only on request
     if [ "$KEYBOARD_SET" = "1" ] && [ "$KEYBOARD_PKG" != "none" ] && [ -n "$KEYBOARD_PKG" ]; then
         install_one_pkg "$KEYBOARD_PKG" || true
     fi
@@ -477,7 +479,22 @@ ok "hyprphone-keyboard -> ~/.local/bin/hyprphone-keyboard"
 run install -Dm755 "$REPO_DIR/scripts/hyprphone-osk.sh" "$HOME/.local/bin/hyprphone-osk"
 run install -Dm644 "$REPO_DIR/config/systemd/hyprphone-osk@.service" "$HOME/.config/systemd/user/hyprphone-osk@.service"
 run install -Dm644 "$REPO_DIR/config/squeekboard/keyboards/terminal/ru.yaml" "$HOME/.local/share/squeekboard/keyboards/terminal/ru.yaml"
-ok "squeekboard/Stevia runner, service and Russian terminal layout (keyboard in use: $(cat "$HOME/.config/hyprphone/keyboard" 2>/dev/null || echo hyprphone-kbd))"
+ok "squeekboard/Stevia runner, service and Russian terminal layout"
+# The way to the other keyboard without typing: an app, in the drawer and in the rescue picker
+if [ "$DRY_RUN" = "1" ]; then
+    echo "${C_DIM}  [dry-run] write ~/.local/share/applications/hyprphone-keyboard.desktop${C_RST}"
+else
+    mkdir -p "$HOME/.local/share/applications"
+    sed "s|@HOME@|$HOME|" "$REPO_DIR/config/applications/hyprphone-keyboard.desktop" > "$HOME/.local/share/applications/hyprphone-keyboard.desktop"
+fi
+# Stevia is for new installs only: one from before, where nothing was chosen, keeps
+# hyprphone-kbd. The state file is written at the end of every install.
+KBD_CHOICE="$HOME/.config/hyprphone/keyboard"
+if [ ! -e "$STATE_FILE" ] && [ ! -e "$KBD_CHOICE" ] && [ "$SHELL_ONLY" != "1" ] && [ "$DRY_RUN" != "1" ]; then
+    mkdir -p "$(dirname "$KBD_CHOICE")"
+    sh "$REPO_DIR/scripts/hyprphone-keyboard.sh" default > "$KBD_CHOICE"
+fi
+ok "on-screen keyboard: $(cat "$KBD_CHOICE" 2>/dev/null || echo hyprphone-kbd) (hyprphone-keyboard use NAME changes it)"
 run install -Dm755 "$REPO_DIR/scripts/hyprphone-power.sh" "$HOME/.local/bin/hyprphone-power"
 ok "hyprphone-power -> ~/.local/bin/hyprphone-power (power menu)"
 run install -Dm755 "$REPO_DIR/scripts/hyprphone-kbd-report.sh" "$HOME/.local/bin/hyprphone-kbd-report"
