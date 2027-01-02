@@ -1,0 +1,14 @@
+# Back where the app has no more use for it (the text editor): the first press changes nothing
+# on the screen, so the next one leads home. Film it with SLOW=1.
+#: desktop 3
+size 1440 3168
+sleep 100
+down 0 12 1700
+drag 0 250 1710 200
+up 0
+sleep 1500
+down 0 12 1700
+drag 0 380 1710 300
+sleep 200
+up 0
+sleep 1000

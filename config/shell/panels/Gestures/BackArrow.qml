@@ -8,6 +8,7 @@ import "../../widgets"
 /**
  * Hyprphone: the arrow at the screen's edge during a Back swipe. It follows the finger's
  * height, stretches with the pull and fills with the accent colour once lifting goes back.
+ * Its picture says where that leads: the keyboard away, back, or home.
  */
 PanelWindow {
     id: root
@@ -65,7 +66,7 @@ PanelWindow {
 
         MaterialSymbol {
             anchors.centerIn: parent
-            text: "arrow_back"
+            text: ({ keyboard: "keyboard_hide", home: "home" })[BackNavigation.target] ?? "arrow_back"
             iconSize: 24 * root.unit
             color: BackNavigation.armed ? Appearance.m3colors.m3onPrimary : Appearance.m3colors.m3onSurface
         }

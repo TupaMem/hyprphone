@@ -19,7 +19,10 @@ Item {
             id: picture
             anchors.fill: parent
             asynchronous: true
-            source: root.wanted && root.windowData ? `file:///tmp/pictures/${root.windowData.address}.png` : ""
+            // the shell starts before the pictures are taken
+            property int tries: 0
+            source: root.wanted && root.windowData && tries >= 0 ? `file:///tmp/pictures/${root.windowData.address}.png?${tries}` : ""
+            Timer { interval: 1000; repeat: true; running: picture.status === Image.Error; onTriggered: picture.tries++ }
         }
     }
 }

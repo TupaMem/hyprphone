@@ -33,7 +33,7 @@ The installer also builds `plugin/hpnav`, a Hyprland plugin that lets the app wi
 | Swipe down on the open drawer, list at its top | Closes it |
 | Long press on an app in the dock, the drawer or its search | What can be done with it: its own shortcuts, a new window, pin, move, close, app info |
 | Swipe up from the bottom edge over an open panel | Closes the panel |
-| Swipe in from the left or right edge | Back; the arrow fills when lifting will go back, returning to the edge calls it off, a flick fires early |
+| Swipe in from the left or right edge | [Back](#back); the arrow fills when lifting will go back, returning to the edge calls it off, a flick fires early |
 | Swipe down from the status bar | Notifications from the left half, Quick Settings from the right (or "Two swipes", see below); the sheet follows the finger |
 | Swipe from a bottom corner, diagonally inward | Recents |
 | Hold both bottom corners for a second | Rescue app picker (works without the shell) |
@@ -47,16 +47,51 @@ Dialogs and further windows of the same app stay with it. `"phone": { "newApps":
 `~/.config/nandoroid/config.json` puts new apps next to the open windows instead
 (`config/hypr/nandoroid/desktops.lua`).
 
-**Back** hides the keyboard, else closes the shell's front panel, else presses the app's own Back:
-Escape, unless `touch/data/back.json` says otherwise (Alt+Left in Firefox and Files, XF86Back for
-Android windows, nothing in terminals). Your own rules go in front of these in
-`~/.config/nandoroid/back.json`, read when touch-shell starts:
+### Back
+
+One swipe, from either side edge, wherever you are. It takes the nearest of these:
+
+| What is open | What Back does | The arrow shows |
+|---|---|---|
+| The on-screen keyboard (any of the three) | Hides it | a keyboard |
+| A panel, dialog or menu of the shell, Recents | Closes it, the front one first | an arrow |
+| An Android app | Android's own Back; on the app's first screen Android closes its window | an arrow |
+| An app with pages (Firefox, Chromium, Files...) | Its own Back, Alt+Left | an arrow |
+| A dialog of an app, a fullscreen video | Escape: closes it, leaves fullscreen | an arrow |
+| Any other app | Escape | an arrow |
+| An app that did nothing about the last Back | Puts it away, as the swipe home does; it stays in Recents as it was | a house |
+| A terminal, a calculator, a video player | The same at once: they have nothing to go back to | a house |
+| The home screen, the lock screen | Nothing; the edges are not taken | |
+
+With two apps on the screen it goes to the one used last. Where the arrow is a house the app gives way
+under the finger, so you see beforehand that it is about to leave. Returning to the edge calls any Back off.
+
+**The app's end.** Linux apps do not say whether they have somewhere to go back to, and a key they have no
+use for is lost without a sign. So touch-shell looks at the middle of the screen as the swipe begins and
+0.6 s after the key, and twice more for a slow app (`touch/src/echo.rs`; the pictures are compared and dropped). If nothing changed, the
+next Back within 5 s leads home. Touching the app, or swiping again sooner, starts anew, so several quick
+Backs in a row only ever go back. An app that moves all the time (an animation) is never found at its end.
+
+**What counts as the swipe.** The finger lands within 28 px of the edge (Android's 24dp), goes inwards
+at up to 60 degrees to the horizontal, and lifts after 32 px, or after 14 px if it is still moving. The direction is
+read over the first 24 px, so a thumb's arc may begin steeply, while a scroll along the edge goes to the
+app after 10 px as before. A finger may rest at the edge for 0.45 s first. Over the keyboard the strip is
+20 px and the rest 0.3 s, for the keys there. A hand resting on the other side of the phone does not stop
+it. The numbers are together at the top of `touch/src/nav.rs`, and the strip's width is `stripWidth` below.
+
+`journalctl --user -u hyprphone-touch` has a line for each Back with where it went, and for each swipe
+near an edge that was not one, with the reason. `cargo test --test back` in `touch/` plays the swipes that have to
+work and those that must not; `-- --ignored --nocapture` adds how many of 20000 random ones do.
+
+Your own rules go in front of `touch/data/back.json` in `~/.config/nandoroid/back.json`, read when
+touch-shell starts:
 
 ```json
-{ "stripWidth": 20, "apps": [ { "app": "org.gimp.*", "back": "Escape", "appKeepsEdges": ["left"] } ] }
+{ "stripWidth": 28, "apps": [ { "app": "org.gimp.*", "back": "Escape", "appKeepsEdges": ["left"] } ] }
 ```
 
-`back` is a key for wtype (`Alt+Left`) or `nothing`; `appKeepsEdges` leaves an edge to the app.
+`back` is a key for wtype (`Alt+Left`), `home`, or `nothing`; `fullscreen` is another answer for the fullscreen
+window; `appKeepsEdges` leaves an edge to the app, for a game or a drawing app.
 
 ### How touch works
 
@@ -313,6 +348,7 @@ Hyprland itself needs a GPU render node, so the preview uses sway; Hyprland wind
 - If `~/.config/hypr/hyprland.conf` exists instead of `hyprland.lua`, the installer deploys the module but does not activate it (Lua-only) and warns.
 - The keyboard and rescue picker were checked in the headless sway preview (typing en/ru into the app drawer, Backspace, shell restart from the rescue picker), not yet on the phone. Apps that use neither text-input-v3 nor focus changes need `SUPER + K` or `hyprphone-keyboard show`.
 - Screen off/on (`hyprphone-screen`) was checked with a stand-in backlight and Hyprland socket, not yet on the phone: the real power key, taking the touchscreen and the panel itself are open.
+- Back was played through touch-shell and the shell in the cloud render (sway), with made-up thumbs: the numbers, the second look in Hyprland (wlr-screencopy) and Android's windows have not been tried on the phone. A dialog inside an app's own window is not seen from outside: in Firefox an open menu gets Alt+Left.
 - The rescue picker shows a letter instead of each app's icon.
 
 ## License
