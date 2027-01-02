@@ -15,6 +15,8 @@ pub enum Answer {
     /// The app has nothing of its own to go back to (terminals): it is put away, as by the
     /// swipe home.
     Home,
+    /// A terminal: what Back does depends on the program in it (`programs`).
+    Program,
     /// Back means nothing here: the edges are the app's.
     Nothing,
 }
@@ -33,6 +35,8 @@ pub struct Rules {
     /// Width of the edge strips in logical px.
     pub strip: f64,
     entries: Vec<(String, Rule)>,
+    /// Programs in a terminal, and the key that is their Back.
+    programs: Vec<(String, Answer)>,
     default: Rule,
 }
 
@@ -56,6 +60,7 @@ fn answer(v: &Value) -> Option<Answer> {
         "" => None,
         "nothing" => Some(Answer::Nothing),
         "home" => Some(Answer::Home),
+        "program" => Some(Answer::Program),
         key => Some(Answer::Key(key.to_string())),
     }
 }
@@ -72,6 +77,7 @@ impl Rules {
         let mut rules = Rules {
             strip: 28.0,
             entries: Vec::new(),
+            programs: Vec::new(),
             default: Rule { answer: Answer::Key("Escape".into()), fullscreen: None, left: true, right: true },
         };
         // the user's first: the first matching entry wins
@@ -93,6 +99,12 @@ impl Rules {
                     _ => eprintln!("touch-shell: {name}: skipped {e}"),
                 }
             }
+            for e in v["programs"].as_array().into_iter().flatten() {
+                match (e["program"].as_str(), self::answer(&e["back"])) {
+                    (Some(program), Some(a @ (Answer::Key(_) | Answer::Home))) => rules.programs.push((program.to_string(), a)),
+                    _ => eprintln!("touch-shell: {name}: skipped {e}"),
+                }
+            }
         }
         rules
     }
@@ -104,6 +116,19 @@ impl Rules {
 
     pub fn for_app(&self, app: &str) -> &Rule {
         self.entries.iter().find(|(p, _)| matches(p, app)).map_or(&self.default, |(_, r)| r)
+    }
+
+    /// What Back does for the programs in front on a terminal's ptys (running.rs). Home, which
+    /// costs nothing, for a shell, for any program not in the list, and when several ptys do
+    /// not agree.
+    pub fn for_programs(&self, ptys: &[Vec<String>]) -> Answer {
+        let of = |names: &Vec<String>| {
+            let rule = self.programs.iter().find(|(p, _)| names.iter().any(|n| matches(p, n)));
+            rule.map_or(Answer::Home, |(_, a)| a.clone())
+        };
+        let mut answers = ptys.iter().map(of);
+        let first = answers.next().unwrap_or(Answer::Home);
+        if answers.all(|a| a == first) { first } else { Answer::Home }
     }
 }
 
@@ -150,7 +175,7 @@ mod tests {
         // the window of Android's apps knows Back as Escape only
         assert_eq!(key(&r, "eidolon-android-com.android.settings"), Answer::Key("Escape".into()));
         let foot = r.for_app("foot");
-        assert_eq!((&foot.answer, foot.left, foot.right), (&Answer::Home, true, true));
+        assert_eq!((&foot.answer, foot.left, foot.right), (&Answer::Program, true, true));
         assert_eq!(r.for_app("mpv").fullscreen, Some(Answer::Key("Escape".into())));
         assert_eq!(r.for_app("firefox").fullscreen, Some(Answer::Key("Escape".into())));
     }
@@ -162,11 +187,32 @@ mod tests {
         assert_eq!(r.strip, 28.0);
         let ff = r.for_app("Firefox");
         assert_eq!((&ff.answer, ff.left, ff.right), (&Answer::Key("Escape".into()), false, true));
-        assert_eq!(key(&r, "foot"), Answer::Home);
+        assert_eq!(key(&r, "foot"), Answer::Program);
         let r = Rules::parse(Some(r#"{"apps": [{"app": "foot", "back": "nothing"}]}"#));
         assert!(!r.for_app("foot").left && !r.for_app("foot").right);
         let r = Rules::parse(Some("{ not json"));
         assert_eq!((r.strip, key(&r, "firefox")), (28.0, Answer::Key("Alt+Left".into())));
+    }
+
+    #[test]
+    fn programs_in_a_terminal() {
+        let pty = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        let r = Rules::parse(None);
+        let key = |k: &str| Answer::Key(k.into());
+        assert_eq!(r.for_programs(&[pty(&["bash"])]), Answer::Home);
+        assert_eq!(r.for_programs(&[pty(&["vim"])]), key("Escape"));
+        assert_eq!(r.for_programs(&[pty(&["git", "less"])]), key("q"));
+        assert_eq!(r.for_programs(&[pty(&["pacman"])]), Answer::Home);
+        assert_eq!(r.for_programs(&[pty(&["ssh"])]), Answer::Home);
+        assert_eq!(r.for_programs(&[]), Answer::Home);
+        // two tabs: the one on the screen is not known
+        assert_eq!(r.for_programs(&[pty(&["bash"]), pty(&["less"])]), Answer::Home);
+        assert_eq!(r.for_programs(&[pty(&["man"]), pty(&["less"])]), key("q"));
+        // no rule ends a program by force
+        assert!(r.programs.iter().all(|(_, a)| !matches!(a, Answer::Key(k) if k.to_lowercase().contains("ctrl"))));
+        let r = Rules::parse(Some(r#"{"programs": [{"program": "less", "back": "home"}, {"program": "mc", "back": "F10"}]}"#));
+        assert_eq!(r.for_programs(&[pty(&["git", "less"])]), Answer::Home);
+        assert_eq!(r.for_programs(&[pty(&["mc"])]), key("F10"));
     }
 
     #[test]

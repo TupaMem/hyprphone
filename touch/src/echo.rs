@@ -3,7 +3,7 @@
 //! as the swipe begins and a moment after the key. If nothing in it changed, the app is at
 //! its end, and the next Back puts it away (engine.rs), as on Android.
 //!
-//! Done by a thread of its own, two small captures of the middle of the screen for each Back
+//! Done by a thread of its own, small captures of the screen for each Back
 //! (wlr-screencopy); the pictures never leave it. When anything is unclear (no capture, an
 //! app that is moving anyway, the finger back on the screen before the second look) the
 //! answer is that it may have done something, and the key is sent again.
@@ -28,8 +28,10 @@ use crate::shm::Buf;
 const LOOKS: [u64; 3] = [600, 1200, 2400];
 /// For this long the next Back leads home; later the key is tried again.
 const HOLDS: Duration = Duration::from_secs(5);
-/// The part of the screen looked at, in fractions: clear of the status bar and the arrow.
-const LOOK: (f64, f64, f64, f64) = (0.25, 0.06, 0.5, 0.94);
+/// What is left out, as fractions of the screen: the status bar, and the arrow's place at the
+/// edge of the swipe.
+const BAR: f64 = 0.06;
+const ARROW: f64 = 0.17;
 /// Every so many pixels each way.
 const STEP: usize = 4;
 /// Less of it changing than this is a blinking cursor or a focus frame, not an answer.
@@ -38,7 +40,8 @@ const CHANGED: f64 = 0.01;
 const PATIENCE: Duration = Duration::from_millis(500);
 
 enum Look {
-    Before(u64),
+    /// From the left edge or the right.
+    Before(u64, bool),
     After(u64, String, Instant),
 }
 
@@ -74,9 +77,9 @@ impl Echo {
     }
 
     /// A Back swipe for the app begins.
-    pub fn before(&self) {
+    pub fn before(&self, left: bool) {
         self.forget();
-        let _ = self.looks.send(Look::Before(self.round.load(Ordering::SeqCst)));
+        let _ = self.looks.send(Look::Before(self.round.load(Ordering::SeqCst), left));
     }
 
     /// Its key went to this window.
@@ -104,8 +107,8 @@ type Picture = Vec<[u8; 4]>;
 
 /// The thread: takes the pictures and tells of each Back whether the app is at its end, by
 /// its round and window. That is answered with whether anyone still wants to know.
-fn watch(heard: mpsc::Receiver<Look>, mut look: impl FnMut() -> Option<Picture>, tell: impl Fn(u64, &str, bool) -> bool) {
-    let mut before: Option<(u64, Picture)> = None;
+fn watch(heard: mpsc::Receiver<Look>, mut look: impl FnMut(bool) -> Option<Picture>, tell: impl Fn(u64, &str, bool) -> bool) {
+    let mut before: Option<(u64, bool, Picture)> = None;
     // the window, when its key went, and how many looks it has had since
     let mut due: Option<(String, Instant, usize)> = None;
     let at = |key: Instant, n: usize| key + Duration::from_millis(LOOKS[n]);
@@ -115,16 +118,16 @@ fn watch(heard: mpsc::Receiver<Look>, mut look: impl FnMut() -> Option<Picture>,
             None => heard.recv().map_err(|_| RecvTimeoutError::Disconnected),
         };
         match next {
-            Ok(Look::Before(round)) => {
+            Ok(Look::Before(round, left)) => {
                 due = None;
-                before = look().map(|p| (round, p));
+                before = look(left).map(|p| (round, left, p));
             }
             Ok(Look::After(round, address, key)) => {
                 due = before.as_ref().is_some_and(|b| b.0 == round).then_some((address, key, 0));
             }
             Err(RecvTimeoutError::Timeout) => {
-                let (Some((address, key, n)), Some((round, was))) = (due.take(), &before) else { continue };
-                let ends = look().is_some_and(|is| !changed(was, &is));
+                let (Some((address, key, n)), Some((round, left, was))) = (due.take(), &before) else { continue };
+                let ends = look(*left).is_some_and(|is| !changed(was, &is));
                 if tell(*round, &address, ends) && ends && n + 1 < LOOKS.len() {
                     due = Some((address, key, n + 1));
                 }
@@ -139,13 +142,13 @@ fn changed(was: &Picture, is: &Picture) -> bool {
     was.len() != is.len() || was.iter().zip(is).filter(differs).count() as f64 > CHANGED * was.len() as f64
 }
 
-/// The middle of the phone's own screen as it is now.
-fn look() -> Option<Picture> {
+/// The phone's own screen as it is now.
+fn look(left: bool) -> Option<Picture> {
     let monitors = hypr::json("j/monitors")?;
     let m = &monitors[0];
     let (w, h, scale) = (m["width"].as_f64()?, m["height"].as_f64()?, m["scale"].as_f64()?);
     let (w, h) = if m["transform"].as_i64()? % 2 == 1 { (h / scale, w / scale) } else { (w / scale, h / scale) };
-    let part = [LOOK.0 * w, LOOK.1 * h, LOOK.2 * w, LOOK.3 * h].map(|v| v as i32);
+    let part = [if left { ARROW * w } else { 0.0 }, BAR * h, (1.0 - ARROW) * w, (1.0 - BAR) * h].map(|v| v as i32);
     capture(part)
 }
 
@@ -234,7 +237,7 @@ mod tests {
         let mut pictures = pictures.into_iter();
         thread::scope(|s| {
             let said = &said;
-            s.spawn(move || watch(rx, move || pictures.next().flatten(), |round, address, ends| {
+            s.spawn(move || watch(rx, move |_| pictures.next().flatten(), |round, address, ends| {
                 assert_eq!((round, address), (1, "0x1"));
                 said.lock().unwrap().push(ends);
                 true
@@ -250,7 +253,7 @@ mod tests {
     }
 
     fn back(round: u64) -> Vec<Look> {
-        vec![Look::Before(round), Look::After(round, "0x1".into(), Instant::now() - Duration::from_secs(3))]
+        vec![Look::Before(round, true), Look::After(round, "0x1".into(), Instant::now() - Duration::from_secs(3))]
     }
 
     #[test]
@@ -268,7 +271,7 @@ mod tests {
         // the next swipe came before the second look
         let mut looks = back(1);
         looks[1] = Look::After(1, "0x1".into(), Instant::now());
-        looks.push(Look::Before(2));
+        looks.push(Look::Before(2, true));
         assert!(told(vec![page(0), page(0)], looks).is_empty());
     }
 

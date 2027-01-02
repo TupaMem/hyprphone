@@ -60,17 +60,32 @@ One swipe, from either side edge, wherever you are. It takes the nearest of thes
 | A dialog of an app, a fullscreen video | Escape: closes it, leaves fullscreen | an arrow |
 | Any other app | Escape | an arrow |
 | An app that did nothing about the last Back | Puts it away, as the swipe home does; it stays in Recents as it was | a house |
-| A terminal, a calculator, a video player | The same at once: they have nothing to go back to | a house |
+| A terminal | What the program in it takes for Back, see below; at the prompt it is put away | an arrow, or a house |
+| A calculator, a video player | Put away at once: they have nothing to go back to | a house |
 | The home screen, the lock screen | Nothing; the edges are not taken | |
 
 With two apps on the screen it goes to the one used last. Where the arrow is a house the app gives way
 under the finger, so you see beforehand that it is about to leave. Returning to the edge calls any Back off.
 
 **The app's end.** Linux apps do not say whether they have somewhere to go back to, and a key they have no
-use for is lost without a sign. So touch-shell looks at the middle of the screen as the swipe begins and
+use for is lost without a sign. So touch-shell looks at the screen as the swipe begins and
 0.6 s after the key, and twice more for a slow app (`touch/src/echo.rs`; the pictures are compared and dropped). If nothing changed, the
 next Back within 5 s leads home. Touching the app, or swiping again sooner, starts anew, so several quick
 Backs in a row only ever go back. An app that moves all the time (an animation) is never found at its end.
+
+**In a terminal** Back goes by the program in front there, which the kernel knows (`touch/src/running.rs`: the
+window's process, its pty, the pty's foreground group in `/proc`), also behind `sudo` and at the end of a pipe:
+
+| Program | Back |
+|---|---|
+| `less`, `more`, `man`, and what shows its output in them (`git log`, `journalctl`); `top`, `htop`, `btop` | `q`, leaves it |
+| `vi`, `vim`, `nvim`, `hx`, `fzf`, `nmtui` | Escape; if that changes nothing, the next Back puts the terminal away with the program in it |
+| `ranger`, `lf`, `nnn`, `yazi` | Left, the folder above |
+| The prompt, a command at work, anything else | The terminal is put away. The command goes on, and what you typed stays |
+
+Nothing that could end a command is ever sent, Ctrl+C least of all, and no key goes out if another program has
+come to the front during the swipe. With several tabs, or several `footclient` windows, it is not known which one you see: unless
+all of them call for the same key, the terminal is put away. The same holds for `tmux` and `ssh`, where the program is out of sight.
 
 **What counts as the swipe.** The finger lands within 28 px of the edge (Android's 24dp), goes inwards
 at up to 60 degrees to the horizontal, and lifts after 32 px, or after 14 px if it is still moving. The direction is
@@ -87,10 +102,14 @@ Your own rules go in front of `touch/data/back.json` in `~/.config/nandoroid/bac
 touch-shell starts:
 
 ```json
-{ "stripWidth": 28, "apps": [ { "app": "org.gimp.*", "back": "Escape", "appKeepsEdges": ["left"] } ] }
+{
+  "stripWidth": 28,
+  "apps": [ { "app": "org.gimp.*", "back": "Escape", "appKeepsEdges": ["left"] } ],
+  "programs": [ { "program": "mc", "back": "F10" }, { "program": "htop", "back": "home" } ]
+}
 ```
 
-`back` is a key for wtype (`Alt+Left`), `home`, or `nothing`; `fullscreen` is another answer for the fullscreen
+`back` is a key for wtype (`Alt+Left`), `home`, `nothing`, or for a terminal `program`: as `programs` say; `fullscreen` is another answer for the fullscreen
 window; `appKeepsEdges` leaves an edge to the app, for a game or a drawing app.
 
 ### How touch works

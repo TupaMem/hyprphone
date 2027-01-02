@@ -21,14 +21,33 @@
     { "app": "org.gnome.Calculator", "back": "home" },
     { "app": "org.kde.kcalc", "back": "home" },
 
-    { "app": "foot", "back": "home" },
-    { "app": "footclient", "back": "home" },
-    { "app": "kitty", "back": "home" },
-    { "app": "Alacritty", "back": "home" },
-    { "app": "com.mitchellh.ghostty", "back": "home" },
-    { "app": "org.gnome.Console", "back": "home" },
-    { "app": "org.gnome.Ptyxis", "back": "home" },
-    { "app": "org.kde.konsole", "back": "home" },
-    { "app": "org.wezfurlong.wezterm", "back": "home" }
+    { "app": "foot", "back": "program" },
+    { "app": "footclient", "back": "program" },
+    { "app": "kitty", "back": "program" },
+    { "app": "Alacritty", "back": "program" },
+    { "app": "com.mitchellh.ghostty", "back": "program" },
+    { "app": "org.gnome.Console", "back": "program" },
+    { "app": "org.gnome.Ptyxis", "back": "program" },
+    { "app": "org.kde.konsole", "back": "program" },
+    { "app": "org.wezfurlong.wezterm", "back": "program" }
+  ],
+  "programs": [
+    { "program": "less", "back": "q" },
+    { "program": "more", "back": "q" },
+    { "program": "man", "back": "q" },
+    { "program": "htop", "back": "q" },
+    { "program": "btop", "back": "q" },
+    { "program": "top", "back": "q" },
+    { "program": "vi", "back": "Escape" },
+    { "program": "vim", "back": "Escape" },
+    { "program": "nvim", "back": "Escape" },
+    { "program": "hx", "back": "Escape" },
+    { "program": "helix", "back": "Escape" },
+    { "program": "fzf", "back": "Escape" },
+    { "program": "nmtui*", "back": "Escape" },
+    { "program": "ranger", "back": "Left" },
+    { "program": "lf", "back": "Left" },
+    { "program": "nnn", "back": "Left" },
+    { "program": "yazi", "back": "Left" }
   ]
 }
