@@ -16,7 +16,8 @@ PanelWindow {
     property string edge: "left" // "left" | "right"
 
     readonly property real thickness: PhoneConfig.edgeWidth * Appearance.effectiveScale
-    readonly property real threshold: 56 * Appearance.effectiveScale
+    // as in touch/src/nav.rs (BACK_ARM, BACK_CONE)
+    readonly property real threshold: 32 * Appearance.effectiveScale
 
     screen: modelData
     color: "transparent"
@@ -56,7 +57,7 @@ PanelWindow {
             const dx = mouse.x - startX;
             const dy = mouse.y - startY;
             const inward = root.edge === "left" ? dx : -dx;
-            if (!TouchStream.doesBack && inward > root.threshold && Math.abs(dy) < inward)
+            if (!TouchStream.doesBack && inward > root.threshold && 0.58 * Math.abs(dy) < inward)
                 Quickshell.execDetached(["wtype", "-k", "Escape"]);
         }
     }

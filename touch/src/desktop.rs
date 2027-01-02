@@ -23,6 +23,11 @@ pub struct Desktop {
     /// used last on the active desktop, and then `unfocused` is its address.
     pub app: String,
     pub unfocused: Option<String>,
+    /// That window's address, and whether it is fullscreen.
+    pub address: String,
+    pub fullscreen: bool,
+    /// It floats over another window of the same app.
+    pub dialog: bool,
 }
 
 impl Desktop {
@@ -68,17 +73,23 @@ impl Desktop {
             .collect();
         occupied.sort_unstable();
         let text = |w: &serde_json::Value, key: &str| w[key].as_str().unwrap_or_default().to_string();
-        let mut app = hypr::json("j/activewindow").map(|w| text(&w, "class")).unwrap_or_default();
+        let mut window = hypr::json("j/activewindow").unwrap_or_default();
         let mut unfocused = None;
-        if app.is_empty() && occupied.contains(&active) {
+        let floats = window["floating"] == true;
+        let mut dialog = false;
+        if (text(&window, "class").is_empty() || floats) && occupied.contains(&active) {
             let clients = hypr::json("j/clients")?;
-            let here = clients.as_array()?.iter().filter(|w| w["workspace"]["id"].as_i64() == Some(active));
-            if let Some(w) = here.min_by_key(|w| w["focusHistoryID"].as_i64().unwrap_or(i64::MAX)) {
-                app = text(w, "class");
+            let here = || clients.as_array().into_iter().flatten().filter(|w| w["workspace"]["id"].as_i64() == Some(active));
+            if floats {
+                dialog = here().any(|w| w["floating"] == false && w["class"] == window["class"]);
+            } else if let Some(w) = here().min_by_key(|w| w["focusHistoryID"].as_i64().unwrap_or(i64::MAX)) {
+                window = w.clone();
                 unfocused = Some(text(w, "address"));
             }
         }
-        Some(Desktop { active, occupied, parked, app, unfocused })
+        // 2: fullscreen, 1 is only maximized
+        let fullscreen = window["fullscreen"].as_i64().is_some_and(|f| f >= 2);
+        Some(Desktop { active, occupied, parked, app: text(&window, "class"), unfocused, address: text(&window, "address"), fullscreen, dialog })
     }
 }
 
@@ -120,7 +131,7 @@ impl Watch {
         for line in BufReader::new(sock).lines() {
             let Ok(line) = line else { break };
             let name = line.split(">>").next().unwrap_or("");
-            let matters = ["workspace", "activewindow", "openwindow", "closewindow", "movewindow", "focusedmon", "createworkspace", "destroyworkspace"];
+            let matters = ["workspace", "activewindow", "openwindow", "closewindow", "movewindow", "focusedmon", "createworkspace", "destroyworkspace", "fullscreen", "changefloatingmode"];
             if matters.contains(&name) {
                 self.set(Desktop::read());
             }
@@ -139,7 +150,7 @@ mod tests {
     use super::*;
 
     fn desk(active: i64, occupied: &[i64]) -> Desktop {
-        Desktop { active, occupied: occupied.to_vec(), app: String::new(), unfocused: None, parked: false }
+        Desktop { active, occupied: occupied.to_vec(), ..Default::default() }
     }
 
     #[test]

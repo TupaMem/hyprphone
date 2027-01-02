@@ -1,19 +1,34 @@
 {
-  "stripWidth": 20,
+  "stripWidth": 28,
   "apps": [
     { "app": "waydroid*", "back": "XF86Back" },
-    { "app": "eidolon-android*", "back": "XF86Back" },
-    { "app": "firefox*", "back": "Alt+Left" },
-    { "app": "org.mozilla.firefox*", "back": "Alt+Left" },
+    { "app": "eidolon-android*", "back": "Escape" },
+
+    { "app": "firefox*", "back": "Alt+Left", "fullscreen": "Escape" },
+    { "app": "org.mozilla.*", "back": "Alt+Left", "fullscreen": "Escape" },
+    { "app": "librewolf*", "back": "Alt+Left", "fullscreen": "Escape" },
+    { "app": "zen", "back": "Alt+Left", "fullscreen": "Escape" },
+    { "app": "chromium*", "back": "Alt+Left", "fullscreen": "Escape" },
+    { "app": "google-chrome*", "back": "Alt+Left", "fullscreen": "Escape" },
+    { "app": "brave-browser*", "back": "Alt+Left", "fullscreen": "Escape" },
+    { "app": "org.gnome.Epiphany", "back": "Alt+Left", "fullscreen": "Escape" },
     { "app": "org.gnome.Nautilus", "back": "Alt+Left" },
-    { "app": "foot", "back": "nothing" },
-    { "app": "footclient", "back": "nothing" },
-    { "app": "kitty", "back": "nothing" },
-    { "app": "Alacritty", "back": "nothing" },
-    { "app": "com.mitchellh.ghostty", "back": "nothing" },
-    { "app": "org.gnome.Console", "back": "nothing" },
-    { "app": "org.gnome.Ptyxis", "back": "nothing" },
-    { "app": "org.kde.konsole", "back": "nothing" },
-    { "app": "org.wezfurlong.wezterm", "back": "nothing" }
+    { "app": "org.kde.dolphin", "back": "Alt+Left" },
+
+    { "app": "mpv", "back": "home", "fullscreen": "Escape" },
+    { "app": "vlc", "back": "home", "fullscreen": "Escape" },
+    { "app": "io.github.celluloid_player.Celluloid", "back": "home", "fullscreen": "Escape" },
+    { "app": "org.gnome.Calculator", "back": "home" },
+    { "app": "org.kde.kcalc", "back": "home" },
+
+    { "app": "foot", "back": "home" },
+    { "app": "footclient", "back": "home" },
+    { "app": "kitty", "back": "home" },
+    { "app": "Alacritty", "back": "home" },
+    { "app": "com.mitchellh.ghostty", "back": "home" },
+    { "app": "org.gnome.Console", "back": "home" },
+    { "app": "org.gnome.Ptyxis", "back": "home" },
+    { "app": "org.kde.konsole", "back": "home" },
+    { "app": "org.wezfurlong.wezterm", "back": "home" }
   ]
 }

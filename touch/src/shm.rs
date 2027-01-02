@@ -1,4 +1,4 @@
-//! wl_shm buffers for the keyboard and the rescue picker, with simple reuse:
+//! wl_shm buffers for the keyboard, the rescue picker and echo.rs, with simple reuse:
 //! a buffer the compositor still reads from is never drawn into.
 use std::os::fd::{AsFd, FromRawFd, OwnedFd};
 
@@ -21,6 +21,38 @@ impl Buf {
     pub fn data(&mut self) -> &mut [u8] {
         // SAFETY: map is a live MAP_SHARED mapping of len bytes owned by this Buf
         unsafe { std::slice::from_raw_parts_mut(self.map, self.len) }
+    }
+
+    /// `size`: width, height, bytes in a row.
+    pub fn new<D>(shm: &wl_shm::WlShm, qh: &QueueHandle<D>, size: (u32, u32, u32), format: wl_shm::Format, id: u32) -> Option<Buf>
+    where
+        D: Dispatch<wl_shm_pool::WlShmPool, ()> + Dispatch<wl_buffer::WlBuffer, u32> + 'static,
+    {
+        let (w, h, stride) = size;
+        let len = (stride * h) as usize;
+        // SAFETY: plain libc calls; the fd is checked and owned right away
+        let fd = unsafe {
+            let raw = libc::memfd_create(c"hyprphone-shm".as_ptr(), libc::MFD_CLOEXEC);
+            if raw < 0 {
+                return None;
+            }
+            OwnedFd::from_raw_fd(raw)
+        };
+        use std::os::fd::AsRawFd;
+        // SAFETY: fd is a fresh memfd
+        let map = unsafe {
+            if libc::ftruncate(fd.as_raw_fd(), len as libc::off_t) != 0 {
+                return None;
+            }
+            let p = libc::mmap(std::ptr::null_mut(), len, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_SHARED, fd.as_raw_fd(), 0);
+            if p == libc::MAP_FAILED {
+                return None;
+            }
+            p as *mut u8
+        };
+        let pool = shm.create_pool(fd.as_fd(), len as i32, qh, ());
+        let buffer = pool.create_buffer(0, w as i32, h as i32, stride as i32, format, qh, id);
+        Some(Buf { id, buffer, pool, _fd: fd, map, len, w, h, busy: false })
     }
 }
 
@@ -54,42 +86,10 @@ impl Shm {
         if self.bufs.len() >= 3 {
             return None; // all busy; draw again on release
         }
-        let buf = self.alloc(shm, qh, w, h)?;
+        self.next_id += 1;
+        let buf = Buf::new(shm, qh, (w, h, w * 4), wl_shm::Format::Argb8888, self.next_id)?;
         self.bufs.push(buf);
         self.bufs.last_mut()
-    }
-
-    fn alloc<D>(&mut self, shm: &wl_shm::WlShm, qh: &QueueHandle<D>, w: u32, h: u32) -> Option<Buf>
-    where
-        D: Dispatch<wl_shm_pool::WlShmPool, ()> + Dispatch<wl_buffer::WlBuffer, u32> + 'static,
-    {
-        let stride = w * 4;
-        let len = (stride * h) as usize;
-        // SAFETY: plain libc calls; the fd is checked and owned right away
-        let fd = unsafe {
-            let raw = libc::memfd_create(c"hyprphone-shm".as_ptr(), libc::MFD_CLOEXEC);
-            if raw < 0 {
-                return None;
-            }
-            OwnedFd::from_raw_fd(raw)
-        };
-        use std::os::fd::AsRawFd;
-        // SAFETY: fd is a fresh memfd
-        let map = unsafe {
-            if libc::ftruncate(fd.as_raw_fd(), len as libc::off_t) != 0 {
-                return None;
-            }
-            let p = libc::mmap(std::ptr::null_mut(), len, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_SHARED, fd.as_raw_fd(), 0);
-            if p == libc::MAP_FAILED {
-                return None;
-            }
-            p as *mut u8
-        };
-        let pool = shm.create_pool(fd.as_fd(), len as i32, qh, ());
-        self.next_id += 1;
-        let id = self.next_id;
-        let buffer = pool.create_buffer(0, w as i32, h as i32, stride as i32, wl_shm::Format::Argb8888, qh, id);
-        Some(Buf { id, buffer, pool, _fd: fd, map, len, w, h, busy: false })
     }
 
     pub fn release(&mut self, id: u32) {

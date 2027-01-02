@@ -51,6 +51,9 @@ in_root() { chroot "$R" runuser -u phone -- env LANG=C.UTF-8 XDG_RUNTIME_DIR=/ru
     QT_QPA_PLATFORM=wayland LIBGL_ALWAYS_SOFTWARE=1 QS_ICON_THEME=Adwaita PATH=/usr/local/bin:/usr/bin:/bin "$@"; }
 # slowed: a program whose clock runs SLOW times slower
 slowly="$(awk -v s="$SLOW" 'BEGIN { printf "env LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1 FAKETIME=+0x%.4f", 1 / s }')"
+# at the speed of life (SLOW=1) without it: under it touch-shell never takes its second look
+# after Back (touch/src/echo.rs)
+[ "$SLOW" != 1 ] || slowly="env"
 
 setup() {
     chroot "$R" env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
@@ -113,7 +116,9 @@ film() {
         $q motion start
         wf-recorder -f /tmp/film.mp4 -c libx264 -p crf=16 -p preset=ultrafast -x yuv420p > /tmp/rec.log 2>&1 & rec=$!
         sleep 0.7; '"$slowly $with"' /tmp/touches.txt >/tmp/replay.log 2>&1; sleep 0.5
-        kill -INT $rec; wait $rec; $q motion stop > /tmp/film.log' film "${desktop:-3}" "$calls" || true
+        kill -INT $rec
+        # it has been seen to write the film and then hang on a still screen
+        for i in $(seq 30); do kill -0 $rec 2>/dev/null || break; sleep 0.1; done; kill -KILL $rec 2>/dev/null; wait $rec; $q motion stop > /tmp/film.log' film "${desktop:-3}" "$calls" || true
     cp "$R/tmp/film.log" "$OUT/$1.log"
     # from just before the first movement, at the speed of life
     ffmpeg -nostdin -v error -y -ss "$(python3 "$HERE/analyse.py" --begins "$R/tmp/film.mp4")" -i "$R/tmp/film.mp4" -vf "settb=1/90000,setpts=(PTS-STARTPTS)/$SLOW" -fps_mode passthrough -enc_time_base 1:90000 -video_track_timescale 90000 -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart "$OUT/$1.mp4"

@@ -12,10 +12,12 @@
 //!                                  lifted; for home and switch, Hyprland is already
 //!                                  told to go to DESKTOP
 //!   recents toggle                 the corner's diagonal
-//!   back start left|right Y keyboard|shell|app
+//!   back start left|right Y keyboard|shell|app|home
+//!                                  who it is for; home: the app is put away
 //!   back move PULLED Y             Y as a fraction of the height
 //!   back armed 0|1                 past the threshold: lifting now goes back
-//!   back end 0|1                   lifted; 1 with `shell`: the shell goes back
+//!   back end 0|1                   lifted; 1 with `shell`: the shell goes back; with `home`
+//!                                  it puts the app away
 //!   pull Y0 Y                      the app drawer follows the finger (fractions of the
 //!                                  height)
 //!   top X0 Y0 Y                    down from the status bar: the shades (X0 of the width)
@@ -38,13 +40,14 @@ use std::sync::mpsc;
 use std::thread;
 
 use crate::actions::{Action, Commands, Mapper};
-use crate::back::{self, Answer, Rules};
+use crate::back::{self, Answer, Rule, Rules};
 use crate::desktop::{Desktop, Watch};
+use crate::echo::Echo;
 use crate::gestures::{Gesture, Kind};
 use crate::haptics::Haptics;
 use crate::hypr;
-use crate::nav::End;
-use crate::router::{Event, Router, Scene, Touch};
+use crate::nav::{BACK_ARM, End};
+use crate::router::{Event, Miss, Router, Scene, Touch};
 use crate::stream::Stream;
 use crate::turn::Turn;
 
@@ -109,8 +112,15 @@ enum Swipe {
 enum BackTo {
     Keyboard,
     Shell,
+    /// Its key.
     App(Option<String>),
+    /// Nothing to go back to in the app.
+    Home,
 }
+
+/// After Back hid the keyboard, the word that it is gone takes a moment (hyprphone-osk): the
+/// next Back is already the app's. Seconds.
+const KEYBOARD_GOES: f64 = 0.8;
 
 pub struct Engine {
     router: Router,
@@ -138,6 +148,10 @@ pub struct Engine {
     /// The shades followed the finger, so its lift is not also a command.
     top_done: bool,
     back_to: BackTo,
+    /// How far the finger pulled, for the log.
+    pulled: f64,
+    keyboard_hidden: Option<f64>,
+    echo: Echo,
     dark: bool,
     /// Fingers that landed in the dark, or were down when it came.
     ignored: BTreeSet<usize>,
@@ -168,6 +182,9 @@ impl Engine {
             top: false,
             top_done: false,
             back_to: BackTo::App(None),
+            pulled: 0.0,
+            keyboard_hidden: None,
+            echo: Echo::start(),
             dark: false,
             ignored: BTreeSet::new(),
             down: BTreeSet::new(),
@@ -193,7 +210,7 @@ impl Engine {
             return;
         }
         self.router.abandon();
-        self.react();
+        self.react(0.0);
         self.ignored = self.down.clone();
         let (w, h) = turn.size();
         self.s_h = w.min(h) / h;
@@ -226,19 +243,29 @@ impl Engine {
         }
         self.stream.touched();
         let first = self.down.len() == 1;
-        let keyboard = Keyboard::read();
+        let mut keyboard = Keyboard::read();
         keyboard.note_touch(y / self.height);
-        let none = Scene { keyboard: keyboard.visible, bottom: false, back_left: 0.0, back_right: 0.0 };
-        let scene = if first && !self.stream.shell_says("locked") { self.scene(&keyboard) } else { none };
+        keyboard.visible &= self.keyboard_hidden.is_none_or(|at| t - at > KEYBOARD_GOES);
+        let none = Scene { keyboard: keyboard.visible, keyboard_top: 1.0, bottom: false, back_left: 0.0, back_right: 0.0 };
+        let scene = if self.stream.shell_says("locked") {
+            none
+        } else {
+            let (scene, to) = self.scene(&keyboard);
+            // not a second finger during the swipe
+            if first || self.router.gripped(t) {
+                self.back_to = to;
+            }
+            scene
+        };
         self.router.down(id, x, y, t, &scene);
-        self.react();
+        self.react(t);
     }
 
     pub fn motion(&mut self, id: usize, x: f64, y: f64, t: f64) {
         if !self.ignored.contains(&id) {
             let (x, y) = self.turn.to_picture(x, y);
             self.router.motion(id, x, y, t);
-            self.react();
+            self.react(t);
         }
     }
 
@@ -246,13 +273,13 @@ impl Engine {
         self.down.remove(&id);
         if !self.ignored.remove(&id) {
             self.router.up(id, t);
-            self.react();
+            self.react(t);
         }
     }
 
     pub fn tick(&mut self, t: f64) {
         self.router.tick(t);
-        self.react();
+        self.react(t);
     }
 
     pub fn deadline(&self, t: f64) -> Option<f64> {
@@ -266,7 +293,7 @@ impl Engine {
         let dark = self.stream.held();
         if dark && !self.dark {
             self.router.abandon();
-            self.react();
+            self.react(0.0);
             self.ignored = self.down.clone();
             self.forget();
         }
@@ -274,7 +301,7 @@ impl Engine {
     }
 
     /// The Back strips for what is in front now, and who Back would go to.
-    fn scene(&mut self, keyboard: &Keyboard) -> Scene {
+    fn scene(&self, keyboard: &Keyboard) -> (Scene, BackTo) {
         let desk = self.watch.now().unwrap_or_default();
         let strip = self.rules.strip * PX;
         let (to, left, right) = if keyboard.visible {
@@ -285,27 +312,30 @@ impl Engine {
             (BackTo::App(None), false, false) // the home screen: nothing to go back from
         } else {
             let rule = self.rules.for_app(&desk.app);
-            let to = match &rule.answer {
-                Answer::Key(k) => BackTo::App(Some(k.clone())),
-                Answer::Nothing => BackTo::App(None),
-            };
+            let to = answer(&desk, rule);
+            // the last Back changed nothing in it: there is nothing more to go back to
+            let to = if matches!(to, BackTo::App(Some(_))) && self.echo.none_from(&desk.address) { BackTo::Home } else { to };
             (to, rule.left, rule.right)
         };
-        self.back_to = to;
         let width = |on: bool| if on { strip } else { 0.0 };
-        Scene { keyboard: keyboard.visible, bottom: true, back_left: width(left), back_right: width(right) }
+        let keyboard_top = keyboard.top_edge(self.s_h);
+        (Scene { keyboard: keyboard.visible, keyboard_top, bottom: true, back_left: width(left), back_right: width(right) }, to)
     }
 
-    fn react(&mut self) {
+    fn react(&mut self, t: f64) {
+        // whatever the app is told now, it may have somewhere to go back to again
+        if self.router.touches.iter().any(|t| matches!(t, Touch::Down { .. })) {
+            self.echo.forget();
+        }
         let locked = self.stream.shell_says("locked");
         for e in std::mem::take(&mut self.router.events) {
             if !locked {
-                self.react_one(e);
+                self.react_one(e, t);
             }
         }
     }
 
-    fn react_one(&mut self, e: Event) {
+    fn react_one(&mut self, e: Event, t: f64) {
         match e {
             Event::HomeReady(on) => self.stream.send(&format!("nav ready {}", u8::from(on))),
             Event::HomeStart { side } => {
@@ -343,10 +373,18 @@ impl Engine {
                     BackTo::Keyboard => "keyboard",
                     BackTo::Shell => "shell",
                     BackTo::App(_) => "app",
+                    BackTo::Home => "home",
                 };
+                if let BackTo::App(Some(_)) = self.back_to {
+                    self.echo.before();
+                }
+                self.pulled = 0.0;
                 self.stream.send(&format!("back start {} {y:.4} {to}", if left { "left" } else { "right" }));
             }
-            Event::BackMove { pulled, y } => self.stream.send(&format!("back move {pulled:.4} {y:.4}")),
+            Event::BackMove { pulled, y } => {
+                self.pulled = pulled;
+                self.stream.send(&format!("back move {pulled:.4} {y:.4}"));
+            }
             Event::BackArmed(on) => {
                 if on {
                     self.haptics.tick();
@@ -355,9 +393,23 @@ impl Engine {
             }
             Event::BackEnd { fire } => {
                 self.stream.send(&format!("back end {}", u8::from(fire)));
+                let px = self.pulled / PX;
                 if fire {
-                    self.go_back();
+                    eprintln!("touch-shell: back after {px:.0} px: {}", self.back_goes());
+                    self.go_back(t);
+                } else {
+                    eprintln!("touch-shell: no back: let go after {px:.0} px, {:.0} needed", BACK_ARM / PX);
                 }
+            }
+            Event::BackMissed { left, why } => {
+                let side = if left { "left" } else { "right" };
+                let why = match why {
+                    Miss::Inside(at) => format!("it began {:.0} px from the edge, the strip is {:.0} (stripWidth in back.json)", at / PX, self.rules.strip),
+                    Miss::Steep => "it began along the edge, as a scroll does".into(),
+                    Miss::Rested => "the finger rested first, as in a long press".into(),
+                    Miss::Fingers => "another finger was on the screen".into(),
+                };
+                eprintln!("touch-shell: no back from the {side}: {why}");
             }
             Event::Gesture(g) => self.gesture(g),
         }
@@ -401,19 +453,40 @@ impl Engine {
         }
     }
 
-    fn go_back(&mut self) {
+    fn back_goes(&self) -> String {
+        let desk = self.watch.now().unwrap_or_default();
+        match &self.back_to {
+            BackTo::Keyboard => "hides the keyboard".into(),
+            BackTo::Shell => "closes the shell's panel".into(),
+            BackTo::App(Some(key)) => format!("{key} for {}", desk.app),
+            BackTo::App(None) => "nothing to do".into(),
+            BackTo::Home => format!("{} goes home", desk.app),
+        }
+    }
+
+    fn go_back(&mut self, t: f64) {
         match self.back_to.clone() {
             BackTo::Keyboard => {
+                self.keyboard_hidden = Some(t);
                 let home = env::var("HOME").unwrap_or_default();
                 self.runner.run(Action::Spawn(format!("exec '{home}/.local/bin/hyprphone-keyboard' hide")));
             }
             BackTo::Shell | BackTo::App(None) => {} // the shell heard `back end 1`
+            BackTo::Home => {
+                self.echo.forget();
+                // the shell puts the app away when it hears `back end 1`
+                if let (false, Some(desk)) = (self.stream.listening(), self.watch.now()) {
+                    self.runner.run(Action::Dispatch(format!("workspace {}", desk.home())));
+                }
+            }
             BackTo::App(Some(key)) => {
+                let desk = self.watch.now().unwrap_or_default();
                 // after another window closed nothing has the focus, and the key would be lost
-                if let Some(address) = self.watch.now().and_then(|d| d.unfocused) {
+                if let Some(address) = &desk.unfocused {
                     self.runner.run(Action::Dispatch(format!("focuswindow address:{address}")));
                 }
                 self.runner.run(Action::Key(key));
+                self.echo.after(desk.address);
             }
         }
     }
@@ -462,6 +535,21 @@ impl Engine {
     }
 }
 
+/// Who Back goes to in the window in front.
+fn answer(desk: &Desktop, rule: &Rule) -> BackTo {
+    let of = |a: &Answer| match a {
+        Answer::Key(k) => BackTo::App(Some(k.clone())),
+        Answer::Home => BackTo::Home,
+        Answer::Nothing => BackTo::App(None),
+    };
+    match &rule.fullscreen {
+        Some(a) if desk.fullscreen => of(a),
+        // a dialog goes by Escape, whatever the app's own windows take
+        _ if desk.dialog && rule.answer != Answer::Nothing => BackTo::App(Some("Escape".into())),
+        _ => of(&rule.answer),
+    }
+}
+
 /// When the finger was there, on the clock of the shell's Date.now(): it draws the finger
 /// where it was at each frame's time.
 fn now_ms() -> u128 {
@@ -494,6 +582,7 @@ fn lead(end: End, desk: &Desktop, from_home: bool, shell: bool) -> (&'static str
 /// the keyboard's top edge as a fraction of the screen (hyprphone-osk).
 struct Keyboard {
     visible: bool,
+    height: f64,
     top: Option<f64>,
 }
 
@@ -505,7 +594,14 @@ impl Keyboard {
     fn read() -> Self {
         let text = std::fs::read_to_string(runtime_file("hyprphone-kbd.visible")).unwrap_or_default();
         let lines: Vec<&str> = text.lines().collect();
-        Keyboard { visible: lines.first() == Some(&"1"), top: lines.get(2).and_then(|l| l.trim().parse().ok()) }
+        let number = |i: usize| lines.get(i).and_then(|l| l.trim().parse().ok());
+        Keyboard { visible: lines.first() == Some(&"1"), height: number(1).unwrap_or(0.0), top: number(2) }
+    }
+
+    /// Where it begins, as a fraction of the height; 1 when it is away. `s_h`: the shorter
+    /// side by the height.
+    fn top_edge(&self, s_h: f64) -> f64 {
+        if self.visible { self.top.unwrap_or(1.0 - self.height * PX * s_h) } else { 1.0 }
     }
 
     /// A finger landing on the keyboard: its time goes to hyprphone-kbd.touch, by which the
@@ -525,7 +621,7 @@ mod tests {
 
     #[test]
     fn where_a_swipe_leads() {
-        let d = Desktop { active: 2, occupied: vec![1, 2], app: "foot".into(), unfocused: None, parked: false };
+        let d = Desktop { active: 2, occupied: vec![1, 2], app: "foot".into(), ..Default::default() };
         assert_eq!(lead(End::Home, &d, false, true), ("home", None));
         assert_eq!(lead(End::Recents, &d, false, true), ("recents", None));
         assert_eq!(lead(End::Prev, &d, false, true), ("prev", None));
@@ -536,5 +632,27 @@ mod tests {
         let home = Desktop { active: 3, ..d };
         assert_eq!(lead(End::Home, &home, true, true), ("home", None));
         assert_eq!(lead(End::Prev, &home, true, true), ("prev", None));
+    }
+
+    #[test]
+    fn who_back_goes_to() {
+        let rules = Rules::parse(Some(r#"{"apps": [{"app": "game", "back": "nothing"}]}"#));
+        let to = |app: &str, fullscreen, dialog| answer(&Desktop { fullscreen, dialog, ..Default::default() }, rules.for_app(app));
+        let key = |k: &str| BackTo::App(Some(k.into()));
+        assert_eq!(to("firefox", false, false), key("Alt+Left"));
+        assert_eq!(to("firefox", true, false), key("Escape")); // a video
+        assert_eq!(to("firefox", false, true), key("Escape")); // a file chooser
+        assert_eq!(to("foot", false, false), BackTo::Home);
+        assert_eq!(to("foot", true, false), BackTo::Home);
+        assert_eq!(to("mpv", true, false), key("Escape"));
+        assert_eq!(to("game", false, true), BackTo::App(None));
+    }
+
+    #[test]
+    fn where_the_keyboard_begins() {
+        let s_h = 1440.0 / 3168.0;
+        assert_eq!(Keyboard { visible: false, height: 264.0, top: None }.top_edge(s_h), 1.0);
+        assert!((Keyboard { visible: true, height: 264.0, top: None }.top_edge(s_h) - 0.75).abs() < 1e-9);
+        assert_eq!(Keyboard { visible: true, height: 264.0, top: Some(0.7) }.top_edge(s_h), 0.7); // Stevia
     }
 }
