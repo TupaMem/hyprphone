@@ -9,7 +9,7 @@ const PX: f64 = W / 480.0;
 
 fn scene() -> Scene {
     let strip = touch_shell::back::Rules::parse(None).strip / 480.0;
-    Scene { keyboard: false, keyboard_top: 1.0, bottom: true, back_left: strip, back_right: strip }
+    Scene { keyboard: false, keyboard_top: 1.0, bottom: true, back_left: strip, back_right: strip, text: None, shells: false }
 }
 
 /// From the left edge, lengths in logical px, times in ms.

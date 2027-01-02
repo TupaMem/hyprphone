@@ -30,6 +30,13 @@ pub struct Stream {
     greeting: &'static str,
     /// How the picture lies on the panel, as the shell said last.
     pub turn: u8,
+    /// Keys to press for the app in front, and whether to tick, asked since they were last taken.
+    pub keys: Vec<String>,
+    pub tick: bool,
+    /// The windows may have another size now.
+    pub look: bool,
+    /// Parts of the picture where fingers are the shell's: x0, y0, x1, y1 as fractions.
+    pub own: Vec<[f64; 4]>,
 }
 
 impl Stream {
@@ -43,7 +50,7 @@ impl Stream {
                 None
             }
         };
-        Stream { listener, clients: Vec::new(), greeting: "hello watch", turn: 0 }
+        Stream { listener, clients: Vec::new(), greeting: "hello watch", turn: 0, keys: Vec::new(), tick: false, look: false, own: Vec::new() }
     }
 
     /// Whether touch-shell holds the touchscreen (`hello owner`) or only reads along.
@@ -68,8 +75,20 @@ impl Stream {
             }
         }
         let owner = self.greeting == "hello owner";
-        let turn = &mut self.turn;
-        self.clients.retain_mut(|c| c.hear(owner, turn));
+        let mut said = Vec::new();
+        self.clients.retain_mut(|c| c.hear(owner, &mut said));
+        for s in said {
+            match s {
+                Said::Turn(n) => self.turn = n,
+                Said::Key(key) => self.keys.push(key),
+                Said::Tick => self.tick = true,
+                Said::Look => self.look = true,
+                Said::Own(parts) => self.own = parts,
+            }
+        }
+        if !self.listening() {
+            self.own.clear();
+        }
     }
 
     /// A shell is connected and follows gestures.
@@ -95,13 +114,22 @@ impl Stream {
     }
 }
 
+/// What a client said that is not just so until it says otherwise.
+enum Said {
+    Turn(u8),
+    Key(String),
+    Tick,
+    Look,
+    Own(Vec<[f64; 4]>),
+}
+
 impl Client {
     fn say(&mut self, line: &str) -> bool {
         self.sock.write_all(format!("{line}\n").as_bytes()).is_ok()
     }
 
     /// False: it went away.
-    fn hear(&mut self, owner: bool, turn: &mut u8) -> bool {
+    fn hear(&mut self, owner: bool, said: &mut Vec<Said>) -> bool {
         let mut buf = [0u8; 256];
         let alive = loop {
             match self.sock.read(&mut buf) {
@@ -120,7 +148,15 @@ impl Client {
                     self.say(if owner { "held" } else { "watching" });
                 }
                 None if line.trim() == "touches" => self.watches = true,
-                Some(("turn", n)) => *turn = n.parse().unwrap_or(0),
+                None if line.trim() == "tick" => said.push(Said::Tick),
+                None if line.trim() == "look" => said.push(Said::Look),
+                None if line.trim() == "own" => said.push(Said::Own(Vec::new())),
+                Some(("own", parts)) => {
+                    let numbers: Vec<f64> = parts.split(' ').filter_map(|n| n.parse().ok()).collect();
+                    said.push(Said::Own(numbers.chunks_exact(4).map(|p| [p[0], p[1], p[2], p[3]]).collect()));
+                }
+                Some(("key", key)) => said.push(Said::Key(key.to_string())),
+                Some(("turn", n)) => said.push(Said::Turn(n.parse().unwrap_or(0))),
                 Some((word, "1")) if self.says.len() < 16 => {
                     self.says.insert(word.to_string());
                 }

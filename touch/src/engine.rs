@@ -23,12 +23,24 @@
 //!   top X0 Y0 Y                    down from the status bar: the shades (X0 of the width)
 //!   release Y V, cancel            the end of either (V heights/s, up)
 //!   panels close                   a swipe up from the bottom edge over an open panel
+//!   hold start X Y                 a finger rested on the text of a terminal, or
+//!   hold touch X Y                 landed on a part the shell called its own; the app
+//!                                  sees nothing of it (fractions of the picture)
+//!   hold window APP PID X0 Y0 X1 Y1
+//!                                  before `start`: the terminal's window
+//!   hold runs NAME,NAME NAME       soon after it: the programs in front on its ptys
+//!   hold move X Y, hold end 0|1    1: lifted, 0: called off
+//!   hold away                      a finger landed beside the shell's own parts
 //! From the shell, `WORD 1` when it begins and `WORD 0` when it ends:
 //!   back      it has something open that Back closes
 //!   panel     a panel is open over the desktop: a swipe up closes it instead of going home
 //!   locked    the lock screen: no gestures at all
 //!   flight    a card is on its way home: a swipe from the bottom edge catches it, where on
 //!             an empty desktop it would otherwise wait for a rest
+//!   terminal  it has a menu for terminals: a rest on one's text is the shell's
+//! Also `own X0 Y0 X1 Y1 ...`, the parts where a finger is the shell's, until the next `own`;
+//! `key Ctrl+c`, a key for the app in front; `tick`, a short vibration; `look`, windows may
+//! have another size;
 //! and `turn N` when the picture turns (Hyprland's transform, turn.rs); it stays so when the
 //! shell goes away.
 //! From hyprphone-screen: `hold`, no touches until it hangs up; `touches`, it hears
@@ -252,7 +264,7 @@ impl Engine {
         let mut keyboard = Keyboard::read();
         keyboard.note_touch(y / self.height);
         keyboard.visible &= self.keyboard_hidden.is_none_or(|at| t - at > KEYBOARD_GOES);
-        let none = Scene { keyboard: keyboard.visible, keyboard_top: 1.0, bottom: false, back_left: 0.0, back_right: 0.0 };
+        let none = Scene { keyboard: keyboard.visible, keyboard_top: 1.0, bottom: false, ..Default::default() };
         let scene = if self.stream.shell_says("locked") {
             none
         } else {
@@ -262,7 +274,16 @@ impl Engine {
                 self.back_to = to;
                 self.ran.clear();
             }
-            scene
+            let own = &self.stream.own;
+            let (fx, fy) = (x / self.width(), y / self.height);
+            let shells = own.iter().any(|[x0, y0, x1, y1]| fx >= *x0 && fx < *x1 && fy >= *y0 && fy < *y1);
+            if !own.is_empty() && !shells {
+                self.stream.send("hold away");
+            }
+            if scene.text.is_some() {
+                self.watch.look(); // its size, for when the finger rests
+            }
+            Scene { shells, ..scene }
         };
         self.router.down(id, x, y, t, &scene);
         self.react(t);
@@ -297,6 +318,15 @@ impl Engine {
     pub fn serve(&mut self) {
         self.stream.serve();
         self.turn(self.stream.turn);
+        for key in std::mem::take(&mut self.stream.keys) {
+            self.runner.run(Action::Key(key));
+        }
+        if std::mem::take(&mut self.stream.look) {
+            self.watch.look();
+        }
+        if std::mem::take(&mut self.stream.tick) {
+            self.haptics.tick();
+        }
         let dark = self.stream.held();
         if dark && !self.dark {
             self.router.abandon();
@@ -326,7 +356,39 @@ impl Engine {
         };
         let width = |on: bool| if on { strip } else { 0.0 };
         let keyboard_top = keyboard.top_edge(self.s_h);
-        (Scene { keyboard: keyboard.visible, keyboard_top, bottom: true, back_left: width(left), back_right: width(right) }, to)
+        // under an open panel it is not the terminal that is touched
+        let text = (self.stream.shell_says("terminal") && !self.stream.shell_says("panel") && self.is_terminal(&desk)).then(|| {
+            let (w, h) = (self.width(), self.height);
+            let [x0, y0, x1, y1] = desk.place;
+            [x0 * w, y0 * h, x1 * w, (y1 * h).min(keyboard_top * h)]
+        });
+        let scene = Scene { keyboard: keyboard.visible, keyboard_top, bottom: true, back_left: width(left), back_right: width(right), text, shells: false };
+        (scene, to)
+    }
+
+    /// The apps whose Back goes by the program in them are the terminals.
+    fn is_terminal(&self, desk: &Desktop) -> bool {
+        self.rules.for_app(&desk.app).answer == Answer::Program
+    }
+
+    fn hold(&mut self, e: Event) {
+        let (w, h) = (self.width(), self.height);
+        match e {
+            Event::HoldStart { x, y, rested: true } => {
+                self.haptics.tick();
+                let desk = self.watch.now().unwrap_or_default();
+                let [x0, y0, x1, y1] = desk.place;
+                self.stream.send(&format!("hold window {} {} {x0:.5} {y0:.5} {x1:.5} {y1:.5}", desk.app, desk.pid));
+                self.stream.send(&format!("hold start {:.5} {:.5}", x / w, y / h));
+                let runs: Vec<String> = running::programs(desk.pid).iter().map(|names| names.join(",").replace(' ', "_")).collect();
+                self.stream.send(format!("hold runs {}", runs.join(" ")).trim_end());
+                eprintln!("touch-shell: held on {}", desk.app);
+            }
+            Event::HoldStart { x, y, rested: false } => self.stream.send(&format!("hold touch {:.5} {:.5}", x / w, y / h)),
+            Event::HoldMove { x, y } => self.stream.send(&format!("hold move {:.5} {:.5}", x / w, y / h)),
+            Event::HoldEnd(lifted) => self.stream.send(&format!("hold end {}", u8::from(lifted))),
+            _ => {}
+        }
     }
 
     fn react(&mut self, t: f64) {
@@ -421,6 +483,7 @@ impl Engine {
                 };
                 eprintln!("touch-shell: no back from the {side}: {why}");
             }
+            Event::HoldStart { .. } | Event::HoldMove { .. } | Event::HoldEnd(_) => self.hold(e),
             Event::Gesture(g) => self.gesture(g),
         }
     }

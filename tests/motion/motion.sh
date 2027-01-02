@@ -57,7 +57,7 @@ slowly="$(awk -v s="$SLOW" 'BEGIN { printf "env LD_PRELOAD=/usr/lib/x86_64-linux
 
 setup() {
     chroot "$R" env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-        foot wf-recorder gnome-calculator gnome-text-editor adwaita-icon-theme wtype faketime >/dev/null
+        foot kitty wl-clipboard wf-recorder gnome-calculator gnome-text-editor adwaita-icon-theme wtype faketime >/dev/null
 }
 
 deploy() {
@@ -94,6 +94,10 @@ start() {
         swaymsg -q "workspace number 1; exec gnome-calculator"; sleep 2.5
         swaymsg -q "workspace number 2; exec foot -f monospace:size=9 sh -c \"ls --color -la /usr/share | head -60; exec sleep 9999\""; sleep 1.5
         swaymsg -q "workspace number 3; exec gnome-text-editor --standalone /opt/quickshell/README.md"; sleep 2.5
+        # a shell to touch: for the ring of the terminal (touches/ring_*.txt)
+        sh ~/.config/quickshell/nandoroid/scripts/terminal/kitty.sh on
+        printf "%s\n" "PS1=\"\\[\\e[32m\\]phone\\[\\e[0m\\] \\w \\$ \"" > ~/.bashrc
+        swaymsg -q "workspace number 4; exec env LIBGL_ALWAYS_SOFTWARE=1 kitty -o font_size=9 -o shell=/bin/bash"; sleep 3
         true' || true
     shell
     in_root fake_hypr pictures # with the status bar there, so the windows have their size

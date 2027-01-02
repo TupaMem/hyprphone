@@ -29,6 +29,8 @@ pub struct Desktop {
     pub fullscreen: bool,
     /// It floats over another window of the same app.
     pub dialog: bool,
+    /// Where it is on the phone's own screen: x0, y0, x1, y1 as fractions.
+    pub place: [f64; 4],
 }
 
 impl Desktop {
@@ -90,8 +92,24 @@ impl Desktop {
         }
         // 2: fullscreen, 1 is only maximized
         let fullscreen = window["fullscreen"].as_i64().is_some_and(|f| f >= 2);
-        Some(Desktop { active, occupied, parked, app: text(&window, "class"), unfocused, address: text(&window, "address"), pid: window["pid"].as_i64().unwrap_or(0) as i32, fullscreen, dialog })
+        Some(Desktop { active, occupied, parked, app: text(&window, "class"), unfocused, address: text(&window, "address"), pid: window["pid"].as_i64().unwrap_or(0) as i32, fullscreen, dialog, place: place(&window).unwrap_or_default() })
     }
+}
+
+fn place(window: &serde_json::Value) -> Option<[f64; 4]> {
+    let monitors = hypr::json("j/monitors")?;
+    let (at, size) = (&window["at"], &window["size"]);
+    let (sx, sy, sw, sh) = screen(&monitors[0])?;
+    let (x, y, w, h) = (at[0].as_f64()? - sx, at[1].as_f64()? - sy, size[0].as_f64()?, size[1].as_f64()?);
+    Some([x / sw, y / sh, (x + w) / sw, (y + h) / sh])
+}
+
+/// A monitor's place and size in logical px, as the picture lies on it.
+fn screen(m: &serde_json::Value) -> Option<(f64, f64, f64, f64)> {
+    let scale = m["scale"].as_f64().filter(|s| *s > 0.0)?;
+    let (w, h) = (m["width"].as_f64()? / scale, m["height"].as_f64()? / scale);
+    let (w, h) = if m["transform"].as_i64()? % 2 == 1 { (h, w) } else { (w, h) };
+    Some((m["x"].as_f64()?, m["y"].as_f64()?, w, h))
 }
 
 /// None until Hyprland has answered, and when it stops answering.
@@ -113,6 +131,13 @@ impl Watch {
 
     pub fn now(&self) -> Option<Desktop> {
         self.0.lock().ok().and_then(|d| d.clone())
+    }
+
+    /// Reads once more: Hyprland has no event for a window whose size changed, as it does when
+    /// the keyboard comes and goes.
+    pub fn look(&self) {
+        let shared = self.clone();
+        thread::spawn(move || shared.set(Desktop::read()));
     }
 
     fn set(&self, d: Option<Desktop>) {
@@ -162,6 +187,13 @@ mod tests {
         assert_eq!(desk(4, &[1, 2]).home(), 4); // already there
         assert_eq!(desk(10, &[1, 3, 10]).home(), 2); // no room on the right
         assert!(desk(4, &[1, 2]).is_home());
+    }
+
+    #[test]
+    fn the_screen_as_the_picture_lies_on_it() {
+        let m = |turn: i64| serde_json::json!({ "width": 1440, "height": 3168, "scale": 3.0, "transform": turn, "x": 0, "y": 0 });
+        assert_eq!(screen(&m(0)), Some((0.0, 0.0, 480.0, 1056.0)));
+        assert_eq!(screen(&m(1)), Some((0.0, 0.0, 1056.0, 480.0)));
     }
 
     #[test]

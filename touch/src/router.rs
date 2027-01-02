@@ -29,8 +29,12 @@ const KEYBOARD_STRIP: f64 = 20.0 / 480.0;
 /// A finger resting this close to a side (30 px) is the hand that holds the phone.
 const GRIP: f64 = 30.0 / 480.0;
 
+/// A finger that rests on a terminal's text for this long is the shell's: it selects, and
+/// then opens the ring (the shell's TerminalMenu).
+pub const TEXT_HOLD: f64 = 0.3;
+
 /// What is on the screen when a finger lands.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Scene {
     /// The on-screen keyboard is visible.
     pub keyboard: bool,
@@ -41,6 +45,10 @@ pub struct Scene {
     /// Width of the Back strips as a fraction of the shorter side; 0 leaves that edge to the app.
     pub back_left: f64,
     pub back_right: f64,
+    /// Text whose long press is the shell's, as x0, y0, x1, y1.
+    pub text: Option<[f64; 4]>,
+    /// This finger landed on something the shell drew over the app and moves itself.
+    pub shells: bool,
 }
 
 /// For the app (the virtual touchscreen).
@@ -67,6 +75,12 @@ pub enum Event {
     BackEnd { fire: bool },
     /// A swipe inwards near an edge that stayed the app's, and why: for the log.
     BackMissed { left: bool, why: Miss },
+    /// A finger for the shell alone: it rested on a text, or landed on something the shell
+    /// has there (not `rested`).
+    HoldStart { x: f64, y: f64, rested: bool },
+    HoldMove { x: f64, y: f64 },
+    /// Off: called off, not lifted.
+    HoldEnd(bool),
     Gesture(Gesture),
 }
 
@@ -89,6 +103,8 @@ enum Zone {
     Top,
     Left,
     Right,
+    /// The text of a terminal: a tap and a scroll are the app's, a rest is the shell's.
+    Text,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -109,6 +125,8 @@ struct Finger {
     state: State,
     /// The Back strips (left, right) as they were when it landed.
     strips: (f64, f64),
+    /// On such a text, perhaps also on a Back strip.
+    text: bool,
     /// Over the on-screen keyboard.
     typing: bool,
     miss: Option<Miss>,
@@ -120,10 +138,15 @@ impl Finger {
     }
 }
 
+fn on(part: Option<[f64; 4]>, x: f64, y: f64) -> bool {
+    part.is_some_and(|[x0, y0, x1, y1]| x >= x0 && x < x1 && y >= y0 && y < y1)
+}
+
 #[derive(Debug)]
 enum Active {
     Home(usize, Home),
     Back(usize, Back),
+    Hold(usize),
 }
 
 pub struct Router {
@@ -160,7 +183,11 @@ impl Router {
         } else if alone {
             // the shades are the recognizer's, which wants one finger only
             let zone = self.zone(x, y, scene).filter(|z| !(gripped && *z == Zone::Top));
-            zone.map_or(State::App, State::Held)
+            match zone {
+                Some(Zone::Bottom | Zone::Top) => zone.map_or(State::App, State::Held),
+                _ if scene.shells => State::Taken,
+                _ => zone.map_or(State::App, State::Held),
+            }
         } else {
             // more fingers: the app's, or a gesture the recognizer watches for
             self.release_held();
@@ -169,10 +196,11 @@ impl Router {
         };
         let typing = y >= scene.keyboard_top * self.h;
         let miss = (!alone).then_some(Miss::Fingers);
-        self.fingers.insert(id, Finger { x0: x, y0: y, t0: t, x, y, state, strips: self.strips(y, scene), typing, miss });
+        self.fingers.insert(id, Finger { x0: x, y0: y, t0: t, x, y, state, strips: self.strips(y, scene), text: on(scene.text, x, y), typing, miss });
         match state {
             State::App => self.touches.push(Touch::Down { id, x, y }),
             State::Held(Zone::Bottom) => self.events.push(Event::HomeReady(true)),
+            State::Taken if alone && self.active.is_none() && scene.shells => self.hold(id, false, x, y),
             _ => {}
         }
         self.recognized(gs);
@@ -216,6 +244,10 @@ impl Router {
                 self.events.push(Event::BackEnd { fire: back.end(t) });
                 self.active = None;
             }
+            Some(Active::Hold(i)) if *i == id => {
+                self.events.push(Event::HoldEnd(true));
+                self.active = None;
+            }
             _ => {}
         }
         self.fingers.remove(&id);
@@ -225,7 +257,12 @@ impl Router {
 
     /// Time passing without a touch event; call it at `deadline`.
     pub fn tick(&mut self, t: f64) {
-        if self.fingers.values().any(|f| self.patience(f).is_some_and(|p| t - f.t0 >= p)) {
+        let rested = |f: &Finger| self.patience(f).is_some_and(|p| t - f.t0 >= p);
+        let on_text = self.fingers.iter().find(|(_, f)| f.text && !matches!(f.state, State::Held(Zone::Bottom | Zone::Top)) && rested(f));
+        if let Some((&id, &f)) = on_text {
+            self.take(id);
+            self.hold(id, true, f.x, f.y);
+        } else if self.fingers.values().any(rested) {
             for f in self.fingers.values_mut().filter(|f| matches!(f.state, State::Held(_))) {
                 f.miss = Some(Miss::Rested);
             }
@@ -257,6 +294,7 @@ impl Router {
             State::Held(Zone::Left | Zone::Right) if !f.typing => {
                 Some(if f.moved() >= nav::BACK_CREEP_MIN * self.s { nav::BACK_CREEP } else { nav::BACK_REST })
             }
+            State::Held(Zone::Text) => Some(TEXT_HOLD),
             State::Held(_) => Some(HOLD_BACK),
             _ => None,
         }
@@ -310,6 +348,7 @@ impl Router {
         match self.active.take() {
             Some(Active::Home(..)) => self.events.push(Event::HomeEnd { end: End::Cancel, vx: 0.0, vy: 0.0 }),
             Some(Active::Back(..)) => self.events.push(Event::BackEnd { fire: false }),
+            Some(Active::Hold(_)) => self.events.push(Event::HoldEnd(false)),
             None => {}
         }
     }
@@ -322,8 +361,16 @@ impl Router {
         } else if y <= TOP_EDGE * s {
             scene.bottom.then_some(Zone::Top)
         } else {
-            self.side(x, self.strips(y, scene)).map(|left| if left { Zone::Left } else { Zone::Right })
+            let side = self.side(x, self.strips(y, scene)).map(|left| if left { Zone::Left } else { Zone::Right });
+            side.or(on(scene.text, x, y).then_some(Zone::Text))
         }
+    }
+
+    /// From here on the finger is the shell's alone.
+    fn hold(&mut self, id: usize, rested: bool, x: f64, y: f64) {
+        self.rec.mute();
+        self.active = Some(Active::Hold(id));
+        self.events.push(Event::HoldStart { x, y, rested });
     }
 
     fn start_back(&mut self, id: usize, f: Finger, left: bool) {
@@ -369,6 +416,7 @@ impl Router {
                     self.release_held();
                 }
             }
+            Zone::Text => self.release_held(), // a scroll
             Zone::Left | Zone::Right => {
                 let left = zone == Zone::Left;
                 match nav::back_way(if left { dx } else { -dx }, up, f.y0 >= self.h - CORNER * s) {
@@ -399,6 +447,7 @@ impl Router {
                     self.events.push(Event::BackArmed(a));
                 }
             }
+            Some(Active::Hold(i)) if *i == id => self.events.push(Event::HoldMove { x, y }),
             _ => {}
         }
     }
@@ -458,7 +507,7 @@ mod tests {
 
     const W: f64 = 1440.0;
     const H: f64 = 3168.0;
-    const APP: Scene = Scene { keyboard: false, keyboard_top: 1.0, bottom: true, back_left: 20.0 / 480.0, back_right: 20.0 / 480.0 };
+    const APP: Scene = Scene { keyboard: false, keyboard_top: 1.0, bottom: true, back_left: 20.0 / 480.0, back_right: 20.0 / 480.0, text: None, shells: false };
 
     struct Hand {
         r: Router,
@@ -685,6 +734,82 @@ mod tests {
         h.down(1, 300.0, 2800.0);
         let downs: Vec<usize> = h.r.touches.iter().map(|t| if let Touch::Down { id, .. } = t { *id } else { 9 }).collect();
         assert_eq!(downs, [0, 1]);
+    }
+
+    const TERMINAL: Scene = Scene { text: Some([0.0, 150.0, W, 3100.0]), ..APP };
+
+    fn holds(r: &Router) -> Vec<Event> {
+        r.events.iter().filter(|e| matches!(e, Event::HoldStart { .. } | Event::HoldMove { .. } | Event::HoldEnd(_))).copied().collect()
+    }
+
+    #[test]
+    fn a_rest_on_a_text_is_the_shells_and_the_app_sees_nothing_of_it() {
+        let mut h = Hand::new(TERMINAL);
+        h.down(0, 700.0, 1500.0);
+        h.rest(0.25);
+        assert!(h.r.touches.is_empty() && holds(&h.r).is_empty());
+        h.rest(0.1);
+        assert_eq!(holds(&h.r), [Event::HoldStart { x: 700.0, y: 1500.0, rested: true }]);
+        h.r.motion(0, 700.0, 1200.0, h.t);
+        h.down(1, 300.0, 900.0); // ignored
+        h.up(1);
+        h.up(0);
+        assert_eq!(holds(&h.r)[1..], [Event::HoldMove { x: 700.0, y: 1200.0 }, Event::HoldEnd(true)]);
+        assert!(h.r.touches.is_empty());
+    }
+
+    #[test]
+    fn a_tap_and_a_scroll_on_a_text_are_the_apps() {
+        let mut h = Hand::new(TERMINAL);
+        h.down(0, 700.0, 1500.0);
+        h.rest(0.1);
+        h.up(0);
+        assert_eq!(h.r.touches, [Touch::Down { id: 0, x: 700.0, y: 1500.0 }, Touch::Up { id: 0 }]);
+        h.r.touches.clear();
+        h.down(0, 700.0, 1500.0);
+        h.drag(0, (700.0, 1500.0), (700.0, 1000.0), 0.2);
+        h.rest(1.0); // it rests, but it is a scroll
+        h.up(0);
+        assert_eq!(h.r.touches[0], Touch::Down { id: 0, x: 700.0, y: 1500.0 });
+        assert!(h.r.touches.len() > 10 && holds(&h.r).is_empty());
+    }
+
+    #[test]
+    fn at_the_side_of_a_text_back_and_the_rest_both_work() {
+        let mut h = Hand::new(TERMINAL);
+        h.down(0, 20.0, 1500.0);
+        h.drag(0, (20.0, 1500.0), (500.0, 1520.0), 0.2);
+        h.up(0);
+        assert_eq!(h.r.events.last(), Some(&Event::BackEnd { fire: true }));
+        let mut h = Hand::new(TERMINAL);
+        h.down(0, 20.0, 1500.0);
+        h.rest(0.6);
+        assert!(matches!(holds(&h.r)[..], [Event::HoldStart { rested: true, .. }]));
+        // and outside of the text the long press is the app's, as ever
+        let mut h = Hand::new(Scene { text: Some([0.0, 150.0, W, 1000.0]), ..APP });
+        h.down(0, 700.0, 1500.0);
+        assert_eq!(h.r.touches.len(), 1);
+    }
+
+    #[test]
+    fn what_the_shell_has_over_the_app_gets_the_finger_at_once() {
+        let mut h = Hand::new(Scene { shells: true, ..TERMINAL });
+        h.down(0, 20.0, 1500.0); // on the Back strip too
+        h.drag(0, (20.0, 1500.0), (500.0, 1520.0), 0.1);
+        h.up(0);
+        let seen = holds(&h.r);
+        assert_eq!(seen[0], Event::HoldStart { x: 20.0, y: 1500.0, rested: false });
+        assert_eq!(seen.last(), Some(&Event::HoldEnd(true)));
+        assert!(h.r.touches.is_empty());
+        // but never the way home
+        h.down(0, 700.0, 3150.0);
+        h.drag(0, (700.0, 3150.0), (700.0, 2000.0), 0.15);
+        h.up(0);
+        assert_eq!(h.end(), Some(End::Home));
+        // and the screen going dark calls it off
+        h.down(0, 700.0, 1500.0);
+        h.r.abandon();
+        assert_eq!(h.r.events.last(), Some(&Event::HoldEnd(false)));
     }
 
     #[test]

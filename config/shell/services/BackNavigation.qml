@@ -55,7 +55,8 @@ Singleton {
         { name: "recents", open: NavGesture.recentsOpen, close: () => NavGesture.recentsOpen = false },
         { name: "wallpaper", open: GlobalStates.wallpaperSelectorOpen, close: () => GlobalStates.wallpaperSelectorOpen = false },
         { name: "widgetsAdding", open: GlobalStates.widgetsAdding, close: () => GlobalStates.widgetsAdding = false },
-        { name: "widgets", open: GlobalStates.widgetsEditing, close: () => GlobalStates.widgetsEditing = false }
+        { name: "widgets", open: GlobalStates.widgetsEditing, close: () => GlobalStates.widgetsEditing = false },
+        { name: "terminalMenu", open: TerminalMenu.open, close: () => TerminalMenu.dismiss() }
     ]
     readonly property string front: root.panels.find(p => p.open)?.name ?? ""
     // 0 to 1: how far the panel in front has given way to the finger
@@ -67,7 +68,7 @@ Singleton {
     onLockedChanged: root.tell()
     function tell(): void {
         TouchStream.say("back " + (root.front !== "" ? 1 : 0));
-        TouchStream.say("panel " + (root.front !== "" && root.front !== "recents" ? 1 : 0));
+        TouchStream.say("panel " + (root.front !== "" && root.front !== "recents" && root.front !== "terminalMenu" ? 1 : 0));
         TouchStream.say("locked " + (root.locked ? 1 : 0));
     }
 

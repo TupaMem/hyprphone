@@ -1,0 +1,20 @@
+size 1440 3168
+# Paste near the edge, where the ring has to give way: the swipe is the same. Then Ctrl: down,
+# a rest, the second ring, and a swipe to R, the search in the history
+#: desktop 4
+#: run wl-copy "echo from the clipboard"; wtype -s 100 -M ctrl c -m ctrl "clear" -k Return
+sleep 300
+down 0 1300 1400
+sleep 900
+drag 0 1120 1410 150
+sleep 350
+up 0
+sleep 900
+down 0 700 1300
+sleep 800
+drag 0 705 1500 160
+sleep 700
+drag 0 900 1440 200
+sleep 400
+up 0
+sleep 1200

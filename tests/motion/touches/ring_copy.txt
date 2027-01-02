@@ -1,0 +1,21 @@
+size 1440 3168
+# The finger rests on a word and goes on at once: whole words are selected. At the lift the
+# ring comes beside them; the end handle takes one more line; then a tap on Copy
+#: desktop 4
+#: run wtype -s 100 -M ctrl c -m ctrl "clear; ls -l /usr/share | head -48" -k Return
+sleep 300
+down 0 300 700
+sleep 430
+drag 0 900 860 500
+sleep 200
+up 0
+sleep 900
+down 0 1010 945
+drag 0 1000 1080 400
+sleep 200
+up 0
+sleep 900
+down 0 1215 1392
+sleep 120
+up 0
+sleep 1600

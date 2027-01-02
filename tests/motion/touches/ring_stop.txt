@@ -1,0 +1,12 @@
+size 1440 3168
+# The terminal's ring: a command is at work; the finger rests, the ring opens around it, a
+# swipe up and the lift stop the command
+#: desktop 4
+#: run wtype -s 100 -M ctrl c -m ctrl "clear; tail -F /var/log/dpkg.log" -k Return
+sleep 300
+down 0 760 1500
+sleep 1000
+drag 0 770 1290 180
+sleep 500
+up 0
+sleep 1200

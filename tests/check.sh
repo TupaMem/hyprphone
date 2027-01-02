@@ -67,9 +67,10 @@ sh "$REPO/tests/settings_pages.sh" || fail=1
 sh "$REPO/tests/shell_version.sh" || fail=1
 sh "$REPO/tests/app_info.sh" || fail=1
 sh "$REPO/tests/share.sh" || fail=1
+sh "$REPO/tests/kitty.sh" || fail=1
 sh "$REPO/tests/night_light.sh" || fail=1
 sh "$REPO/tests/volume_key.sh" || fail=1
-if command -v node >/dev/null 2>&1; then node "$REPO/tests/quick_toggles.js" && node "$REPO/tests/launcher_search.js" && node "$REPO/tests/settings_index.js" && node "$REPO/tests/night.js" && node "$REPO/tests/auto_brightness.js" && node "$REPO/tests/widget_grid.js" && node "$REPO/tests/tasks.js" && node "$REPO/tests/time_words.js" && node "$REPO/tests/mobile_network.js" && node "$REPO/tests/call_sound.js" && node "$REPO/tests/i18n.js" || fail=1; fi
+if command -v node >/dev/null 2>&1; then node "$REPO/tests/quick_toggles.js" && node "$REPO/tests/launcher_search.js" && node "$REPO/tests/settings_index.js" && node "$REPO/tests/night.js" && node "$REPO/tests/auto_brightness.js" && node "$REPO/tests/widget_grid.js" && node "$REPO/tests/tasks.js" && node "$REPO/tests/time_words.js" && node "$REPO/tests/mobile_network.js" && node "$REPO/tests/ring.js" && node "$REPO/tests/call_sound.js" && node "$REPO/tests/i18n.js" || fail=1; fi
 python3 "$REPO/tests/i18n.py" || fail=1
 python3 "$REPO/tests/animations.py" || fail=1
 # systemctl suspend makes NetworkManager drop Wi-Fi, DPMS hung this panel
@@ -154,6 +155,18 @@ grep -q '60-hyprphone-uinput.rules' "$REPO/install.sh"
 jq -e '.apps | length > 0' "$REPO/touch/data/back.json" >/dev/null
 echo "ok:   navigation wired"
 
+# The ring in a terminal: the names that touch-shell, the shell and kitty have to agree on
+for s in TerminalMenu KittyLink; do grep -q "singleton $s " "$REPO/config/shell/services/qmldir"; done
+grep -q 'TerminalRing {' "$REPO/config/shell/panels/Gestures/EdgeGestures.qml"
+for w in window start runs touch move end away; do
+    grep -q "hold $w" "$REPO/touch/src/engine.rs" || { echo "FAIL: touch-shell never says hold $w"; fail=1; }
+    grep -q "case \"$w\"" "$REPO/config/shell/services/TerminalMenu.qml" || { echo "FAIL: the shell does not hear hold $w"; fail=1; }
+done
+for w in terminal own key tick look; do grep -q "\"$w" "$REPO/touch/src/stream.rs" "$REPO/touch/src/engine.rs" || { echo "FAIL: touch-shell does not hear $w"; fail=1; }; done
+for f in kitty_allow.py hyprphone.conf; do grep -rq "scripts/terminal/$f" "$REPO/config/shell/scripts/terminal"; done
+grep -q 'hyprphone-kitty' "$REPO/config/shell/services/KittyLink.qml"
+echo "ok:   terminal ring wired"
+
 # Where new windows go
 for lua in lua5.4 lua luajit; do
     command -v "$lua" >/dev/null 2>&1 || continue
@@ -217,6 +230,7 @@ echo "ok:   qml brackets"
 # qmllint exits 255 on unresolved Quickshell imports, so use qmlformat.
 if command -v qmlformat >/dev/null 2>&1; then
     for f in panels/Gestures/EdgeStrip.qml panels/Gestures/EdgeGestures.qml panels/Gestures/BackArrow.qml \
+             panels/Gestures/TerminalRing.qml \
              panels/Recents/Recents.qml panels/Recents/RecentsCard.qml panels/Recents/WindowPicture.qml panels/Recents/Throw.qml \
              panels/Launcher/Launcher.qml panels/Launcher/LauncherContent.qml \
              panels/QuickSettings/QuickSettingsPanel.qml \
@@ -245,7 +259,7 @@ if command -v qmlformat >/dev/null 2>&1; then
     done
     # qmlformat chokes on pragma Singleton/ComponentBehavior; strip pragmas to parse.
     TMPQ="$(mktemp --suffix=.qml)"
-    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/SystemData.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml services/DrawerPull.qml services/Wakeups.qml services/SoundLevels.qml services/Osd.qml services/Audio.qml services/AlarmService.qml services/TimerService.qml services/ReminderService.qml services/PhoneControls.qml services/QuickToggles.qml services/AutoRotate.qml services/Screenshot.qml services/Share.qml core/Appearance.qml services/TouchStream.qml services/NavGesture.qml services/BackNavigation.qml services/VersionService.qml services/EidolonAndroid.qml services/HomeWidgets.qml; do
+    for f in core/PhoneConfig.qml services/OnScreenKeyboard.qml services/GlobalFocusGrab.qml services/MobileNetwork.qml services/SystemData.qml services/LauncherSearch.qml services/SysCheckService.qml services/Brightness.qml services/DrawerPull.qml services/Wakeups.qml services/SoundLevels.qml services/Osd.qml services/Audio.qml services/AlarmService.qml services/TimerService.qml services/ReminderService.qml services/PhoneControls.qml services/QuickToggles.qml services/AutoRotate.qml services/Screenshot.qml services/Share.qml core/Appearance.qml services/TouchStream.qml services/NavGesture.qml services/BackNavigation.qml services/VersionService.qml services/EidolonAndroid.qml services/HomeWidgets.qml services/TerminalMenu.qml services/KittyLink.qml; do
         grep -v '^pragma ' "$REPO/config/shell/$f" > "$TMPQ"
         qmlformat "$TMPQ" >/dev/null
     done

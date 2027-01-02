@@ -50,6 +50,8 @@ singleton GitHubService 1.0 GitHubService.qml
 singleton GlobalFocusGrab GlobalFocusGrab.qml
 singleton OnScreenKeyboard OnScreenKeyboard.qml
 singleton TouchStream TouchStream.qml
+singleton KittyLink KittyLink.qml
+singleton TerminalMenu TerminalMenu.qml
 singleton MotionLog MotionLog.qml
 singleton AppLaunch AppLaunch.qml
 singleton DrawerPull DrawerPull.qml

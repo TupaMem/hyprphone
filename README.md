@@ -112,13 +112,51 @@ touch-shell starts:
 `back` is a key for wtype (`Alt+Left`), `home`, `nothing`, or for a terminal `program`: as `programs` say; `fullscreen` is another answer for the fullscreen
 window; `appKeepsEdges` leaves an edge to the app, for a game or a drawing app.
 
+### In a terminal
+
+Taps and scrolls are the terminal's own. A finger that rests on its text belongs to the shell
+(`services/TerminalMenu.qml`, drawn by `panels/Gestures/TerminalRing.qml`):
+
+| The finger | What happens |
+|---|---|
+| Rests 0.3 s and moves on | Selects, word by word; held above or below the text it scrolls on through the history |
+| Rests 0.6 s | The ring opens around it with a tick |
+| Swipes onto a button of the ring and lifts | That button. Back in the middle calls it off |
+| Lifts without having moved | The ring stays, to be tapped or swiped; a touch beside it, or Back, closes it |
+| Lifts after selecting | The ring comes beside the selection; the two handles move its ends |
+
+The buttons keep their places, for the hand to learn them. What can't be done now is dim.
+
+| Place | Button | |
+|---|---|---|
+| Up | Stop | Ctrl+C to the program in front. It needs the longest swipe. Dim at an empty prompt |
+| Right | Copy | What is selected |
+| Left | Paste | Several lines into a program that would take them as typed commands: it asks first |
+| Down | Ctrl | Rest on it, or tap it, and a second ring opens with letters: C stop, R history, L clear, Z pause, D end |
+
+The letters are yours to choose, in the order from the top clockwise: `"phone": { "terminalCtrl": ["C", "R", "L", "Z", "D"] }`
+in `~/.config/nandoroid/config.json`, three to six of them.
+
+Selecting needs **kitty**: the shell asks kitty for its own selection, so nothing in kitty is changed or
+patched. When the shell first starts it puts a marked `include` at the top of `kitty.conf` and touches nothing else there;
+kitty reads it at its next start. The include opens a socket in `$XDG_RUNTIME_DIR` on which kitty answers one
+script only, `kitty_touch.py`; all other remote control stays refused (`kitty_allow.py`). To take it out for good:
+
+```sh
+sh ~/.config/quickshell/nandoroid/scripts/terminal/kitty.sh off
+```
+
+Any other terminal (foot, Alacritty...) has the ring with Stop, Paste and Ctrl, sent as keys, and no selecting. In a
+program that takes the mouse (`vim` with `mouse=a`, `htop`) a resting finger still is the ring's. Without the shell a
+long press reaches the terminal as before.
+
 ### How touch works
 
 `touch-shell` (`touch/`, Rust, user service `hyprphone-touch`) is the only program that turns touches
 into gestures. It holds the touchscreen alone (`EVIOCGRAB`) and passes the apps' touches on through a
 virtual one (`/dev/uinput`), so an app sees nothing of a gesture. A finger that lands where a gesture
 could start is held back until its first movement (10 px) shows which it is; a tap reaches the app when
-it lifts, a long press after 0.3 s. Held back rather than cancelled later, because Hyprland has no way to
+it lifts, a long press after 0.3 s (in a terminal it is the shell's, see above). Held back rather than cancelled later, because Hyprland has no way to
 cancel a touch for the app: up to 0.57 `CSeatManager::sendTouchCancel` is never called.
 
 - `router.rs` decides who gets a finger, `nav.rs` where a swipe leads, `engine.rs` what happens then.
@@ -343,6 +381,7 @@ Hyprland itself needs a GPU render node, so the preview uses sway; Hyprland wind
 ## Uninstall
 
 ```bash
+sh ~/.config/quickshell/nandoroid/scripts/terminal/kitty.sh off  # first: the include in kitty.conf
 ./install.sh --uninstall          # removes shell, hypr module, helper, config hooks
 ./install.sh --uninstall --purge  # also removes ~/.config/nandoroid
 ```
@@ -356,6 +395,7 @@ Hyprland itself needs a GPU render node, so the preview uses sway; Hyprland wind
 - The keyboard and rescue picker were checked in the headless sway preview (typing en/ru into the app drawer, Backspace, shell restart from the rescue picker), not yet on the phone. Apps that use neither text-input-v3 nor focus changes need `SUPER + K` or `hyprphone-keyboard show`.
 - Screen off/on (`hyprphone-screen`) was checked with a stand-in backlight and Hyprland socket, not yet on the phone: the real power key, taking the touchscreen and the panel itself are open.
 - Back was played through touch-shell and the shell in the cloud render (sway), with made-up thumbs: the numbers, the second look in Hyprland (wlr-screencopy) and Android's windows have not been tried on the phone. A dialog inside an app's own window is not seen from outside: in Firefox an open menu gets Alt+Left.
+- The terminal ring was tried in the cloud render with kitty 0.45 and foot; for the 0.51 of Arch Linux ARM only its source was read. Neither the phone nor the on-screen keyboard open under the ring has been tried.
 - The rescue picker shows a letter instead of each app's icon.
 
 ## License

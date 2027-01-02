@@ -681,6 +681,8 @@ property JsonObject background: JsonObject {
                 // quick settings on the right; "twoSwipes" opens notifications with the first
                 // tiles above them, and the second swipe down brings the rest
                 property string shade: "split"
+                // The letters behind Ctrl in the terminal's ring, clockwise from the top
+                property list<string> terminalCtrl: ["C", "R", "L", "Z", "D"]
             }
 
             // --- Interactions ---

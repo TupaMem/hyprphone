@@ -17,6 +17,11 @@ Scope {
 
     Variants {
         model: PhoneConfig.enabled ? Quickshell.screens : []
+        delegate: TerminalRing {}
+    }
+
+    Variants {
+        model: PhoneConfig.enabled ? Quickshell.screens : []
         delegate: EdgeStrip { edge: "left" }
     }
 
