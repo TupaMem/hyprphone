@@ -48,6 +48,7 @@ use crate::haptics::Haptics;
 use crate::hypr;
 use crate::nav::{BACK_ARM, End};
 use crate::router::{Event, Miss, Router, Scene, Touch};
+use crate::running;
 use crate::stream::Stream;
 use crate::turn::Turn;
 
@@ -114,6 +115,8 @@ enum BackTo {
     Shell,
     /// Its key.
     App(Option<String>),
+    /// What runs in the terminal says; asked when the swipe begins (in_terminal).
+    Program,
     /// Nothing to go back to in the app.
     Home,
 }
@@ -148,6 +151,8 @@ pub struct Engine {
     /// The shades followed the finger, so its lift is not also a command.
     top_done: bool,
     back_to: BackTo,
+    /// What ran in the terminal as the swipe began (running.rs).
+    ran: Vec<Vec<String>>,
     /// How far the finger pulled, for the log.
     pulled: f64,
     keyboard_hidden: Option<f64>,
@@ -182,6 +187,7 @@ impl Engine {
             top: false,
             top_done: false,
             back_to: BackTo::App(None),
+            ran: Vec::new(),
             pulled: 0.0,
             keyboard_hidden: None,
             echo: Echo::start(),
@@ -254,6 +260,7 @@ impl Engine {
             // not a second finger during the swipe
             if first || self.router.gripped(t) {
                 self.back_to = to;
+                self.ran.clear();
             }
             scene
         };
@@ -369,14 +376,17 @@ impl Engine {
             Event::HomePause(on) => self.pause(on),
             Event::HomeEnd { end, vx, vy } => self.home_end(end, vx, vy),
             Event::BackStart { left, y } => {
+                if self.back_to == BackTo::Program {
+                    (self.back_to, self.ran) = self.in_terminal();
+                }
                 let to = match self.back_to {
                     BackTo::Keyboard => "keyboard",
                     BackTo::Shell => "shell",
-                    BackTo::App(_) => "app",
+                    BackTo::App(_) | BackTo::Program => "app",
                     BackTo::Home => "home",
                 };
                 if let BackTo::App(Some(_)) = self.back_to {
-                    self.echo.before();
+                    self.echo.before(left);
                 }
                 self.pulled = 0.0;
                 self.stream.send(&format!("back start {} {y:.4} {to}", if left { "left" } else { "right" }));
@@ -453,13 +463,25 @@ impl Engine {
         }
     }
 
+    /// Back in a terminal, and the programs it goes by.
+    fn in_terminal(&self) -> (BackTo, Vec<Vec<String>>) {
+        let desk = self.watch.now().unwrap_or_default();
+        let ran = running::programs(desk.pid);
+        match self.rules.for_programs(&ran) {
+            Answer::Key(key) if !self.echo.none_from(&desk.address) => (BackTo::App(Some(key)), ran),
+            _ => (BackTo::Home, ran),
+        }
+    }
+
     fn back_goes(&self) -> String {
         let desk = self.watch.now().unwrap_or_default();
+        let runs = self.ran.iter().map(|names| names.join(" ")).collect::<Vec<_>>().join(", ");
+        let desk = Desktop { app: if runs.is_empty() { desk.app } else { format!("{} ({runs})", desk.app) }, ..desk };
         match &self.back_to {
             BackTo::Keyboard => "hides the keyboard".into(),
             BackTo::Shell => "closes the shell's panel".into(),
             BackTo::App(Some(key)) => format!("{key} for {}", desk.app),
-            BackTo::App(None) => "nothing to do".into(),
+            BackTo::App(None) | BackTo::Program => "nothing to do".into(),
             BackTo::Home => format!("{} goes home", desk.app),
         }
     }
@@ -471,7 +493,7 @@ impl Engine {
                 let home = env::var("HOME").unwrap_or_default();
                 self.runner.run(Action::Spawn(format!("exec '{home}/.local/bin/hyprphone-keyboard' hide")));
             }
-            BackTo::Shell | BackTo::App(None) => {} // the shell heard `back end 1`
+            BackTo::Shell | BackTo::App(None) | BackTo::Program => {} // the shell heard `back end 1`
             BackTo::Home => {
                 self.echo.forget();
                 // the shell puts the app away when it hears `back end 1`
@@ -481,6 +503,11 @@ impl Engine {
             }
             BackTo::App(Some(key)) => {
                 let desk = self.watch.now().unwrap_or_default();
+                // a program that ended during the swipe: its key would be typed at the prompt
+                if !self.ran.is_empty() && running::programs(desk.pid) != self.ran {
+                    eprintln!("touch-shell: another program now, {key} is not sent");
+                    return;
+                }
                 // after another window closed nothing has the focus, and the key would be lost
                 if let Some(address) = &desk.unfocused {
                     self.runner.run(Action::Dispatch(format!("focuswindow address:{address}")));
@@ -540,6 +567,7 @@ fn answer(desk: &Desktop, rule: &Rule) -> BackTo {
     let of = |a: &Answer| match a {
         Answer::Key(k) => BackTo::App(Some(k.clone())),
         Answer::Home => BackTo::Home,
+        Answer::Program => BackTo::Program,
         Answer::Nothing => BackTo::App(None),
     };
     match &rule.fullscreen {
@@ -642,8 +670,8 @@ mod tests {
         assert_eq!(to("firefox", false, false), key("Alt+Left"));
         assert_eq!(to("firefox", true, false), key("Escape")); // a video
         assert_eq!(to("firefox", false, true), key("Escape")); // a file chooser
-        assert_eq!(to("foot", false, false), BackTo::Home);
-        assert_eq!(to("foot", true, false), BackTo::Home);
+        assert_eq!(to("foot", false, false), BackTo::Program);
+        assert_eq!(to("foot", true, false), BackTo::Program);
         assert_eq!(to("mpv", true, false), key("Escape"));
         assert_eq!(to("game", false, true), BackTo::App(None));
     }

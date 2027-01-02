@@ -25,6 +25,7 @@ pub struct Desktop {
     pub unfocused: Option<String>,
     /// That window's address, and whether it is fullscreen.
     pub address: String,
+    pub pid: i32,
     pub fullscreen: bool,
     /// It floats over another window of the same app.
     pub dialog: bool,
@@ -89,7 +90,7 @@ impl Desktop {
         }
         // 2: fullscreen, 1 is only maximized
         let fullscreen = window["fullscreen"].as_i64().is_some_and(|f| f >= 2);
-        Some(Desktop { active, occupied, parked, app: text(&window, "class"), unfocused, address: text(&window, "address"), fullscreen, dialog })
+        Some(Desktop { active, occupied, parked, app: text(&window, "class"), unfocused, address: text(&window, "address"), pid: window["pid"].as_i64().unwrap_or(0) as i32, fullscreen, dialog })
     }
 }
 
